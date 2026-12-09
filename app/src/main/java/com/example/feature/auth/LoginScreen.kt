@@ -1,0 +1,422 @@
+package com.example.feature.auth
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.core.i18n.LanguageTogglePill
+import com.example.core.i18n.LocalAppStrings
+import com.example.core.preferences.AppLanguage
+
+@Composable
+fun LoginScreen(
+    viewModel: AuthViewModel,
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val errorMessage = formState.resolveErrorMessage(strings)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_login")
+            .background(colorScheme.background)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.14f),
+                            colorScheme.primary.copy(alpha = 0.0f),
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.12f),
+                        radius = size.minDimension * 0.85f,
+                    ),
+                    radius = size.minDimension * 0.85f,
+                    center = Offset(size.width * 0.5f, size.height * 0.12f),
+                )
+            }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Top bar with persistent Gujarati / English switch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LanguageTogglePill(
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = onSelectLanguage,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // App Brand Emblem
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(colorScheme.primaryContainer.copy(alpha = 0.6f))
+                    .border(
+                        width = 1.dp,
+                        color = colorScheme.primary.copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ajmeri_community_icon),
+                    contentDescription = strings.appName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = strings.appName,
+                style = MaterialTheme.typography.headlineLarge,
+                color = colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = strings.loginSubtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Login Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Member / Admin Mode Selector
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_mode_selector"),
+                    ) {
+                        SegmentedButton(
+                            selected = formState.mode == LoginMode.MEMBER,
+                            onClick = { viewModel.onModeSelected(LoginMode.MEMBER) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            modifier = Modifier.testTag("login_mode_member"),
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            label = { Text(strings.loginModeMember) },
+                        )
+                        SegmentedButton(
+                            selected = formState.mode == LoginMode.ADMIN,
+                            onClick = { viewModel.onModeSelected(LoginMode.ADMIN) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            modifier = Modifier.testTag("login_mode_admin"),
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.AdminPanelSettings,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            label = { Text(strings.loginModeAdmin) },
+                        )
+                    }
+
+                    // Identifier or Email Input
+                    if (formState.mode == LoginMode.MEMBER) {
+                        OutlinedTextField(
+                            value = formState.identifier,
+                            onValueChange = viewModel::onIdentifierChanged,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_identifier_input"),
+                            label = { Text(strings.memberIdentifierLabel) },
+                            placeholder = { Text(strings.memberIdentifierPlaceholder) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Badge,
+                                    contentDescription = null,
+                                )
+                            },
+                            singleLine = true,
+                            enabled = !formState.isSubmitting,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = formState.email,
+                            onValueChange = viewModel::onEmailChanged,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_email_input"),
+                            label = { Text(strings.adminEmailLabel) },
+                            placeholder = { Text(strings.adminEmailPlaceholder) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Email,
+                                    contentDescription = null,
+                                )
+                            },
+                            singleLine = true,
+                            enabled = !formState.isSubmitting,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                    }
+
+                    // Password Input
+                    OutlinedTextField(
+                        value = formState.password,
+                        onValueChange = viewModel::onPasswordChanged,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_password_input"),
+                        label = { Text(strings.passwordLabel) },
+                        placeholder = { Text(strings.passwordPlaceholder) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = viewModel::onTogglePasswordVisibility,
+                                modifier = Modifier.testTag("login_password_visibility_button"),
+                            ) {
+                                Icon(
+                                    imageVector = if (formState.passwordVisible) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = if (formState.passwordVisible) {
+                                        strings.hidePasswordCd
+                                    } else {
+                                        strings.showPasswordCd
+                                    },
+                                )
+                            }
+                        },
+                        singleLine = true,
+                        enabled = !formState.isSubmitting,
+                        shape = RoundedCornerShape(14.dp),
+                        visualTransformation = if (formState.passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { viewModel.submitLogin() },
+                        ),
+                    )
+
+                    if (errorMessage != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_error_banner"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colorScheme.errorContainer,
+                            contentColor = colorScheme.onErrorContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = viewModel::submitLogin,
+                        enabled = !formState.isSubmitting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("login_submit_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary,
+                        ),
+                    ) {
+                        if (formState.isSubmitting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = colorScheme.onPrimary,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = strings.signingInLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        } else {
+                            Text(
+                                text = strings.signInButton,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Helpful non-blocking banner while placeholder Supabase credentials are active
+            if (!formState.isSupabaseConfigured) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("login_config_notice"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    contentColor = colorScheme.onSecondaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = strings.configPlaceholderTitle,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                text = strings.configPlaceholderMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}

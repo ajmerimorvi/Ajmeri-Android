@@ -1,0 +1,49 @@
+<resources>
+    <string name="app_name">Ajmeri Community</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_tagline">Together in fellowship and purpose</string>
+    <string name="splash_logo_content_description">Ajmeri Community logo placeholder</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_members">Members</string>
+    <string name="tab_events">Events</string>
+    <string name="tab_profile">Profile</string>
+
+    <!-- Screen Titles & Placeholder Text -->
+    <string name="home_title">Home</string>
+    <string name="home_placeholder_text">Community updates, announcements, and highlights will appear here.</string>
+    <string name="home_icon_cd">Home placeholder illustration</string>
+
+    <string name="members_title">Members</string>
+    <string name="members_placeholder_text">Connect with fellow Ajmeri Community members once the directory is ready.</string>
+    <string name="members_icon_cd">Members placeholder illustration</string>
+
+    <string name="events_title">Events</string>
+    <string name="events_placeholder_text">Upcoming community gatherings, meetups, and celebrations will be listed here.</string>
+    <string name="events_icon_cd">Events placeholder illustration</string>
+
+    <string name="profile_title">Profile</string>
+    <string name="profile_placeholder_text">Your member details, preferences, and activity will live here.</string>
+    <string name="profile_icon_cd">Profile placeholder illustration</string>
+
+    <string name="placeholder_badge">Coming Soon</string>
+
+    <!-- Home Screen -->
+    <string name="home_greeting">Assalamu Alaikum</string>
+    <string name="home_featured_section">Featured</string>
+    <string name="home_latest_updates_title">Latest Updates</string>
+    <string name="home_featured_image_cd">Featured announcement banner for %1$s</string>
+
+    <!-- Announcement Categories -->
+    <string name="category_notice">Notice</string>
+    <string name="category_event">Event</string>
+    <string name="category_education">Education</string>
+    <string name="category_help">Help</string>
+
+    <!-- Announcement Detail Screen -->
+    <string name="detail_back_cd">Navigate back</string>
+    <string name="detail_screen_title">Announcement</string>
+    <string name="detail_not_found">This announcement could not be found.</string>
+</resources>

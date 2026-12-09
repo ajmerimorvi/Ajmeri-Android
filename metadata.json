@@ -1,0 +1,6 @@
+{
+  "name": "Ajmeri Community",
+  "description": "Ajmeri Community Android app foundation with splash screen, bottom navigation, and light/dark green Material 3 theme.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

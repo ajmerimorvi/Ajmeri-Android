@@ -1,0 +1,54 @@
+package com.example.core.config
+
+import com.example.BuildConfig
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.functions.Functions
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.serializer.KotlinXSerializer
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.serialization.json.Json
+
+/**
+ * Single configuration entry point for Supabase credentials.
+ *
+ * Set SUPABASE_URL and SUPABASE_ANON_KEY in the AI Studio Secrets panel (backed by .env / BuildConfig),
+ * or replace the placeholder constants below during local setup.
+ */
+object SupabaseConfig {
+    const val PLACEHOLDER_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+    const val PLACEHOLDER_SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
+
+    val supabaseUrl: String = BuildConfig.SUPABASE_URL.ifBlank { PLACEHOLDER_SUPABASE_URL }
+    val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank { PLACEHOLDER_SUPABASE_ANON_KEY }
+
+    val isConfigured: Boolean
+        get() = supabaseUrl.isNotBlank() &&
+            supabaseAnonKey.isNotBlank() &&
+            !supabaseUrl.contains("YOUR_PROJECT_REF") &&
+            !supabaseAnonKey.contains("YOUR_SUPABASE_ANON_KEY")
+}
+
+object SupabaseClientProvider {
+
+    val appJson: Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
+
+    val client: SupabaseClient by lazy {
+        createSupabaseClient(
+            supabaseUrl = SupabaseConfig.supabaseUrl,
+            supabaseKey = SupabaseConfig.supabaseAnonKey,
+        ) {
+            defaultSerializer = KotlinXSerializer(appJson)
+            httpEngine = OkHttp.create()
+            install(Auth)
+            install(Postgrest)
+            install(Functions)
+        }
+    }
+}
