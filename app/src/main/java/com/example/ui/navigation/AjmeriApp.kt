@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +56,9 @@ import com.example.core.preferences.LanguageViewModel
 import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
+import com.example.feature.business.BusinessScreen
 import com.example.feature.directory.DirectoryScreen
+import com.example.feature.events.EventsScreen
 import com.example.feature.placeholder.ComingSoonTabScreen
 
 @Composable
@@ -210,22 +210,14 @@ private fun AuthenticatedShell(
                         )
                     }
                     composable(route = ROUTE_EVENTS) {
-                        ComingSoonTabScreen(
-                            title = strings.tabEvents,
-                            message = strings.eventsComingSoonMessage,
-                            icon = Icons.Outlined.Event,
-                            testTag = "screen_events",
+                        EventsScreen(
                             currentLanguage = currentLanguage,
                             onSelectLanguage = onSelectLanguage,
                             onSignOut = onSignOut,
                         )
                     }
                     composable(route = ROUTE_BUSINESS) {
-                        ComingSoonTabScreen(
-                            title = strings.tabBusiness,
-                            message = strings.businessComingSoonMessage,
-                            icon = Icons.Outlined.Storefront,
-                            testTag = "screen_business",
+                        BusinessScreen(
                             currentLanguage = currentLanguage,
                             onSelectLanguage = onSelectLanguage,
                             onSignOut = onSignOut,

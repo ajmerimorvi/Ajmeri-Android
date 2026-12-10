@@ -93,6 +93,86 @@ class DirectoryRepository(
         }
     }
 
+    /**
+     * Calls the Postgres RPC `search_directory_persons` with p_search, p_offset, p_limit,
+     * p_sub_caste, p_village, p_area, p_occupation, and p_sort.
+     */
+    suspend fun searchPersons(params: SearchPersonsParams): Result<List<DirectoryPerson>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            putNullable("p_search", params.search?.trim()?.takeIf { it.isNotEmpty() })
+            put("p_offset", params.offset)
+            put("p_limit", params.limit)
+            putNullable("p_sub_caste", params.subCaste?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_village", params.village?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_area", params.area?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_occupation", params.occupation?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_sort", params.sort?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+        clientProvider().postgrest
+            .rpc(function = RPC_SEARCH_PERSONS, parameters = rpcParams)
+            .decodeList<DirectoryPerson>()
+    }
+
+    /**
+     * Calls the Postgres RPC `get_directory_person_profile` with `p_person_id`.
+     * Returns null when the RPC returns an empty array (profile not available or not visible).
+     */
+    suspend fun getPersonProfile(personId: String): Result<PersonProfileDetails?> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_person_id", personId)
+        }
+
+        val jsonElement = clientProvider().postgrest
+            .rpc(function = RPC_PERSON_PROFILE, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (jsonElement) {
+            is JsonObject -> json.decodeFromJsonElement<PersonProfileDetails>(jsonElement)
+            is JsonArray -> {
+                val first = jsonElement.firstOrNull() ?: return@runSuspendCatching null
+                json.decodeFromJsonElement<PersonProfileDetails>(first)
+            }
+            is JsonNull -> null
+            else -> throw IllegalStateException("Unexpected response format from get_directory_person_profile.")
+        }
+    }
+
+    /**
+     * Calls the Postgres RPC `get_person_relationships_phase5` with `p_person_id`.
+     */
+    suspend fun getPersonRelationships(personId: String): Result<List<PersonRelationship>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_person_id", personId)
+        }
+
+        clientProvider().postgrest
+            .rpc(function = RPC_PERSON_RELATIONSHIPS, parameters = rpcParams)
+            .decodeList<PersonRelationship>()
+    }
+
+    /**
+     * Calls the Postgres RPC `get_person_families_phase5` with `p_person_id`.
+     */
+    suspend fun getPersonFamilies(personId: String): Result<List<PersonFamilyLink>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_person_id", personId)
+        }
+
+        clientProvider().postgrest
+            .rpc(function = RPC_PERSON_FAMILIES, parameters = rpcParams)
+            .decodeList<PersonFamilyLink>()
+    }
+
     private suspend inline fun <T> runSuspendCatching(block: () -> T): Result<T> = try {
         Result.success(block())
     } catch (ce: CancellationException) {
@@ -125,5 +205,9 @@ class DirectoryRepository(
         private const val RPC_SEARCH_FAMILIES = "search_families"
         private const val RPC_FILTER_OPTIONS = "get_directory_filter_options"
         private const val RPC_FAMILY_DETAILS = "get_family_details"
+        private const val RPC_SEARCH_PERSONS = "search_directory_persons"
+        private const val RPC_PERSON_PROFILE = "get_directory_person_profile"
+        private const val RPC_PERSON_RELATIONSHIPS = "get_person_relationships_phase5"
+        private const val RPC_PERSON_FAMILIES = "get_person_families_phase5"
     }
 }

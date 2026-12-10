@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class DirectoryUiState(
+    val activeSegment: DirectorySegment = DirectorySegment.FAMILIES,
     val query: String = "",
     val subCaste: String? = null,
     val village: String? = null,
@@ -25,11 +26,18 @@ data class DirectoryUiState(
     val isLoadingFilterOptions: Boolean = false,
     val filterOptionsError: String? = null,
     val loadedOptionsLanguage: AppLanguage? = null,
+    // Families list state
     val families: List<Family> = emptyList(),
     val isLoadingInitial: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
+    // Persons list state
+    val persons: List<DirectoryPerson> = emptyList(),
+    val isLoadingPersonsInitial: Boolean = false,
+    val isLoadingPersonsMore: Boolean = false,
+    val hasMorePersons: Boolean = false,
+    val personsErrorMessage: String? = null,
 ) {
     val activeFilterCount: Int
         get() = listOf(subCaste, village, area, occupation).count { !it.isNullOrBlank() }
@@ -42,6 +50,35 @@ sealed interface FamilyProfileState {
     data class Loaded(val familyId: String, val details: FamilyDetails) : FamilyProfileState
 }
 
+sealed interface PersonProfileState {
+    data class Loading(val personId: String) : PersonProfileState
+    data class NotAvailable(val personId: String) : PersonProfileState
+    data class Error(val personId: String, val message: String) : PersonProfileState
+    data class Loaded(
+        val personId: String,
+        val details: PersonProfileDetails,
+        val relationships: List<PersonRelationship>,
+        val relationshipsError: String? = null,
+        val families: List<PersonFamilyLink>,
+        val familiesError: String? = null,
+    ) : PersonProfileState
+}
+
+sealed interface DirectoryDetailState {
+    data object Closed : DirectoryDetailState
+    data class FamilyDetail(val state: FamilyProfileState) : DirectoryDetailState
+    data class PersonDetail(val state: PersonProfileState) : DirectoryDetailState
+    data object TreeSearch : DirectoryDetailState
+    data class FamilyTree(val rootPersonId: String) : DirectoryDetailState
+}
+
+private sealed interface DetailEntry {
+    data class Family(val id: String) : DetailEntry
+    data class Person(val id: String) : DetailEntry
+    data object TreeSearch : DetailEntry
+    data class FamilyTree(val rootPersonId: String) : DetailEntry
+}
+
 class DirectoryViewModel(
     private val repository: DirectoryRepository = DirectoryRepository(),
 ) : ViewModel() {
@@ -49,46 +86,82 @@ class DirectoryViewModel(
     private val _uiState = MutableStateFlow(DirectoryUiState())
     val uiState: StateFlow<DirectoryUiState> = _uiState.asStateFlow()
 
-    private val _profileState = MutableStateFlow<FamilyProfileState>(FamilyProfileState.Closed)
-    val profileState: StateFlow<FamilyProfileState> = _profileState.asStateFlow()
+    private val _detailState = MutableStateFlow<DirectoryDetailState>(DirectoryDetailState.Closed)
+    val detailState: StateFlow<DirectoryDetailState> = _detailState.asStateFlow()
 
     private var searchJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var personsSearchJob: Job? = null
+    private var personsLoadMoreJob: Job? = null
     private var filterOptionsJob: Job? = null
     private var loadingOptionsLanguage: AppLanguage? = null
-    private var profileJob: Job? = null
-    private var currentOffset: Int = 0
+    private var detailJob: Job? = null
+
+    private var currentFamiliesOffset: Int = 0
+    private var currentPersonsOffset: Int = 0
+    private var familiesLoadedOnce: Boolean = false
+    private var personsLoadedOnce: Boolean = false
+    private var familiesDirty: Boolean = false
+    private var personsDirty: Boolean = true
+
+    private val detailStack = mutableListOf<DetailEntry>()
+    private val familyCache = mutableMapOf<String, FamilyProfileState.Loaded>()
+    private val personCache = mutableMapOf<String, PersonProfileState.Loaded>()
 
     init {
-        loadFirstPage()
+        loadFirstFamiliesPage()
+    }
+
+    fun onSegmentSelected(segment: DirectorySegment) {
+        if (_uiState.value.activeSegment == segment) return
+        _uiState.update { it.copy(activeSegment = segment) }
+        when (segment) {
+            DirectorySegment.FAMILIES -> {
+                if (!familiesLoadedOnce || familiesDirty) {
+                    loadFirstFamiliesPage()
+                }
+            }
+            DirectorySegment.PERSONS -> {
+                if (!personsLoadedOnce || personsDirty) {
+                    loadFirstPersonsPage()
+                }
+            }
+        }
     }
 
     fun onQueryChanged(newQuery: String) {
         _uiState.update { it.copy(query = newQuery) }
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            delay(SEARCH_DEBOUNCE_MS)
-            loadFirstPage()
+        if (_uiState.value.activeSegment == DirectorySegment.FAMILIES) {
+            personsDirty = true
+            searchJob?.cancel()
+            searchJob = viewModelScope.launch {
+                delay(SEARCH_DEBOUNCE_MS)
+                loadFirstFamiliesPage()
+            }
+        } else {
+            familiesDirty = true
+            personsSearchJob?.cancel()
+            personsSearchJob = viewModelScope.launch {
+                delay(SEARCH_DEBOUNCE_MS)
+                loadFirstPersonsPage()
+            }
         }
     }
 
     fun onSearchSubmit() {
-        searchJob?.cancel()
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
     fun onClearSearch() {
         if (_uiState.value.query.isEmpty()) return
         _uiState.update { it.copy(query = "") }
-        searchJob?.cancel()
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
     fun onSortSelected(option: DirectorySortOption) {
         if (_uiState.value.sortOption == option) return
         _uiState.update { it.copy(sortOption = option) }
-        searchJob?.cancel()
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
     fun onViewModeSelected(mode: DirectoryViewMode) {
@@ -98,7 +171,6 @@ class DirectoryViewModel(
     fun ensureFilterOptionsLoaded(language: AppLanguage, forceRefresh: Boolean = false) {
         val current = _uiState.value
         if (!forceRefresh) {
-            // Do not cancel an already in-flight request for the exact same language
             if (current.isLoadingFilterOptions && loadingOptionsLanguage == language) {
                 return
             }
@@ -161,7 +233,7 @@ class DirectoryViewModel(
                 occupation = occupation?.trim()?.takeIf { v -> v.isNotEmpty() },
             )
         }
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
     fun clearFilters() {
@@ -173,7 +245,7 @@ class DirectoryViewModel(
                 occupation = null,
             )
         }
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
     fun clearSearchAndFilters() {
@@ -186,21 +258,34 @@ class DirectoryViewModel(
                 occupation = null,
             )
         }
-        loadFirstPage()
+        reloadActiveSegment()
     }
 
-    fun retry() {
-        if (_uiState.value.families.isEmpty()) {
-            loadFirstPage()
+    private fun reloadActiveSegment() {
+        if (_uiState.value.activeSegment == DirectorySegment.FAMILIES) {
+            personsDirty = true
+            loadFirstFamiliesPage()
         } else {
-            loadMore()
+            familiesDirty = true
+            loadFirstPersonsPage()
         }
     }
 
-    fun loadFirstPage() {
+    // --- Families pagination ---
+
+    fun retryFamilies() {
+        if (_uiState.value.families.isEmpty()) {
+            loadFirstFamiliesPage()
+        } else {
+            loadMoreFamilies()
+        }
+    }
+
+    fun loadFirstFamiliesPage() {
         searchJob?.cancel()
         loadMoreJob?.cancel()
-        currentOffset = 0
+        currentFamiliesOffset = 0
+        familiesDirty = false
         val snapshot = _uiState.value
 
         searchJob = viewModelScope.launch {
@@ -227,7 +312,8 @@ class DirectoryViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    currentOffset = page.size
+                    familiesLoadedOnce = true
+                    currentFamiliesOffset = page.size
                     _uiState.update {
                         it.copy(
                             families = page,
@@ -251,7 +337,7 @@ class DirectoryViewModel(
         }
     }
 
-    fun loadMore() {
+    fun loadMoreFamilies() {
         val snapshot = _uiState.value
         if (snapshot.isLoadingInitial || snapshot.isLoadingMore || !snapshot.hasMore) return
 
@@ -270,7 +356,7 @@ class DirectoryViewModel(
                     village = snapshot.village,
                     area = snapshot.area,
                     occupation = snapshot.occupation,
-                    offset = currentOffset,
+                    offset = currentFamiliesOffset,
                     limit = PAGE_SIZE,
                     sort = snapshot.sortOption.rpcValue,
                 ),
@@ -279,7 +365,7 @@ class DirectoryViewModel(
             result.fold(
                 onSuccess = { page ->
                     val combined = snapshot.families + page
-                    currentOffset = combined.size
+                    currentFamiliesOffset = combined.size
                     _uiState.update {
                         it.copy(
                             families = combined,
@@ -301,40 +387,289 @@ class DirectoryViewModel(
         }
     }
 
-    fun openFamilyProfile(familyId: String) {
-        profileJob?.cancel()
-        profileJob = viewModelScope.launch {
-            _profileState.value = FamilyProfileState.Loading(familyId)
-            repository.getFamilyDetails(familyId).fold(
-                onSuccess = { details ->
-                    _profileState.value = FamilyProfileState.Loaded(
-                        familyId = familyId,
-                        details = details,
-                    )
+    // --- Persons pagination ---
+
+    fun retryPersons() {
+        if (_uiState.value.persons.isEmpty()) {
+            loadFirstPersonsPage()
+        } else {
+            loadMorePersons()
+        }
+    }
+
+    fun loadFirstPersonsPage() {
+        personsSearchJob?.cancel()
+        personsLoadMoreJob?.cancel()
+        currentPersonsOffset = 0
+        personsDirty = false
+        val snapshot = _uiState.value
+
+        personsSearchJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoadingPersonsInitial = true,
+                    isLoadingPersonsMore = false,
+                    personsErrorMessage = null,
+                )
+            }
+
+            val result = repository.searchPersons(
+                SearchPersonsParams(
+                    search = snapshot.query,
+                    offset = 0,
+                    limit = PAGE_SIZE,
+                    subCaste = snapshot.subCaste,
+                    village = snapshot.village,
+                    area = snapshot.area,
+                    occupation = snapshot.occupation,
+                    sort = snapshot.sortOption.rpcValue,
+                ),
+            )
+
+            result.fold(
+                onSuccess = { page ->
+                    personsLoadedOnce = true
+                    currentPersonsOffset = page.size
+                    _uiState.update {
+                        it.copy(
+                            persons = page,
+                            isLoadingPersonsInitial = false,
+                            hasMorePersons = page.size >= PAGE_SIZE,
+                            personsErrorMessage = null,
+                        )
+                    }
                 },
                 onFailure = { error ->
-                    _profileState.value = FamilyProfileState.Error(
-                        familyId = familyId,
-                        message = error.toDisplayMessage(),
+                    _uiState.update {
+                        it.copy(
+                            persons = emptyList(),
+                            isLoadingPersonsInitial = false,
+                            hasMorePersons = false,
+                            personsErrorMessage = error.toDisplayMessage(),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun loadMorePersons() {
+        val snapshot = _uiState.value
+        if (snapshot.isLoadingPersonsInitial || snapshot.isLoadingPersonsMore || !snapshot.hasMorePersons) return
+
+        personsLoadMoreJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoadingPersonsMore = true,
+                    personsErrorMessage = null,
+                )
+            }
+
+            val result = repository.searchPersons(
+                SearchPersonsParams(
+                    search = snapshot.query,
+                    offset = currentPersonsOffset,
+                    limit = PAGE_SIZE,
+                    subCaste = snapshot.subCaste,
+                    village = snapshot.village,
+                    area = snapshot.area,
+                    occupation = snapshot.occupation,
+                    sort = snapshot.sortOption.rpcValue,
+                ),
+            )
+
+            result.fold(
+                onSuccess = { page ->
+                    val combined = snapshot.persons + page
+                    currentPersonsOffset = combined.size
+                    _uiState.update {
+                        it.copy(
+                            persons = combined,
+                            isLoadingPersonsMore = false,
+                            hasMorePersons = page.size >= PAGE_SIZE,
+                            personsErrorMessage = null,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingPersonsMore = false,
+                            personsErrorMessage = error.toDisplayMessage(),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // --- Detail backstack (Family Profile & Person Profile) ---
+
+    fun openFamilyProfile(familyId: String) {
+        val trimmedId = familyId.trim()
+        if (trimmedId.isEmpty()) return
+        val top = detailStack.lastOrNull()
+        if (top is DetailEntry.Family && top.id == trimmedId) return
+
+        detailStack.add(DetailEntry.Family(trimmedId))
+        loadFamilyDetail(trimmedId, useCache = false)
+    }
+
+    fun openPersonProfile(personId: String) {
+        val trimmedId = personId.trim()
+        if (trimmedId.isEmpty()) return
+        val top = detailStack.lastOrNull()
+        if (top is DetailEntry.Person && top.id == trimmedId) return
+
+        detailStack.add(DetailEntry.Person(trimmedId))
+        loadPersonDetail(trimmedId, useCache = false)
+    }
+
+    fun openTreeSearch() {
+        val top = detailStack.lastOrNull()
+        if (top is DetailEntry.TreeSearch) return
+
+        detailJob?.cancel()
+        detailStack.add(DetailEntry.TreeSearch)
+        _detailState.value = DirectoryDetailState.TreeSearch
+    }
+
+    fun openFamilyTree(rootPersonId: String) {
+        val trimmedId = rootPersonId.trim()
+        if (trimmedId.isEmpty()) return
+        val top = detailStack.lastOrNull()
+        if (top is DetailEntry.FamilyTree && top.rootPersonId == trimmedId) return
+
+        detailJob?.cancel()
+        detailStack.add(DetailEntry.FamilyTree(trimmedId))
+        _detailState.value = DirectoryDetailState.FamilyTree(trimmedId)
+    }
+
+    fun replaceFamilyTreeRoot(rootPersonId: String) {
+        val trimmedId = rootPersonId.trim()
+        if (trimmedId.isEmpty()) return
+        detailJob?.cancel()
+        if (detailStack.lastOrNull() is DetailEntry.FamilyTree) {
+            detailStack[detailStack.lastIndex] = DetailEntry.FamilyTree(trimmedId)
+        } else {
+            detailStack.add(DetailEntry.FamilyTree(trimmedId))
+        }
+        _detailState.value = DirectoryDetailState.FamilyTree(trimmedId)
+    }
+
+    fun retryActiveDetail() {
+        when (val top = detailStack.lastOrNull()) {
+            is DetailEntry.Family -> loadFamilyDetail(top.id, useCache = false)
+            is DetailEntry.Person -> loadPersonDetail(top.id, useCache = false)
+            DetailEntry.TreeSearch,
+            is DetailEntry.FamilyTree,
+            null,
+            -> Unit
+        }
+    }
+
+    fun navigateBackFromDetail() {
+        detailJob?.cancel()
+        if (detailStack.isNotEmpty()) {
+            detailStack.removeAt(detailStack.lastIndex)
+        }
+        when (val previous = detailStack.lastOrNull()) {
+            null -> _detailState.value = DirectoryDetailState.Closed
+            is DetailEntry.Family -> loadFamilyDetail(previous.id, useCache = true)
+            is DetailEntry.Person -> loadPersonDetail(previous.id, useCache = true)
+            DetailEntry.TreeSearch -> _detailState.value = DirectoryDetailState.TreeSearch
+            is DetailEntry.FamilyTree -> _detailState.value = DirectoryDetailState.FamilyTree(previous.rootPersonId)
+        }
+    }
+
+    private fun loadFamilyDetail(familyId: String, useCache: Boolean) {
+        detailJob?.cancel()
+        if (useCache) {
+            familyCache[familyId]?.let { cached ->
+                _detailState.value = DirectoryDetailState.FamilyDetail(cached)
+                return
+            }
+        }
+
+        detailJob = viewModelScope.launch {
+            _detailState.value = DirectoryDetailState.FamilyDetail(
+                FamilyProfileState.Loading(familyId),
+            )
+            repository.getFamilyDetails(familyId).fold(
+                onSuccess = { details ->
+                    val loaded = FamilyProfileState.Loaded(familyId = familyId, details = details)
+                    familyCache[familyId] = loaded
+                    _detailState.value = DirectoryDetailState.FamilyDetail(loaded)
+                },
+                onFailure = { error ->
+                    _detailState.value = DirectoryDetailState.FamilyDetail(
+                        FamilyProfileState.Error(
+                            familyId = familyId,
+                            message = error.toDisplayMessage(),
+                        ),
                     )
                 },
             )
         }
     }
 
-    fun retryFamilyProfile() {
-        val id = when (val state = _profileState.value) {
-            is FamilyProfileState.Error -> state.familyId
-            is FamilyProfileState.Loading -> state.familyId
-            is FamilyProfileState.Loaded -> state.familyId
-            FamilyProfileState.Closed -> return
+    private fun loadPersonDetail(personId: String, useCache: Boolean) {
+        detailJob?.cancel()
+        if (useCache) {
+            personCache[personId]?.let { cached ->
+                _detailState.value = DirectoryDetailState.PersonDetail(cached)
+                return
+            }
         }
-        openFamilyProfile(id)
-    }
 
-    fun closeFamilyProfile() {
-        profileJob?.cancel()
-        _profileState.value = FamilyProfileState.Closed
+        detailJob = viewModelScope.launch {
+            _detailState.value = DirectoryDetailState.PersonDetail(
+                PersonProfileState.Loading(personId),
+            )
+
+            val profileDeferred = async { repository.getPersonProfile(personId) }
+            val relationshipsDeferred = async { repository.getPersonRelationships(personId) }
+            val familiesDeferred = async { repository.getPersonFamilies(personId) }
+
+            val profileResult = profileDeferred.await()
+
+            profileResult.fold(
+                onSuccess = { details ->
+                    if (details == null) {
+                        relationshipsDeferred.cancel()
+                        familiesDeferred.cancel()
+                        _detailState.value = DirectoryDetailState.PersonDetail(
+                            PersonProfileState.NotAvailable(personId),
+                        )
+                        return@launch
+                    }
+
+                    val relResult = relationshipsDeferred.await()
+                    val famResult = familiesDeferred.await()
+
+                    val loaded = PersonProfileState.Loaded(
+                        personId = personId,
+                        details = details,
+                        relationships = relResult.getOrDefault(emptyList()),
+                        relationshipsError = relResult.exceptionOrNull()?.toDisplayMessage(),
+                        families = famResult.getOrDefault(emptyList()),
+                        familiesError = famResult.exceptionOrNull()?.toDisplayMessage(),
+                    )
+                    personCache[personId] = loaded
+                    _detailState.value = DirectoryDetailState.PersonDetail(loaded)
+                },
+                onFailure = { error ->
+                    relationshipsDeferred.cancel()
+                    familiesDeferred.cancel()
+                    _detailState.value = DirectoryDetailState.PersonDetail(
+                        PersonProfileState.Error(
+                            personId = personId,
+                            message = error.toDisplayMessage(),
+                        ),
+                    )
+                },
+            )
+        }
     }
 
     private fun Throwable.toDisplayMessage(): String =

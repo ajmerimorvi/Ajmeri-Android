@@ -584,12 +584,12 @@ internal fun sanitizeIndianMobile(raw: String): String? {
     return digits.takeIf { it.length == 10 }
 }
 
-private fun dialIndianMobile(context: Context, tenDigits: String) {
+internal fun dialIndianMobile(context: Context, tenDigits: String) {
     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91$tenDigits"))
     runCatching { context.startActivity(intent) }
 }
 
-private fun openWhatsAppIndianMobile(context: Context, tenDigits: String) {
+internal fun openWhatsAppIndianMobile(context: Context, tenDigits: String) {
     val encodedText = Uri.encode(WHATSAPP_PREFILLED_MESSAGE)
     val intent = Intent(
         Intent.ACTION_VIEW,
@@ -598,13 +598,13 @@ private fun openWhatsAppIndianMobile(context: Context, tenDigits: String) {
     runCatching { context.startActivity(intent) }
 }
 
-private fun openHttpsUrl(context: Context, url: String) {
+internal fun openHttpsUrl(context: Context, url: String) {
     if (!url.startsWith("https://", ignoreCase = true)) return
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     runCatching { context.startActivity(intent) }
 }
 
-private fun shareFamilyText(context: Context, text: String, chooserTitle: String) {
+internal fun shareFamilyText(context: Context, text: String, chooserTitle: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)

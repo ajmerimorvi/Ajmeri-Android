@@ -1,0 +1,213 @@
+package com.example.feature.business
+
+import com.example.core.config.SupabaseClientProvider
+import com.example.core.config.SupabaseConfig
+import com.example.feature.auth.SupabaseNotConfiguredException
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
+
+class BusinessRepository(
+    private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
+) {
+
+    /**
+     * Calls RPC `search_business_listings`.
+     */
+    suspend fun searchBusinesses(params: SearchBusinessParams): Result<List<BusinessListingItem>> =
+        runSuspendCatching {
+            ensureConfigured()
+
+            val rpcParams = buildJsonObject {
+                putNullable("p_query", params.query?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_category", params.category?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_listing_type", params.listingType?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_area", params.area?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_city", params.city?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_pincode", params.pincode?.trim()?.takeIf { it.isNotEmpty() })
+                putNullable("p_service_mode", params.serviceMode?.trim()?.takeIf { it.isNotEmpty() })
+                put("p_verified_only", params.verifiedOnly)
+                put("p_emergency_only", params.emergencyOnly)
+                put("p_home_based_only", params.homeBasedOnly)
+                put("p_sort", params.sort)
+                put("p_offset", params.offset)
+                put("p_limit", params.limit)
+            }
+
+            clientProvider().postgrest
+                .rpc(function = RPC_SEARCH_BUSINESSES, parameters = rpcParams)
+                .decodeList<BusinessListingItem>()
+        }
+
+    /**
+     * Calls RPC `get_business_listing` with `p_id`.
+     * Handles both single JSON object and JSON array (using first item); returns null if empty.
+     */
+    suspend fun getBusinessListing(id: String): Result<BusinessListingDetail?> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_GET_BUSINESS_LISTING, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonNull -> null
+            is JsonObject -> if (element.isEmpty()) null else json.decodeFromJsonElement<BusinessListingDetail>(element)
+            is JsonArray -> {
+                val first = element.firstOrNull() ?: return@runSuspendCatching null
+                if (first is JsonNull) null else json.decodeFromJsonElement<BusinessListingDetail>(first)
+            }
+            else -> throw IllegalStateException("Unexpected response format from $RPC_GET_BUSINESS_LISTING.")
+        }
+    }
+
+    /**
+     * Calls RPC `increment_business_stat` with `p_business_id` and `p_metric` ("view", "call", or "whatsapp").
+     * Errors are ignored per specification.
+     */
+    suspend fun incrementBusinessStat(businessId: String, metric: String) {
+        if (!SupabaseConfig.isConfigured) return
+        try {
+            val rpcParams = buildJsonObject {
+                put("p_business_id", businessId.trim())
+                put("p_metric", metric)
+            }
+            clientProvider().postgrest.rpc(function = RPC_INCREMENT_STAT, parameters = rpcParams)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            // Explicitly ignored per specification
+        }
+    }
+
+    /**
+     * Calls RPC `has_recommended_business` with `p_id`.
+     */
+    suspend fun hasRecommendedBusiness(id: String): Result<Boolean> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_HAS_RECOMMENDED, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        extractBoolean(element)
+    }
+
+    /**
+     * Calls RPC `recommend_business` with `p_id` and `p_tags = []`.
+     */
+    suspend fun recommendBusiness(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+            put("p_tags", buildJsonArray { })
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_RECOMMEND_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `unrecommend_business` with `p_id`.
+     */
+    suspend fun unrecommendBusiness(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_UNRECOMMEND_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `report_business` with `p_id` and `p_reason`.
+     */
+    suspend fun reportBusiness(id: String, reason: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+            put("p_reason", reason.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_REPORT_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    private fun extractBoolean(element: JsonElement): Boolean = when (element) {
+        is JsonNull -> false
+        is JsonPrimitive -> element.booleanOrNull
+            ?: element.content.trim().equals("true", ignoreCase = true)
+        is JsonObject -> {
+            val keys = listOf("has_recommended_business", "recommended", "has_recommended", "value", "result")
+            keys.firstNotNullOfOrNull { key ->
+                (element[key] as? JsonPrimitive)?.booleanOrNull
+            } ?: false
+        }
+        is JsonArray -> element.firstOrNull()?.let(::extractBoolean) ?: false
+    }
+
+    private suspend inline fun <T> runSuspendCatching(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
+    private fun ensureConfigured() {
+        if (!SupabaseConfig.isConfigured) {
+            throw SupabaseNotConfiguredException()
+        }
+    }
+
+    private fun JsonObjectBuilder.putNullable(
+        key: String,
+        value: String?,
+    ) {
+        if (value == null) {
+            put(key, JsonNull)
+        } else {
+            put(key, JsonPrimitive(value))
+        }
+    }
+
+    companion object {
+        const val PAGE_SIZE = 20
+
+        const val METRIC_VIEW = "view"
+        const val METRIC_CALL = "call"
+        const val METRIC_WHATSAPP = "whatsapp"
+
+        private const val RPC_SEARCH_BUSINESSES = "search_business_listings"
+        private const val RPC_GET_BUSINESS_LISTING = "get_business_listing"
+        private const val RPC_INCREMENT_STAT = "increment_business_stat"
+        private const val RPC_HAS_RECOMMENDED = "has_recommended_business"
+        private const val RPC_RECOMMEND_BUSINESS = "recommend_business"
+        private const val RPC_UNRECOMMEND_BUSINESS = "unrecommend_business"
+        private const val RPC_REPORT_BUSINESS = "report_business"
+    }
+}

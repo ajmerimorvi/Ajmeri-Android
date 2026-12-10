@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,12 +31,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Tune
@@ -54,6 +57,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -89,6 +95,9 @@ import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
+import com.example.feature.tree.FamilyTreeScreen
+import com.example.feature.tree.FamilyTreeViewModel
+import com.example.feature.tree.TreeSearchScreen
 
 @Composable
 fun DirectoryScreen(
@@ -98,10 +107,12 @@ fun DirectoryScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DirectoryViewModel = viewModel(),
+    familyTreeViewModel: FamilyTreeViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val profileState by viewModel.profileState.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+    val detailState by viewModel.detailState.collectAsStateWithLifecycle()
+    val familiesListState = rememberLazyListState()
+    val personsListState = rememberLazyListState()
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(currentLanguage, showFilterSheet) {
@@ -110,15 +121,55 @@ fun DirectoryScreen(
         }
     }
 
-    if (profileState !is FamilyProfileState.Closed) {
-        FamilyProfileScreen(
-            profileState = profileState,
-            currentLanguage = currentLanguage,
-            onBackClick = viewModel::closeFamilyProfile,
-            onRetryClick = viewModel::retryFamilyProfile,
-            modifier = modifier,
-        )
-        return
+    when (val activeDetail = detailState) {
+        DirectoryDetailState.Closed -> Unit
+        is DirectoryDetailState.FamilyDetail -> {
+            FamilyProfileScreen(
+                profileState = activeDetail.state,
+                currentLanguage = currentLanguage,
+                onBackClick = viewModel::navigateBackFromDetail,
+                onRetryClick = viewModel::retryActiveDetail,
+                modifier = modifier,
+            )
+            return
+        }
+        is DirectoryDetailState.PersonDetail -> {
+            PersonProfileScreen(
+                profileState = activeDetail.state,
+                currentLanguage = currentLanguage,
+                onBackClick = viewModel::navigateBackFromDetail,
+                onRetryClick = viewModel::retryActiveDetail,
+                onRelativeClick = viewModel::openPersonProfile,
+                onFamilyClick = viewModel::openFamilyProfile,
+                onViewFamilyTree = viewModel::openFamilyTree,
+                modifier = modifier,
+            )
+            return
+        }
+        DirectoryDetailState.TreeSearch -> {
+            TreeSearchScreen(
+                viewModel = familyTreeViewModel,
+                onBackClick = viewModel::navigateBackFromDetail,
+                onSelectPerson = viewModel::openFamilyTree,
+                modifier = modifier,
+            )
+            return
+        }
+        is DirectoryDetailState.FamilyTree -> {
+            FamilyTreeScreen(
+                rootPersonId = activeDetail.rootPersonId,
+                currentLanguage = currentLanguage,
+                viewModel = familyTreeViewModel,
+                onBackClick = viewModel::navigateBackFromDetail,
+                onOpenPersonProfile = viewModel::openPersonProfile,
+                onMakeRoot = { newRootId ->
+                    viewModel.replaceFamilyTreeRoot(newRootId)
+                    familyTreeViewModel.loadTree(newRootId, forceRefresh = true)
+                },
+                modifier = modifier,
+            )
+            return
+        }
     }
 
     val strings = LocalAppStrings.current
@@ -152,7 +203,7 @@ fun DirectoryScreen(
                 .widthIn(max = 760.dp)
                 .fillMaxSize(),
         ) {
-            // Header + Search + Filter + Sort + View Mode controls
+            // Header + Segmented Switch + Search + Filter + Sort + View Mode controls
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,21 +253,94 @@ fun DirectoryScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Verified role badge from `profiles` table
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.primaryContainer,
-                    contentColor = colorScheme.onPrimaryContainer,
-                    modifier = Modifier.testTag("directory_user_role_badge"),
+                // Verified role badge from `profiles` table + Family Tree entry point in top bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = strings.roleLabel(userProfile.role),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.testTag("directory_user_role_badge"),
+                    ) {
+                        Text(
+                            text = strings.roleLabel(userProfile.role),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+
+                    Surface(
+                        onClick = viewModel::openTreeSearch,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("directory_family_tree_button"),
+                        shape = CircleShape,
+                        color = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountTree,
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = strings.familyTreeButton,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Families | Persons segmented switch
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("directory_segment_switch"),
+                ) {
+                    SegmentedButton(
+                        selected = uiState.activeSegment == DirectorySegment.FAMILIES,
+                        onClick = { viewModel.onSegmentSelected(DirectorySegment.FAMILIES) },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        modifier = Modifier.testTag("directory_segment_families"),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Groups,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        label = { Text(strings.segmentFamilies) },
+                    )
+                    SegmentedButton(
+                        selected = uiState.activeSegment == DirectorySegment.PERSONS,
+                        onClick = { viewModel.onSegmentSelected(DirectorySegment.PERSONS) },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        modifier = Modifier.testTag("directory_segment_persons"),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        label = { Text(strings.segmentPersons) },
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Search bar + Filter button with active badge
                 Row(
@@ -299,152 +423,35 @@ fun DirectoryScreen(
                 }
             }
 
-            // Content body
-            when {
-                uiState.isLoadingInitial && uiState.families.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(color = colorScheme.primary)
-                            Text(
-                                text = strings.directoryLoading,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+            // Content body per selected segment
+            val hasSearchOrFilters = uiState.query.isNotBlank() || uiState.activeFilterCount > 0
 
-                uiState.errorMessage != null && uiState.families.isEmpty() -> {
-                    DirectoryStatusView(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = strings.directoryErrorTitle,
-                        message = uiState.errorMessage!!,
-                        actionLabel = strings.directoryRetry,
-                        onAction = viewModel::retry,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                uiState.families.isEmpty() -> {
-                    val hasSearchOrFilters = uiState.query.isNotBlank() || uiState.activeFilterCount > 0
-                    DirectoryStatusView(
-                        icon = Icons.Outlined.SearchOff,
-                        title = strings.directoryEmptyTitle,
-                        message = strings.directoryEmptyMessage,
-                        actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
-                        onAction = if (hasSearchOrFilters) viewModel::clearSearchAndFilters else null,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                else -> {
-                    val verticalSpacing = if (uiState.viewMode == DirectoryViewMode.CARDS) 12.dp else 8.dp
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .testTag("directory_family_list"),
-                        contentPadding = PaddingValues(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = 4.dp,
-                            bottom = 24.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-                    ) {
-                        itemsIndexed(
-                            items = uiState.families,
-                            key = { _, item -> item.id },
-                        ) { index, family ->
-                            if (uiState.viewMode == DirectoryViewMode.CARDS) {
-                                FamilyCard(
-                                    family = family,
-                                    currentLanguage = currentLanguage,
-                                    onClick = { viewModel.openFamilyProfile(family.id) },
-                                    modifier = Modifier.testTag("directory_family_card_$index"),
-                                )
-                            } else {
-                                FamilyCompactListItem(
-                                    family = family,
-                                    currentLanguage = currentLanguage,
-                                    onClick = { viewModel.openFamilyProfile(family.id) },
-                                    modifier = Modifier.testTag("directory_family_row_$index"),
-                                )
-                            }
-                        }
-
-                        if (uiState.errorMessage != null) {
-                            item(key = "load_more_error") {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("directory_load_more_error"),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = colorScheme.errorContainer,
-                                    contentColor = colorScheme.onErrorContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = uiState.errorMessage!!,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        FilledTonalButton(onClick = viewModel::retry) {
-                                            Text(strings.directoryRetry)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (uiState.hasMore) {
-                            item(key = "load_more_button") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    FilledTonalButton(
-                                        onClick = viewModel::loadMore,
-                                        enabled = !uiState.isLoadingMore,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("directory_load_more_button"),
-                                        shape = RoundedCornerShape(14.dp),
-                                    ) {
-                                        if (uiState.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                        }
-                                        Text(
-                                            text = strings.directoryLoadMore,
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            if (uiState.activeSegment == DirectorySegment.FAMILIES) {
+                FamiliesDirectoryContent(
+                    uiState = uiState,
+                    listState = familiesListState,
+                    currentLanguage = currentLanguage,
+                    hasSearchOrFilters = hasSearchOrFilters,
+                    onFamilyClick = viewModel::openFamilyProfile,
+                    onRetry = viewModel::retryFamilies,
+                    onLoadMore = viewModel::loadMoreFamilies,
+                    onClearSearchAndFilters = viewModel::clearSearchAndFilters,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                PersonsDirectoryContent(
+                    uiState = uiState,
+                    listState = personsListState,
+                    currentLanguage = currentLanguage,
+                    hasSearchOrFilters = hasSearchOrFilters,
+                    onPersonClick = { person ->
+                        person.id?.takeIf { it.isNotBlank() }?.let(viewModel::openPersonProfile)
+                    },
+                    onRetry = viewModel::retryPersons,
+                    onLoadMore = viewModel::loadMorePersons,
+                    onClearSearchAndFilters = viewModel::clearSearchAndFilters,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -477,6 +484,300 @@ fun DirectoryScreen(
             },
             onDismiss = { showFilterSheet = false },
         )
+    }
+}
+
+@Composable
+private fun FamiliesDirectoryContent(
+    uiState: DirectoryUiState,
+    listState: LazyListState,
+    currentLanguage: AppLanguage,
+    hasSearchOrFilters: Boolean,
+    onFamilyClick: (String) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onClearSearchAndFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    when {
+        uiState.isLoadingInitial && uiState.families.isEmpty() -> {
+            DirectoryLoadingView(
+                label = strings.directoryLoading,
+                modifier = modifier,
+            )
+        }
+
+        uiState.errorMessage != null && uiState.families.isEmpty() -> {
+            DirectoryStatusView(
+                icon = Icons.Outlined.ErrorOutline,
+                title = strings.directoryErrorTitle,
+                message = uiState.errorMessage,
+                actionLabel = strings.directoryRetry,
+                onAction = onRetry,
+                modifier = modifier,
+            )
+        }
+
+        uiState.families.isEmpty() -> {
+            DirectoryStatusView(
+                icon = Icons.Outlined.SearchOff,
+                title = strings.directoryEmptyTitle,
+                message = strings.directoryEmptyMessage,
+                actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
+                onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
+                modifier = modifier,
+            )
+        }
+
+        else -> {
+            val verticalSpacing = if (uiState.viewMode == DirectoryViewMode.CARDS) 12.dp else 8.dp
+            LazyColumn(
+                state = listState,
+                modifier = modifier
+                    .fillMaxWidth()
+                    .testTag("directory_family_list"),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+            ) {
+                itemsIndexed(
+                    items = uiState.families,
+                    key = { _, item -> item.id },
+                ) { index, family ->
+                    if (uiState.viewMode == DirectoryViewMode.CARDS) {
+                        FamilyCard(
+                            family = family,
+                            currentLanguage = currentLanguage,
+                            onClick = { onFamilyClick(family.id) },
+                            modifier = Modifier.testTag("directory_family_card_$index"),
+                        )
+                    } else {
+                        FamilyCompactListItem(
+                            family = family,
+                            currentLanguage = currentLanguage,
+                            onClick = { onFamilyClick(family.id) },
+                            modifier = Modifier.testTag("directory_family_row_$index"),
+                        )
+                    }
+                }
+
+                if (uiState.errorMessage != null) {
+                    item(key = "families_load_more_error") {
+                        LoadMoreErrorBanner(
+                            message = uiState.errorMessage,
+                            onRetry = onRetry,
+                            testTag = "directory_load_more_error",
+                        )
+                    }
+                }
+
+                if (uiState.hasMore) {
+                    item(key = "families_load_more_button") {
+                        LoadMoreButtonItem(
+                            isLoadingMore = uiState.isLoadingMore,
+                            onLoadMore = onLoadMore,
+                            testTag = "directory_load_more_button",
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonsDirectoryContent(
+    uiState: DirectoryUiState,
+    listState: LazyListState,
+    currentLanguage: AppLanguage,
+    hasSearchOrFilters: Boolean,
+    onPersonClick: (DirectoryPerson) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onClearSearchAndFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+
+    when {
+        uiState.isLoadingPersonsInitial && uiState.persons.isEmpty() -> {
+            DirectoryLoadingView(
+                label = strings.personsLoading,
+                modifier = modifier,
+            )
+        }
+
+        uiState.personsErrorMessage != null && uiState.persons.isEmpty() -> {
+            DirectoryStatusView(
+                icon = Icons.Outlined.ErrorOutline,
+                title = strings.directoryErrorTitle,
+                message = uiState.personsErrorMessage,
+                actionLabel = strings.directoryRetry,
+                onAction = onRetry,
+                modifier = modifier,
+            )
+        }
+
+        uiState.persons.isEmpty() -> {
+            DirectoryStatusView(
+                icon = Icons.Outlined.SearchOff,
+                title = strings.personsEmptyTitle,
+                message = strings.personsEmptyMessage,
+                actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
+                onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
+                modifier = modifier,
+            )
+        }
+
+        else -> {
+            val verticalSpacing = if (uiState.viewMode == DirectoryViewMode.CARDS) 12.dp else 8.dp
+            LazyColumn(
+                state = listState,
+                modifier = modifier
+                    .fillMaxWidth()
+                    .testTag("directory_persons_list"),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+            ) {
+                itemsIndexed(
+                    items = uiState.persons,
+                    key = { index, item -> item.id ?: "person_$index" },
+                ) { index, person ->
+                    if (uiState.viewMode == DirectoryViewMode.CARDS) {
+                        PersonCard(
+                            person = person,
+                            currentLanguage = currentLanguage,
+                            onClick = { onPersonClick(person) },
+                            modifier = Modifier.testTag("directory_person_card_$index"),
+                        )
+                    } else {
+                        PersonCompactListItem(
+                            person = person,
+                            currentLanguage = currentLanguage,
+                            onClick = { onPersonClick(person) },
+                            modifier = Modifier.testTag("directory_person_row_$index"),
+                        )
+                    }
+                }
+
+                if (uiState.personsErrorMessage != null) {
+                    item(key = "persons_load_more_error") {
+                        LoadMoreErrorBanner(
+                            message = uiState.personsErrorMessage,
+                            onRetry = onRetry,
+                            testTag = "directory_persons_load_more_error",
+                        )
+                    }
+                }
+
+                if (uiState.hasMorePersons) {
+                    item(key = "persons_load_more_button") {
+                        LoadMoreButtonItem(
+                            isLoadingMore = uiState.isLoadingPersonsMore,
+                            onLoadMore = onLoadMore,
+                            testTag = "directory_persons_load_more_button",
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryLoadingView(
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(color = colorScheme.primary)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreErrorBanner(
+    message: String,
+    onRetry: () -> Unit,
+    testTag: String,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        shape = RoundedCornerShape(14.dp),
+        color = colorScheme.errorContainer,
+        contentColor = colorScheme.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            FilledTonalButton(onClick = onRetry) {
+                Text(strings.directoryRetry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreButtonItem(
+    isLoadingMore: Boolean,
+    onLoadMore: () -> Unit,
+    testTag: String,
+) {
+    val strings = LocalAppStrings.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        FilledTonalButton(
+            onClick = onLoadMore,
+            enabled = !isLoadingMore,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag(testTag),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            if (isLoadingMore) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+            Text(
+                text = strings.directoryLoadMore,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
@@ -714,7 +1015,7 @@ private fun FamilyCard(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            FamilyAvatar(
+            DirectoryAvatar(
                 photoUrl = family.safePhotoUrl,
                 initial = family.avatarInitial(currentLanguage),
                 contentDescription = headName,
@@ -820,7 +1121,7 @@ private fun FamilyCompactListItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FamilyAvatar(
+            DirectoryAvatar(
                 photoUrl = family.safePhotoUrl,
                 initial = family.avatarInitial(currentLanguage),
                 contentDescription = headName,
@@ -874,7 +1175,7 @@ private fun FamilyCodeChip(code: String) {
 }
 
 @Composable
-private fun FamilyAvatar(
+internal fun DirectoryAvatar(
     photoUrl: String?,
     initial: String,
     contentDescription: String,
