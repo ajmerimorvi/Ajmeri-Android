@@ -30,8 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -52,6 +54,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -64,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,19 +96,60 @@ import coil.request.ImageRequest
 import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CopyErrorButton
+import com.example.feature.synnera.SynneraPlacementViewModel
+import com.example.feature.synnera.SynneraRepository
+import com.example.feature.synnera.SynneraSponsoredCard
+
+internal fun businessSponsoredSplitIndex(itemCount: Int): Int =
+    if (itemCount <= 0) 0 else minOf(5, itemCount)
 
 @Composable
 fun BusinessScreen(
+    isGuest: Boolean = false,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSignOut: () -> Unit,
+    onOpenLogin: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onOpenBrandHub: () -> Unit = {},
+    synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
     modifier: Modifier = Modifier,
     viewModel: BusinessViewModel = viewModel(),
+    formViewModel: BusinessFormViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
+    val businessSponsored by synneraPlacementViewModel.businessSponsored.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var showBusinessForm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentLanguage) {
+        synneraPlacementViewModel.ensureBusinessSponsoredLoaded(currentLanguage)
+    }
+
+    if (!isGuest && showBusinessForm) {
+        BusinessFormScreen(
+            formViewModel = formViewModel,
+            onBackClick = { showBusinessForm = false },
+            onSaved = { businessId, isCreated ->
+                showBusinessForm = false
+                viewModel.refreshList()
+                viewModel.openListingDetail(
+                    businessId = businessId,
+                    banner = if (isCreated) {
+                        BusinessDetailBanner.CREATED_PENDING
+                    } else {
+                        BusinessDetailBanner.UPDATED
+                    },
+                    isGuest = false,
+                )
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     if (detailState !is BusinessDetailUiState.Closed) {
         BusinessDetailScreen(
@@ -117,6 +162,16 @@ fun BusinessScreen(
             onToggleRecommend = viewModel::toggleRecommend,
             onSubmitReport = viewModel::submitReport,
             onResetReportState = viewModel::resetReportDialogState,
+            isGuest = isGuest,
+            onOpenLogin = onOpenLogin,
+            onEditListing = if (isGuest) {
+                null
+            } else {
+                { id, detail ->
+                    formViewModel.startEdit(id, detail)
+                    showBusinessForm = true
+                }
+            },
             modifier = modifier,
         )
         return
@@ -188,15 +243,44 @@ fun BusinessScreen(
                             currentLanguage = currentLanguage,
                             onSelectLanguage = onSelectLanguage,
                         )
-                        IconButton(
-                            onClick = onSignOut,
-                            modifier = Modifier.testTag("business_sign_out_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = strings.signOutCd,
-                                tint = colorScheme.onSurfaceVariant,
-                            )
+                        if (isGuest) {
+                            Surface(
+                                onClick = onOpenLogin,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("business_login_button"),
+                                shape = CircleShape,
+                                color = colorScheme.primary,
+                                contentColor = colorScheme.onPrimary,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Login,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = strings.guestLoginButton,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onSignOut,
+                                modifier = Modifier.testTag("business_sign_out_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                    contentDescription = strings.signOutCd,
+                                    tint = colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -372,6 +456,7 @@ fun BusinessScreen(
                         message = uiState.errorMessage.orEmpty(),
                         actionLabel = strings.directoryRetry,
                         onAction = viewModel::retryList,
+                        showCopyError = true,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -379,8 +464,8 @@ fun BusinessScreen(
                 uiState.listings.isEmpty() -> {
                     BusinessStatusView(
                         icon = Icons.Outlined.Storefront,
-                        title = strings.businessEmptyTitle,
-                        message = strings.businessEmptyMessage,
+                        title = if (isGuest) strings.guestNoResults else strings.businessEmptyTitle,
+                        message = if (isGuest && !uiState.hasAnyFilterOrQuery) "" else strings.businessEmptyMessage,
                         actionLabel = if (uiState.hasAnyFilterOrQuery) strings.filterClear else null,
                         onAction = if (uiState.hasAnyFilterOrQuery) viewModel::clearAllFilters else null,
                         modifier = Modifier.weight(1f),
@@ -388,6 +473,10 @@ fun BusinessScreen(
                 }
 
                 else -> {
+                    val splitIndex = businessSponsoredSplitIndex(uiState.listings.size)
+                    val firstListings = uiState.listings.take(splitIndex)
+                    val remainingListings = uiState.listings.drop(splitIndex)
+
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
@@ -398,48 +487,76 @@ fun BusinessScreen(
                             start = 20.dp,
                             end = 20.dp,
                             top = 4.dp,
-                            bottom = 28.dp,
+                            bottom = if (isGuest) 24.dp else 88.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         itemsIndexed(
-                            items = uiState.listings,
+                            items = firstListings,
                             key = { index, item -> item.id ?: "business_$index" },
                         ) { index, item ->
                             BusinessListingCard(
                                 item = item,
                                 currentLanguage = currentLanguage,
                                 onClick = {
-                                    item.id?.takeIf { it.isNotBlank() }?.let(viewModel::openListingDetail)
+                                    item.id?.takeIf { it.isNotBlank() }?.let { id ->
+                                        viewModel.openListingDetail(id, isGuest = isGuest)
+                                    }
                                 },
                                 modifier = Modifier.testTag("business_card_$index"),
                             )
                         }
 
+                        if (businessSponsored != null) {
+                            item(key = "synnera_business_sponsored") {
+                                val sponsored = businessSponsored!!
+                                SynneraSponsoredCard(
+                                    placement = sponsored,
+                                    fallbackPlacementKey = SynneraRepository.PLACEMENT_BUSINESS_SPONSORED,
+                                    currentLanguage = currentLanguage,
+                                    onImpression = {
+                                        synneraPlacementViewModel.recordImpressionOnce(
+                                            placement = sponsored,
+                                            fallbackPlacementKey = SynneraRepository.PLACEMENT_BUSINESS_SPONSORED,
+                                            language = currentLanguage,
+                                        )
+                                    },
+                                    onActionTap = { dest ->
+                                        synneraPlacementViewModel.recordPlacementTap(
+                                            placement = sponsored,
+                                            fallbackPlacementKey = SynneraRepository.PLACEMENT_BUSINESS_SPONSORED,
+                                            language = currentLanguage,
+                                            resolvedDestination = dest,
+                                        )
+                                    },
+                                    onOpenBrandHub = onOpenBrandHub,
+                                )
+                            }
+                        }
+
+                        itemsIndexed(
+                            items = remainingListings,
+                            key = { idx, item -> item.id ?: "business_${splitIndex + idx}" },
+                        ) { idx, item ->
+                            val absoluteIndex = splitIndex + idx
+                            BusinessListingCard(
+                                item = item,
+                                currentLanguage = currentLanguage,
+                                onClick = {
+                                    item.id?.takeIf { it.isNotBlank() }?.let { id ->
+                                        viewModel.openListingDetail(id, isGuest = isGuest)
+                                    }
+                                },
+                                modifier = Modifier.testTag("business_card_$absoluteIndex"),
+                            )
+                        }
+
                         if (uiState.errorMessage != null) {
                             item(key = "business_load_more_error") {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = colorScheme.errorContainer,
-                                    contentColor = colorScheme.onErrorContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = uiState.errorMessage.orEmpty(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        FilledTonalButton(onClick = viewModel::retryList) {
-                                            Text(strings.directoryRetry)
-                                        }
-                                    }
-                                }
+                                CleanErrorBox(
+                                    message = uiState.errorMessage.orEmpty(),
+                                    onRetry = viewModel::retryList,
+                                )
                             }
                         }
 
@@ -471,6 +588,28 @@ fun BusinessScreen(
                     }
                 }
             }
+        }
+
+        if (!isGuest) {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    formViewModel.startCreate()
+                    showBusinessForm = true
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                    )
+                },
+                text = { Text(strings.businessAddListingButton) },
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp)
+                    .testTag("business_add_listing_fab"),
+            )
         }
     }
 
@@ -851,6 +990,7 @@ internal fun BusinessStatusView(
     actionLabel: String?,
     onAction: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showCopyError: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Box(
@@ -890,6 +1030,9 @@ internal fun BusinessStatusView(
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (showCopyError && message.isNotBlank()) {
+                CopyErrorButton(errorText = message)
+            }
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(

@@ -1,8 +1,15 @@
 package com.example.feature.directory
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.config.formatCleanSupabaseError
+import com.example.core.i18n.AppStrings
+import com.example.core.media.PhotoUploadService
+import com.example.core.media.formatPhotoUploadError
 import com.example.core.preferences.AppLanguage
+import com.example.feature.admin.AdminRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -11,6 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class FamilyProfileAdminState(
+    val isBusy: Boolean = false,
+    val busyMessage: String? = null,
+    val errorMessage: String? = null,
+    val bannerMessage: String? = null,
+)
 
 data class DirectoryUiState(
     val activeSegment: DirectorySegment = DirectorySegment.FAMILIES,
@@ -81,6 +95,8 @@ private sealed interface DetailEntry {
 
 class DirectoryViewModel(
     private val repository: DirectoryRepository = DirectoryRepository(),
+    private val adminRepository: AdminRepository = AdminRepository(),
+    private val photoUploadService: PhotoUploadService = PhotoUploadService(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DirectoryUiState())
@@ -88,6 +104,9 @@ class DirectoryViewModel(
 
     private val _detailState = MutableStateFlow<DirectoryDetailState>(DirectoryDetailState.Closed)
     val detailState: StateFlow<DirectoryDetailState> = _detailState.asStateFlow()
+
+    private val _familyAdminState = MutableStateFlow(FamilyProfileAdminState())
+    val familyAdminState: StateFlow<FamilyProfileAdminState> = _familyAdminState.asStateFlow()
 
     private var searchJob: Job? = null
     private var loadMoreJob: Job? = null
@@ -258,6 +277,14 @@ class DirectoryViewModel(
                 occupation = null,
             )
         }
+        reloadActiveSegment()
+    }
+
+    fun refreshDirectory() {
+        familyCache.clear()
+        personCache.clear()
+        familiesDirty = true
+        personsDirty = true
         reloadActiveSegment()
     }
 
@@ -511,8 +538,129 @@ class DirectoryViewModel(
         val top = detailStack.lastOrNull()
         if (top is DetailEntry.Family && top.id == trimmedId) return
 
+        _familyAdminState.value = FamilyProfileAdminState()
         detailStack.add(DetailEntry.Family(trimmedId))
         loadFamilyDetail(trimmedId, useCache = false)
+    }
+
+    fun refreshFamilyAfterEdit(familyId: String, savedMessage: String) {
+        familyCache.remove(familyId)
+        _familyAdminState.value = FamilyProfileAdminState(bannerMessage = savedMessage)
+        loadFamilyDetail(familyId, useCache = false)
+        familiesDirty = true
+        personsDirty = true
+        reloadActiveSegment()
+    }
+
+    fun uploadFamilyPhoto(
+        context: Context,
+        familyId: String,
+        imageUri: Uri,
+        strings: AppStrings,
+    ) {
+        if (_familyAdminState.value.isBusy) return
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _familyAdminState.update {
+                it.copy(
+                    isBusy = true,
+                    busyMessage = strings.photoUploadingLabel,
+                    errorMessage = null,
+                    bannerMessage = null,
+                )
+            }
+            photoUploadService.uploadFamilyPhoto(
+                context = appContext,
+                familyId = familyId,
+                imageUri = imageUri,
+            ).fold(
+                onSuccess = {
+                    refreshFamilyAfterEdit(familyId, strings.photoUpdatedBanner)
+                },
+                onFailure = { error ->
+                    _familyAdminState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyMessage = null,
+                            errorMessage = formatPhotoUploadError(error, strings),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun removeFamilyPhoto(
+        familyId: String,
+        strings: AppStrings,
+    ) {
+        if (_familyAdminState.value.isBusy) return
+        viewModelScope.launch {
+            _familyAdminState.update {
+                it.copy(
+                    isBusy = true,
+                    busyMessage = strings.photoRemovingLabel,
+                    errorMessage = null,
+                    bannerMessage = null,
+                )
+            }
+            photoUploadService.removeFamilyPhoto(familyId = familyId).fold(
+                onSuccess = {
+                    refreshFamilyAfterEdit(familyId, strings.photoRemovedBanner)
+                },
+                onFailure = { error ->
+                    _familyAdminState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyMessage = null,
+                            errorMessage = formatPhotoUploadError(error, strings),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun archiveFamilyAndReturn(familyId: String) {
+        if (_familyAdminState.value.isBusy) return
+        viewModelScope.launch {
+            _familyAdminState.update { it.copy(isBusy = true, errorMessage = null, bannerMessage = null) }
+            adminRepository.archiveFamilyRecord(familyId).fold(
+                onSuccess = {
+                    _familyAdminState.value = FamilyProfileAdminState()
+                    detailJob?.cancel()
+                    detailStack.clear()
+                    _detailState.value = DirectoryDetailState.Closed
+                    refreshDirectory()
+                },
+                onFailure = { error ->
+                    _familyAdminState.update {
+                        it.copy(isBusy = false, errorMessage = error.toDisplayMessage())
+                    }
+                },
+            )
+        }
+    }
+
+    fun softDeleteFamilyAndReturn(familyId: String) {
+        if (_familyAdminState.value.isBusy) return
+        viewModelScope.launch {
+            _familyAdminState.update { it.copy(isBusy = true, errorMessage = null, bannerMessage = null) }
+            adminRepository.softDeleteFamilyRecord(familyId).fold(
+                onSuccess = {
+                    _familyAdminState.value = FamilyProfileAdminState()
+                    detailJob?.cancel()
+                    detailStack.clear()
+                    _detailState.value = DirectoryDetailState.Closed
+                    refreshDirectory()
+                },
+                onFailure = { error ->
+                    _familyAdminState.update {
+                        it.copy(isBusy = false, errorMessage = error.toDisplayMessage())
+                    }
+                },
+            )
+        }
     }
 
     fun openPersonProfile(personId: String) {
@@ -570,6 +718,7 @@ class DirectoryViewModel(
 
     fun navigateBackFromDetail() {
         detailJob?.cancel()
+        _familyAdminState.value = FamilyProfileAdminState()
         if (detailStack.isNotEmpty()) {
             detailStack.removeAt(detailStack.lastIndex)
         }
@@ -673,7 +822,7 @@ class DirectoryViewModel(
     }
 
     private fun Throwable.toDisplayMessage(): String =
-        message?.takeIf { it.isNotBlank() } ?: toString()
+        formatCleanSupabaseError(this)
 
     companion object {
         const val PAGE_SIZE = 10

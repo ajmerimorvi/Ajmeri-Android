@@ -2,6 +2,7 @@ package com.example.feature.events
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.config.formatCleanSupabaseError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -58,11 +59,14 @@ sealed interface EventDetailUiState {
         val eventId: String,
         val detail: EventDetail,
         val rsvp: EventRsvpUiState = EventRsvpUiState(),
+        val permissions: EventPermissions = EventPermissions(),
+        val isManageActionBusy: Boolean = false,
+        val manageActionError: String? = null,
     ) : EventDetailUiState
 }
 
 class EventsViewModel(
-    private val repository: EventsRepository = EventsRepository(),
+    val repository: EventsRepository = EventsRepository(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EventsUiState())
@@ -178,6 +182,10 @@ class EventsViewModel(
 
     fun retryCalendar() {
         loadCalendarMonth()
+    }
+
+    fun refreshFeed() {
+        reloadActiveView()
     }
 
     private fun reloadActiveView() {
@@ -373,7 +381,11 @@ class EventsViewModel(
         viewModelScope.launch {
             _detailState.value = EventDetailUiState.Loading(eventId)
 
-            val detailResult = repository.getEventDetail(eventId)
+            val detailDeferred = async { repository.getEventDetail(eventId) }
+            val permsDeferred = async { repository.getEventPermissions(eventId) }
+
+            val detailResult = detailDeferred.await()
+            val permsResult = permsDeferred.await()
             if (requestSeq != detailRequestSeq) return@launch
 
             detailResult.fold(
@@ -392,10 +404,13 @@ class EventsViewModel(
                         EventRsvpUiState(isLoading = false)
                     }
 
+                    val permissions = permsResult.getOrNull() ?: EventPermissions()
+
                     _detailState.value = EventDetailUiState.Loaded(
                         eventId = eventId,
                         detail = detail,
                         rsvp = initialRsvp,
+                        permissions = permissions,
                     )
 
                     if (detail.canRsvp) {
@@ -407,6 +422,78 @@ class EventsViewModel(
                         eventId = eventId,
                         message = error.toDisplayMessage(),
                     )
+                },
+            )
+        }
+    }
+
+    fun publishCurrentEvent(onCompleted: () -> Unit = {}) {
+        val loaded = _detailState.value as? EventDetailUiState.Loaded ?: return
+        if (loaded.isManageActionBusy) return
+        val eventId = loaded.eventId
+        val requestSeq = detailRequestSeq
+
+        viewModelScope.launch {
+            _detailState.update { state ->
+                if (state is EventDetailUiState.Loaded && state.eventId == eventId) {
+                    state.copy(isManageActionBusy = true, manageActionError = null)
+                } else state
+            }
+
+            val result = repository.publishEvent(eventId)
+            if (requestSeq != detailRequestSeq) return@launch
+
+            result.fold(
+                onSuccess = {
+                    onCompleted()
+                    reloadActiveView()
+                    loadEventDetail(eventId)
+                },
+                onFailure = { err ->
+                    _detailState.update { state ->
+                        if (state is EventDetailUiState.Loaded && state.eventId == eventId) {
+                            state.copy(
+                                isManageActionBusy = false,
+                                manageActionError = err.toDisplayMessage(),
+                            )
+                        } else state
+                    }
+                },
+            )
+        }
+    }
+
+    fun cancelCurrentEvent(reason: String?, onCompleted: () -> Unit = {}) {
+        val loaded = _detailState.value as? EventDetailUiState.Loaded ?: return
+        if (loaded.isManageActionBusy) return
+        val eventId = loaded.eventId
+        val requestSeq = detailRequestSeq
+
+        viewModelScope.launch {
+            _detailState.update { state ->
+                if (state is EventDetailUiState.Loaded && state.eventId == eventId) {
+                    state.copy(isManageActionBusy = true, manageActionError = null)
+                } else state
+            }
+
+            val result = repository.cancelEvent(eventId = eventId, reason = reason)
+            if (requestSeq != detailRequestSeq) return@launch
+
+            result.fold(
+                onSuccess = {
+                    onCompleted()
+                    reloadActiveView()
+                    loadEventDetail(eventId)
+                },
+                onFailure = { err ->
+                    _detailState.update { state ->
+                        if (state is EventDetailUiState.Loaded && state.eventId == eventId) {
+                            state.copy(
+                                isManageActionBusy = false,
+                                manageActionError = err.toDisplayMessage(),
+                            )
+                        } else state
+                    }
                 },
             )
         }
@@ -583,7 +670,7 @@ class EventsViewModel(
     }
 
     private fun Throwable.toDisplayMessage(): String =
-        message?.takeIf { it.isNotBlank() } ?: toString()
+        formatCleanSupabaseError(this)
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 400L

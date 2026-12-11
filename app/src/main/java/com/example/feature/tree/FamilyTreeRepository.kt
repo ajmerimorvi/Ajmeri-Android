@@ -92,6 +92,32 @@ class FamilyTreeRepository(
         }
     }
 
+    /**
+     * Calls RPC `export_community_tree_phase5` with `p_offset` and `p_limit` (super_admin only).
+     */
+    suspend fun exportCommunityTreePage(
+        offset: Int,
+        limit: Int = COMMUNITY_EXPORT_PAGE_SIZE,
+    ): Result<List<JsonObject>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_offset", offset)
+            put("p_limit", limit)
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_EXPORT_COMMUNITY_TREE, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        when (element) {
+            is JsonArray -> element.mapNotNull { it as? JsonObject }
+            is JsonNull -> emptyList()
+            is JsonObject -> listOf(element)
+            else -> emptyList()
+        }
+    }
+
     private fun extractPersonId(element: JsonElement): String? = when (element) {
         is JsonNull -> null
         is JsonPrimitive -> element.content.trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
@@ -125,9 +151,11 @@ class FamilyTreeRepository(
     companion object {
         const val DEFAULT_SEARCH_LIMIT = 30
         const val DEFAULT_NODE_LIMIT = 200
+        const val COMMUNITY_EXPORT_PAGE_SIZE = 1000
 
         private const val RPC_SEARCH_TREE_PEOPLE = "search_tree_people_phase5"
         private const val RPC_GET_MY_TREE_PERSON = "get_my_tree_person_phase5"
         private const val RPC_GET_TREE_GENERATIONS = "get_family_tree_generations_phase5"
+        private const val RPC_EXPORT_COMMUNITY_TREE = "export_community_tree_phase5"
     }
 }

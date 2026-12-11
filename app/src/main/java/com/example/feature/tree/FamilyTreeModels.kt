@@ -47,6 +47,8 @@ data class FamilyTreeNode(
     val birthYear: JsonPrimitive? = null,
     @SerialName("death_year")
     val deathYear: JsonPrimitive? = null,
+    @SerialName("is_deceased")
+    val isDeceased: Boolean? = null,
     @SerialName("biography")
     val biography: String? = null,
     @SerialName("depth")
@@ -130,10 +132,48 @@ enum class TreeRangeOption(
     }
 }
 
-enum class TreeViewMode {
-    FULL,
-    ANCESTORS,
-    DESCENDANTS;
+enum class TreeDisplayType(val prefKey: String) {
+    TREE("tree"),
+    LIST("list"),
+    ;
+
+    fun label(strings: AppStrings): String = when (this) {
+        TREE -> strings.treeViewTabTree
+        LIST -> strings.treeViewTabList
+    }
+
+    companion object {
+        fun fromKey(key: String?): TreeDisplayType =
+            entries.firstOrNull { it.prefKey == key } ?: TREE
+    }
+}
+
+enum class TreeOrientation(val prefKey: String) {
+    HORIZONTAL("horizontal"),
+    VERTICAL("vertical"),
+    ;
+
+    fun label(strings: AppStrings): String = when (this) {
+        HORIZONTAL -> strings.treeOrientationHorizontal
+        VERTICAL -> strings.treeOrientationVertical
+    }
+
+    fun toggled(): TreeOrientation = when (this) {
+        HORIZONTAL -> VERTICAL
+        VERTICAL -> HORIZONTAL
+    }
+
+    companion object {
+        fun fromKey(key: String?): TreeOrientation =
+            entries.firstOrNull { it.prefKey == key } ?: HORIZONTAL
+    }
+}
+
+enum class TreeViewMode(val prefKey: String) {
+    FULL("full"),
+    ANCESTORS("ancestors"),
+    DESCENDANTS("descendants"),
+    ;
 
     fun label(strings: AppStrings): String = when (this) {
         FULL -> strings.treeViewModeFull
@@ -145,6 +185,11 @@ enum class TreeViewMode {
         FULL -> TreeQueryParams(up = range.pUp, down = range.pDown, side = range.pSide)
         ANCESTORS -> TreeQueryParams(up = 5, down = 0, side = 0)
         DESCENDANTS -> TreeQueryParams(up = 1, down = 4, side = 0)
+    }
+
+    companion object {
+        fun fromKey(key: String?): TreeViewMode =
+            entries.firstOrNull { it.prefKey == key } ?: FULL
     }
 }
 
@@ -175,6 +220,12 @@ data class OrganizedFamilyTree(
     val spouseNodeIds: Set<String>,
     val totalNodes: Int,
     val isLimitReached: Boolean,
+    val generationById: Map<String, Int> = emptyMap(),
+    val nodesById: Map<String, FamilyTreeNode> = emptyMap(),
+    val parentsOf: Map<String, List<String>> = emptyMap(),
+    val childrenOf: Map<String, List<String>> = emptyMap(),
+    val spousesOf: Map<String, List<String>> = emptyMap(),
+    val spousePairs: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -292,11 +343,40 @@ fun organizeFamilyTree(
             )
         }
 
+    val distinctParentsOf = parentsOf.mapValues { it.value.distinct() }
+    val distinctChildrenOf = childrenOf.mapValues { it.value.distinct() }
+    val distinctSpousesOf = spousesOf.mapValues { it.value.distinct() }
+
+    val seenSpousePairs = mutableSetOf<Pair<String, String>>()
+    val spousePairs = buildList {
+        for ((a, list) in distinctSpousesOf) {
+            for (b in list) {
+                val canonical = if (a <= b) a to b else b to a
+                if (seenSpousePairs.add(canonical)) {
+                    add(canonical)
+                }
+            }
+        }
+    }
+
+    val effectiveGenerationById = buildMap {
+        for (node in uniqueNodes) {
+            val id = node.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            put(id, generationById[id] ?: 0)
+        }
+    }
+
     return OrganizedFamilyTree(
         sections = sections,
         spouseNodeIds = spouseNodeIds,
         totalNodes = uniqueNodes.size,
         isLimitReached = uniqueNodes.size >= nodeLimit,
+        generationById = effectiveGenerationById,
+        nodesById = nodesById,
+        parentsOf = distinctParentsOf,
+        childrenOf = distinctChildrenOf,
+        spousesOf = distinctSpousesOf,
+        spousePairs = spousePairs,
     )
 }
 

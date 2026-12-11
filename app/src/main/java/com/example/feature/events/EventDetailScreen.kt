@@ -28,16 +28,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +75,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,13 +90,27 @@ fun EventDetailScreen(
     onSaveRsvp: () -> Unit,
     onClearRsvp: () -> Unit,
     modifier: Modifier = Modifier,
+    onEditEvent: ((String, EventDetail) -> Unit)? = null,
+    onPublishEvent: (() -> Unit)? = null,
+    onCancelEvent: ((String?) -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    onOpenCoOrganizers: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBackClick)
 
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val loadedDetail = (detailState as? EventDetailUiState.Loaded)?.detail
+    val loadedState = detailState as? EventDetailUiState.Loaded
+    val loadedDetail = loadedState?.detail
+    val canManage = loadedState?.permissions?.canManage == true
+    val isOwner = loadedState?.permissions?.isOwner == true
+    val hasManageCallbacks = onEditEvent != null || onPublishEvent != null ||
+        onCancelEvent != null || onOpenHistory != null || onOpenCoOrganizers != null
+
+    var manageMenuExpanded by remember { mutableStateOf(false) }
+    var showPublishDialog by remember { mutableStateOf(false) }
+    var showCancelDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier
@@ -129,6 +152,87 @@ fun EventDetailScreen(
                                 imageVector = Icons.Outlined.Share,
                                 contentDescription = strings.eventActionShare,
                             )
+                        }
+
+                        if (canManage && hasManageCallbacks) {
+                            Box {
+                                IconButton(
+                                    onClick = { manageMenuExpanded = true },
+                                    modifier = Modifier.testTag("event_detail_manage_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = strings.eventManageCd,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = manageMenuExpanded,
+                                    onDismissRequest = { manageMenuExpanded = false },
+                                    modifier = Modifier.testTag("event_detail_manage_menu"),
+                                ) {
+                                    if (onEditEvent != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.eventManageEdit) },
+                                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                            onClick = {
+                                                manageMenuExpanded = false
+                                                onEditEvent(loadedState.eventId, loadedDetail)
+                                            },
+                                            modifier = Modifier.testTag("event_manage_edit"),
+                                        )
+                                    }
+                                    if (loadedDetail.isDraft && onPublishEvent != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.eventManagePublish) },
+                                            leadingIcon = { Icon(Icons.Outlined.Publish, contentDescription = null) },
+                                            onClick = {
+                                                manageMenuExpanded = false
+                                                showPublishDialog = true
+                                            },
+                                            modifier = Modifier.testTag("event_manage_publish"),
+                                        )
+                                    }
+                                    if (!loadedDetail.isCancelled && onCancelEvent != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.eventManageCancel, color = colorScheme.error) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Cancel,
+                                                    contentDescription = null,
+                                                    tint = colorScheme.error,
+                                                )
+                                            },
+                                            onClick = {
+                                                manageMenuExpanded = false
+                                                showCancelDialog = true
+                                            },
+                                            modifier = Modifier.testTag("event_manage_cancel"),
+                                        )
+                                    }
+                                    if (onOpenHistory != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.eventManageHistory) },
+                                            leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
+                                            onClick = {
+                                                manageMenuExpanded = false
+                                                onOpenHistory()
+                                            },
+                                            modifier = Modifier.testTag("event_manage_history"),
+                                        )
+                                    }
+                                    if (isOwner && onOpenCoOrganizers != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.eventManageCoOrganizers) },
+                                            leadingIcon = { Icon(Icons.Outlined.Group, contentDescription = null) },
+                                            onClick = {
+                                                manageMenuExpanded = false
+                                                onOpenCoOrganizers()
+                                            },
+                                            modifier = Modifier.testTag("event_manage_co_organizers"),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 },
@@ -187,6 +291,7 @@ fun EventDetailScreen(
                         message = detailState.message,
                         actionLabel = strings.directoryRetry,
                         onAction = onRetryClick,
+                        showCopyError = true,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -207,6 +312,28 @@ fun EventDetailScreen(
                 }
             }
         }
+    }
+
+    if (showPublishDialog && onPublishEvent != null) {
+        EventPublishConfirmDialog(
+            isBusy = loadedState?.isManageActionBusy == true,
+            onConfirm = {
+                showPublishDialog = false
+                onPublishEvent()
+            },
+            onDismiss = { showPublishDialog = false },
+        )
+    }
+
+    if (showCancelDialog && onCancelEvent != null) {
+        EventCancelDialog(
+            isBusy = loadedState?.isManageActionBusy == true,
+            onConfirm = { reason ->
+                showCancelDialog = false
+                onCancelEvent(reason)
+            },
+            onDismiss = { showCancelDialog = false },
+        )
     }
 }
 
@@ -281,7 +408,11 @@ private fun EventDetailLoadedContent(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (categoryLabel != null || detail.isCancelled) {
+                state.manageActionError?.let { err ->
+                    CleanErrorBox(message = err)
+                }
+
+                if (categoryLabel != null || detail.isCancelled || detail.isDraft) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -294,6 +425,21 @@ private fun EventDetailLoadedContent(
                             ) {
                                 Text(
                                     text = categoryLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+
+                        if (detail.isDraft) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colorScheme.secondaryContainer,
+                                contentColor = colorScheme.onSecondaryContainer,
+                                modifier = Modifier.testTag("event_detail_draft_chip"),
+                            ) {
+                                Text(
+                                    text = strings.eventStatusDraft,
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 )

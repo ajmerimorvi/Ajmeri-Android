@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.ui.CleanErrorBox
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,32 +123,10 @@ fun DirectoryFilterSheet(
             }
 
             if (optionsError != null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = colorScheme.errorContainer,
-                    contentColor = colorScheme.onErrorContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ErrorOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = optionsError,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = onRetryOptions) {
-                            Text(strings.directoryRetry)
-                        }
-                    }
-                }
+                CleanErrorBox(
+                    message = optionsError,
+                    onRetry = onRetryOptions,
+                )
             }
 
             // Sub-caste dropdown

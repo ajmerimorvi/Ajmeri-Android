@@ -101,6 +101,15 @@ data class FamilyMobileNumber(
 )
 
 @Serializable
+data class FamilyOccupation(
+    @SerialName("occupation_type") val occupationType: String? = null,
+    @SerialName("title_gu") val titleGu: String? = null,
+    @SerialName("title_en") val titleEn: String? = null,
+    @SerialName("organization_gu") val organizationGu: String? = null,
+    @SerialName("organization_en") val organizationEn: String? = null,
+)
+
+@Serializable
 data class FamilyDetails(
     @SerialName("id") val id: String? = null,
     @SerialName("family_code") val familyCode: String? = null,
@@ -117,6 +126,7 @@ data class FamilyDetails(
     @SerialName("address_gu") val addressGu: String? = null,
     @SerialName("address_en") val addressEn: String? = null,
     @SerialName("mobile_numbers") val mobileNumbers: List<FamilyMobileNumber>? = null,
+    @SerialName("occupations") val occupations: List<FamilyOccupation>? = null,
     @SerialName("photo_url") val photoUrl: String? = null,
     @SerialName("home_map_url") val homeMapUrl: String? = null,
     @SerialName("record_visibility") val recordVisibility: String? = null,

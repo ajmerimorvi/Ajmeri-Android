@@ -182,6 +182,270 @@ class EventsRepository(
         }
     }
 
+    /**
+     * Calls RPC `preview_v3_event_audience` with `p_scope`, `p_family_id`, `p_targets`.
+     */
+    suspend fun previewAudience(
+        scope: EventAudienceScope,
+        familyId: String?,
+        targets: List<EventTargetSelection>,
+    ): Result<EventAudiencePreview?> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_scope", scope.rpcValue)
+            putNullable(
+                "p_family_id",
+                if (scope == EventAudienceScope.FAMILY) familyId?.trim()?.takeIf { it.isNotEmpty() } else null,
+            )
+            if (scope == EventAudienceScope.SELECTED && targets.isNotEmpty()) {
+                put("p_targets", buildTargetsJsonArray(targets))
+            } else {
+                put("p_targets", JsonNull)
+            }
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_PREVIEW_AUDIENCE, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonNull -> null
+            is JsonObject -> json.decodeFromJsonElement<EventAudiencePreview>(element)
+            is JsonArray -> {
+                val first = element.firstOrNull() ?: return@runSuspendCatching null
+                if (first is JsonNull) null else json.decodeFromJsonElement<EventAudiencePreview>(first)
+            }
+            else -> null
+        }
+    }
+
+    /**
+     * Calls RPC `find_v3_similar_events` before saving.
+     */
+    suspend fun findSimilarEvents(
+        titleGu: String,
+        startAt: String,
+        category: EventCategory,
+        familyId: String?,
+        excludeEventId: String?,
+    ): Result<List<SimilarEventItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_title_gu", titleGu.trim())
+            put("p_start_at", startAt)
+            put("p_category", category.rpcValue ?: EventCategory.OTHER.rpcValue!!)
+            putNullable("p_family_id", familyId?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_exclude_event_id", excludeEventId?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_FIND_SIMILAR, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonObject) json.decodeFromJsonElement<SimilarEventItem>(item) else null
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `create_v3_event` with `p_data` and returns the created event id.
+     */
+    suspend fun createEvent(data: JsonObject): Result<String> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_data", data)
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_CREATE_EVENT, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        parseCreatedEventId(element)
+            ?: throw IllegalStateException("Created event ID was missing from $RPC_CREATE_EVENT response.")
+    }
+
+    /**
+     * Calls RPC `get_v3_event_permissions` with `p_event_id`.
+     */
+    suspend fun getEventPermissions(eventId: String): Result<EventPermissions> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_EVENT_PERMISSIONS, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonObject -> json.decodeFromJsonElement<EventPermissions>(element)
+            is JsonArray -> {
+                val first = element.firstOrNull()
+                if (first is JsonObject) json.decodeFromJsonElement<EventPermissions>(first) else EventPermissions()
+            }
+            else -> EventPermissions()
+        }
+    }
+
+    /**
+     * Calls RPC `update_v3_event` with `p_event_id` and `p_data` containing only changed allowed fields.
+     */
+    suspend fun updateEvent(eventId: String, data: JsonObject): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+            put("p_data", data)
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_UPDATE_EVENT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `publish_v3_event` with `p_event_id`.
+     */
+    suspend fun publishEvent(eventId: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_PUBLISH_EVENT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `cancel_v3_event` with `p_event_id` and optional `p_reason`.
+     */
+    suspend fun cancelEvent(eventId: String, reason: String?): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+            putNullable("p_reason", reason?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_CANCEL_EVENT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `list_v3_event_revisions` with `p_event_id`.
+     */
+    suspend fun listEventRevisions(eventId: String): Result<List<EventRevisionItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_LIST_REVISIONS, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonObject) json.decodeFromJsonElement<EventRevisionItem>(item) else null
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `list_v3_event_co_organizers` with `p_event_id`.
+     */
+    suspend fun listCoOrganizers(eventId: String): Result<List<EventCoOrganizerItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_LIST_CO_ORGANIZERS, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonObject) json.decodeFromJsonElement<EventCoOrganizerItem>(item) else null
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `search_v3_co_organizer_candidates` with `p_event_id`, `p_query`, `p_limit`.
+     */
+    suspend fun searchCoOrganizerCandidates(
+        eventId: String,
+        query: String,
+        limit: Int = CO_ORGANIZER_SEARCH_LIMIT,
+    ): Result<List<EventCoOrganizerCandidate>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+            putNullable("p_query", query.trim().takeIf { it.isNotEmpty() })
+            put("p_limit", limit)
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_SEARCH_CO_ORGANIZER_CANDIDATES, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonObject) json.decodeFromJsonElement<EventCoOrganizerCandidate>(item) else null
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `add_v3_event_co_organizer` with `p_event_id`, `p_profile_id`.
+     */
+    suspend fun addCoOrganizer(eventId: String, profileId: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+            put("p_profile_id", profileId.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_ADD_CO_ORGANIZER, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `remove_v3_event_co_organizer` with `p_event_id`, `p_profile_id`.
+     */
+    suspend fun removeCoOrganizer(eventId: String, profileId: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_event_id", eventId.trim())
+            put("p_profile_id", profileId.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_REMOVE_CO_ORGANIZER, parameters = rpcParams)
+        Unit
+    }
+
     private suspend inline fun <T> runSuspendCatching(block: () -> T): Result<T> = try {
         Result.success(block())
     } catch (ce: CancellationException) {
@@ -210,6 +474,7 @@ class EventsRepository(
     companion object {
         const val FEED_PAGE_SIZE = 20
         const val CALENDAR_MONTH_LIMIT = 200
+        const val CO_ORGANIZER_SEARCH_LIMIT = 20
 
         private const val RPC_LIST_EVENTS = "list_v3_events_for_viewer"
         private const val RPC_EVENT_DETAIL = "get_v3_event_detail"
@@ -218,5 +483,17 @@ class EventsRepository(
         private const val RPC_SET_RSVP = "set_v3_event_rsvp"
         private const val RPC_CLEAR_RSVP = "clear_v3_event_rsvp"
         private const val RPC_RSVP_SUMMARY = "get_v3_event_rsvp_summary"
+        private const val RPC_PREVIEW_AUDIENCE = "preview_v3_event_audience"
+        private const val RPC_FIND_SIMILAR = "find_v3_similar_events"
+        private const val RPC_CREATE_EVENT = "create_v3_event"
+        private const val RPC_EVENT_PERMISSIONS = "get_v3_event_permissions"
+        private const val RPC_UPDATE_EVENT = "update_v3_event"
+        private const val RPC_PUBLISH_EVENT = "publish_v3_event"
+        private const val RPC_CANCEL_EVENT = "cancel_v3_event"
+        private const val RPC_LIST_REVISIONS = "list_v3_event_revisions"
+        private const val RPC_LIST_CO_ORGANIZERS = "list_v3_event_co_organizers"
+        private const val RPC_SEARCH_CO_ORGANIZER_CANDIDATES = "search_v3_co_organizer_candidates"
+        private const val RPC_ADD_CO_ORGANIZER = "add_v3_event_co_organizer"
+        private const val RPC_REMOVE_CO_ORGANIZER = "remove_v3_event_co_organizer"
     }
 }

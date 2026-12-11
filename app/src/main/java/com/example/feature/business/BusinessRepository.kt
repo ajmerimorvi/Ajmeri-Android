@@ -157,6 +157,135 @@ class BusinessRepository(
         Unit
     }
 
+    /**
+     * Calls RPC `create_business_listing` with `p_payload`, returning the created listing ID.
+     */
+    suspend fun createBusinessListing(payload: JsonObject): Result<String> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_payload", payload)
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_CREATE_BUSINESS, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        parseCreatedBusinessId(element)
+            ?: throw IllegalStateException("Created business listing ID was missing from $RPC_CREATE_BUSINESS response.")
+    }
+
+    /**
+     * Calls RPC `get_business_owner_stats` with `p_id`.
+     * Returns null when the current user is not the owner / admin or when empty.
+     */
+    suspend fun getBusinessOwnerStats(id: String): Result<BusinessOwnerStats?> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_GET_OWNER_STATS, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonNull -> null
+            is JsonObject -> if (element.isEmpty()) null else json.decodeFromJsonElement<BusinessOwnerStats>(element)
+            is JsonArray -> {
+                val first = element.firstOrNull() ?: return@runSuspendCatching null
+                if (first is JsonNull || (first is JsonObject && first.isEmpty())) {
+                    null
+                } else {
+                    json.decodeFromJsonElement<BusinessOwnerStats>(first)
+                }
+            }
+            else -> null
+        }
+    }
+
+    /**
+     * Calls RPC `update_business_listing` with `p_id` and `p_payload` (only changed fields).
+     */
+    suspend fun updateBusinessListing(id: String, payload: JsonObject): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+            put("p_payload", payload)
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_UPDATE_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `list_business_listings_admin` with `p_status`, `p_query`, `p_offset`, `p_limit`.
+     */
+    suspend fun listBusinessListingsAdmin(
+        status: String?,
+        query: String?,
+        offset: Int,
+        limit: Int = ADMIN_PAGE_SIZE,
+    ): Result<List<AdminBusinessListingItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            putNullable("p_status", status?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_query", query?.trim()?.takeIf { it.isNotEmpty() })
+            put("p_offset", offset)
+            put("p_limit", limit)
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_LIST_BUSINESS_ADMIN, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonObject) json.decodeFromJsonElement<AdminBusinessListingItem>(item) else null
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `verify_business_listing` with `p_id`.
+     */
+    suspend fun verifyBusinessListing(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_VERIFY_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `set_business_status` with `p_id`, `p_status`, `p_reason`.
+     */
+    suspend fun setBusinessStatus(
+        id: String,
+        status: String,
+        reason: String?,
+    ): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+            put("p_status", status.trim())
+            putNullable("p_reason", reason?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_SET_BUSINESS_STATUS, parameters = rpcParams)
+        Unit
+    }
+
     private fun extractBoolean(element: JsonElement): Boolean = when (element) {
         is JsonNull -> false
         is JsonPrimitive -> element.booleanOrNull
@@ -197,6 +326,7 @@ class BusinessRepository(
 
     companion object {
         const val PAGE_SIZE = 20
+        const val ADMIN_PAGE_SIZE = 50
 
         const val METRIC_VIEW = "view"
         const val METRIC_CALL = "call"
@@ -209,5 +339,11 @@ class BusinessRepository(
         private const val RPC_RECOMMEND_BUSINESS = "recommend_business"
         private const val RPC_UNRECOMMEND_BUSINESS = "unrecommend_business"
         private const val RPC_REPORT_BUSINESS = "report_business"
+        private const val RPC_CREATE_BUSINESS = "create_business_listing"
+        private const val RPC_GET_OWNER_STATS = "get_business_owner_stats"
+        private const val RPC_UPDATE_BUSINESS = "update_business_listing"
+        private const val RPC_LIST_BUSINESS_ADMIN = "list_business_listings_admin"
+        private const val RPC_VERIFY_BUSINESS = "verify_business_listing"
+        private const val RPC_SET_BUSINESS_STATUS = "set_business_status"
     }
 }

@@ -2,6 +2,7 @@ package com.example.feature.auth
 
 import com.example.core.config.SupabaseClientProvider
 import com.example.core.config.SupabaseConfig
+import com.example.core.config.formatCleanSupabaseError
 import com.example.core.model.ProfileRow
 import com.example.core.model.UserProfile
 import com.example.core.model.UserRole
@@ -137,7 +138,7 @@ class AuthRepository(
                 .decodeSingleOrNull<ProfileRow>()
         }.getOrElse { error ->
             runCatching { supabase.auth.signOut() }
-            throw ProfileRoleVerificationException(error.message ?: "Failed to read profiles table.")
+            throw ProfileRoleVerificationException(formatCleanSupabaseError(error))
         }
 
         val verifiedRole = UserRole.fromDatabaseValue(row?.role)

@@ -270,7 +270,7 @@ fun eventDaysInMonth(
     return days
 }
 
-private fun formatIsoOffsetTimestamp(cal: Calendar): String {
+internal fun formatIsoOffsetTimestamp(cal: Calendar): String {
     val offsetMillis = cal.timeZone.getOffset(cal.timeInMillis)
     val sign = if (offsetMillis >= 0) "+" else "-"
     val absMinutes = kotlin.math.abs(offsetMillis) / 60_000
@@ -288,6 +288,56 @@ private fun formatIsoOffsetTimestamp(cal: Calendar): String {
         sign,
         offsetHours,
         offsetMins,
+    )
+}
+
+data class LocalDateTimeParts(
+    val isoDate: String, // yyyy-MM-dd
+    val hour: Int,       // 0..23
+    val minute: Int,     // 0..59
+) {
+    fun formattedTime(): String = String.format(Locale.US, "%02d:%02d", hour, minute)
+}
+
+fun localDateTimeToIsoOffset(
+    isoDate: String,
+    hour: Int,
+    minute: Int,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): String? {
+    val match = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$").matchEntire(isoDate.trim()) ?: return null
+    val year = match.groupValues[1].toIntOrNull() ?: return null
+    val month = match.groupValues[2].toIntOrNull() ?: return null
+    val day = match.groupValues[3].toIntOrNull() ?: return null
+    val cal = Calendar.getInstance(timeZone).apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, month - 1)
+        set(Calendar.DAY_OF_MONTH, day)
+        set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+        set(Calendar.MINUTE, minute.coerceIn(0, 59))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return formatIsoOffsetTimestamp(cal)
+}
+
+fun isoTimestampToLocalParts(
+    raw: String?,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): LocalDateTimeParts? {
+    val millis = parseIsoTimestampMillis(raw) ?: return null
+    val cal = Calendar.getInstance(timeZone).apply { timeInMillis = millis }
+    val isoDate = String.format(
+        Locale.US,
+        "%04d-%02d-%02d",
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH),
+    )
+    return LocalDateTimeParts(
+        isoDate = isoDate,
+        hour = cal.get(Calendar.HOUR_OF_DAY),
+        minute = cal.get(Calendar.MINUTE),
     )
 }
 

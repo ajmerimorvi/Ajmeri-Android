@@ -2,6 +2,7 @@ package com.example.feature.tree
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.config.formatCleanSupabaseError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 
 data class TreeSearchUiState(
     val query: String = "",
@@ -54,15 +56,17 @@ class FamilyTreeViewModel(
     private var activeTreeLoadKey: TreeLoadKey? = null
     private var loadedTreeKey: TreeLoadKey? = null
 
-    fun ensureSearchInitialized() {
-        ensureMyTreePersonLoaded()
+    fun ensureSearchInitialized(isGuest: Boolean = false) {
+        if (!isGuest) {
+            ensureMyTreePersonLoaded()
+        }
         val current = _searchState.value
         if (!current.hasSearchedOnce && !current.isSearching && current.query.isBlank()) {
             scheduleSearch(query = "", immediate = true)
         }
     }
 
-    private fun ensureMyTreePersonLoaded() {
+    fun ensureMyTreePersonLoaded() {
         if (myTreeLoaded || myTreeJob?.isActive == true) return
         myTreeJob = viewModelScope.launch {
             repository.getMyTreePerson().fold(
@@ -170,6 +174,22 @@ class FamilyTreeViewModel(
         }
     }
 
+    fun applySavedViewMode(savedMode: TreeViewMode) {
+        val current = _treeState.value
+        if (current.viewMode == savedMode) return
+        _treeState.update { it.copy(viewMode = savedMode) }
+        val rootId = current.rootPersonId
+        if (!rootId.isNullOrBlank() && loadedTreeKey != null) {
+            fetchTree(
+                TreeLoadKey(
+                    rootPersonId = rootId,
+                    range = current.selectedRange,
+                    viewMode = savedMode,
+                ),
+            )
+        }
+    }
+
     fun loadTree(rootPersonId: String, forceRefresh: Boolean = false) {
         val trimmedId = rootPersonId.trim()
         if (trimmedId.isEmpty()) return
@@ -187,6 +207,34 @@ class FamilyTreeViewModel(
         }
 
         fetchTree(targetKey)
+    }
+
+    /**
+     * Loops RPC `export_community_tree_phase5` with p_offset = 0, 1000, 2000... and p_limit = 1000
+     * until a page returns fewer than 1000 rows.
+     */
+    suspend fun exportWholeCommunity(
+        onProgress: (loadedRows: Int) -> Unit,
+    ): Result<List<JsonObject>> {
+        val pageSize = FamilyTreeRepository.COMMUNITY_EXPORT_PAGE_SIZE
+        val allRows = mutableListOf<JsonObject>()
+        var offset = 0
+        while (true) {
+            val pageResult = repository.exportCommunityTreePage(
+                offset = offset,
+                limit = pageSize,
+            )
+            val page = pageResult.getOrElse { error ->
+                return Result.failure(error)
+            }
+            allRows.addAll(page)
+            onProgress(allRows.size)
+            if (page.size < pageSize) {
+                break
+            }
+            offset += pageSize
+        }
+        return Result.success(allRows)
     }
 
     fun onSelectRange(range: TreeRangeOption) {
@@ -294,7 +342,7 @@ class FamilyTreeViewModel(
     }
 
     private fun Throwable.toDisplayMessage(): String =
-        message?.takeIf { it.isNotBlank() } ?: toString()
+        formatCleanSupabaseError(this)
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 400L

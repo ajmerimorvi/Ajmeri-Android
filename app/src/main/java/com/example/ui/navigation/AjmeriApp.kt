@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +32,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,17 +66,30 @@ import com.example.feature.auth.LoginScreen
 import com.example.feature.business.BusinessScreen
 import com.example.feature.directory.DirectoryScreen
 import com.example.feature.events.EventsScreen
-import com.example.feature.placeholder.ComingSoonTabScreen
+import com.example.feature.more.MoreScreen
+import com.example.feature.more.NotificationsViewModel
+import com.example.feature.synnera.SynneraBrandHubScreen
+import com.example.feature.synnera.SynneraPlacementViewModel
 
 @Composable
 fun AjmeriApp(
     modifier: Modifier = Modifier,
     languageViewModel: LanguageViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
+    synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
 ) {
     val currentLanguage by languageViewModel.language.collectAsStateWithLifecycle()
     val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
     val appStrings = stringsFor(currentLanguage)
+
+    var showLoginScreen by rememberSaveable { mutableStateOf(false) }
+
+    // Whenever login succeeds, close the login overlay so the user lands on Directory as signed-in.
+    LaunchedEffect(sessionState) {
+        if (sessionState is AuthSessionState.Authenticated) {
+            showLoginScreen = false
+        }
+    }
 
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
         when (val session = sessionState) {
@@ -77,23 +97,40 @@ fun AjmeriApp(
                 SessionCheckingScreen(modifier = modifier)
             }
 
-            AuthSessionState.Unauthenticated -> {
-                LoginScreen(
-                    viewModel = authViewModel,
-                    currentLanguage = currentLanguage,
-                    onSelectLanguage = languageViewModel::setLanguage,
-                    modifier = modifier,
-                )
-            }
+            AuthSessionState.Unauthenticated,
+            is AuthSessionState.Authenticated,
+            -> {
+                val userProfile = (session as? AuthSessionState.Authenticated)?.profile
+                val sessionKey = userProfile?.id ?: "guest"
 
-            is AuthSessionState.Authenticated -> {
-                AuthenticatedShell(
-                    userProfile = session.profile,
-                    currentLanguage = currentLanguage,
-                    onSelectLanguage = languageViewModel::setLanguage,
-                    onSignOut = authViewModel::signOut,
-                    modifier = modifier,
-                )
+                Box(modifier = modifier.fillMaxSize()) {
+                    // Keying the shell by session ensures clean state reset on login & logout
+                    // and guarantees landing on Directory for both signed-in and guest sessions.
+                    key(sessionKey) {
+                        MainAppShell(
+                            userProfile = userProfile,
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = languageViewModel::setLanguage,
+                            onOpenLogin = { showLoginScreen = true },
+                            onSignOut = {
+                                showLoginScreen = false
+                                authViewModel.signOut()
+                            },
+                            synneraPlacementViewModel = synneraPlacementViewModel,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    if (showLoginScreen && userProfile == null) {
+                        LoginScreen(
+                            viewModel = authViewModel,
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = languageViewModel::setLanguage,
+                            onBackClick = { showLoginScreen = false },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -142,17 +179,44 @@ private fun SessionCheckingScreen(
 }
 
 @Composable
-private fun AuthenticatedShell(
-    userProfile: UserProfile,
+private fun MainAppShell(
+    userProfile: UserProfile?,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
+    onOpenLogin: () -> Unit,
     onSignOut: () -> Unit,
+    synneraPlacementViewModel: SynneraPlacementViewModel,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
-    val strings = LocalAppStrings.current
+    val isGuest = userProfile == null
+    val sessionKey = userProfile?.id ?: "guest"
+    val visibleTabs = remember(isGuest) {
+        if (isGuest) {
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.MORE)
+        } else {
+            AjmeriTab.entries
+        }
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_DIRECTORY
+
+    // NEVER instantiate NotificationsViewModel or call notifications RPCs for guests
+    val notificationsViewModel: NotificationsViewModel? = if (userProfile != null) {
+        viewModel(key = "notifications_${userProfile.id}")
+    } else {
+        null
+    }
+    val moreUnreadCount = if (notificationsViewModel != null) {
+        val notificationsState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
+        notificationsState.unreadCount
+    } else {
+        0
+    }
+
+    var directoryRefreshSignal by remember { mutableIntStateOf(0) }
+    var showBrandHub by rememberSaveable { mutableStateOf(false) }
 
     val onSelectTab: (AjmeriTab) -> Unit = { tab ->
         if (currentRoute != tab.route) {
@@ -166,83 +230,114 @@ private fun AuthenticatedShell(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+    Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useNavigationRail = maxWidth >= 600.dp
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                if (!useNavigationRail) {
-                    AjmeriBottomBar(
-                        currentRoute = currentRoute,
-                        onSelectTab = onSelectTab,
-                    )
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                if (useNavigationRail) {
-                    AjmeriNavigationRail(
-                        currentRoute = currentRoute,
-                        onSelectTab = onSelectTab,
-                    )
-                }
-
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_DIRECTORY,
-                    modifier = Modifier.weight(1f),
-                    enterTransition = { fadeIn(animationSpec = tween(200)) },
-                    exitTransition = { fadeOut(animationSpec = tween(160)) },
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    if (!useNavigationRail) {
+                        AjmeriBottomBar(
+                            tabs = visibleTabs,
+                            currentRoute = currentRoute,
+                            moreUnreadCount = moreUnreadCount,
+                            onSelectTab = onSelectTab,
+                        )
+                    }
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
                 ) {
-                    composable(route = ROUTE_DIRECTORY) {
-                        DirectoryScreen(
-                            userProfile = userProfile,
-                            currentLanguage = currentLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                            onSignOut = onSignOut,
+                    if (useNavigationRail) {
+                        AjmeriNavigationRail(
+                            tabs = visibleTabs,
+                            currentRoute = currentRoute,
+                            moreUnreadCount = moreUnreadCount,
+                            onSelectTab = onSelectTab,
                         )
                     }
-                    composable(route = ROUTE_EVENTS) {
-                        EventsScreen(
-                            currentLanguage = currentLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                            onSignOut = onSignOut,
-                        )
-                    }
-                    composable(route = ROUTE_BUSINESS) {
-                        BusinessScreen(
-                            currentLanguage = currentLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                            onSignOut = onSignOut,
-                        )
-                    }
-                    composable(route = ROUTE_MORE) {
-                        ComingSoonTabScreen(
-                            title = strings.tabMore,
-                            message = strings.moreComingSoonMessage,
-                            icon = Icons.Outlined.MoreHoriz,
-                            testTag = "screen_more",
-                            currentLanguage = currentLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                            onSignOut = onSignOut,
-                        )
+
+                    NavHost(
+                        navController = navController,
+                        startDestination = ROUTE_DIRECTORY,
+                        modifier = Modifier.weight(1f),
+                        enterTransition = { fadeIn(animationSpec = tween(200)) },
+                        exitTransition = { fadeOut(animationSpec = tween(160)) },
+                    ) {
+                        composable(route = ROUTE_DIRECTORY) {
+                            DirectoryScreen(
+                                userProfile = userProfile,
+                                currentLanguage = currentLanguage,
+                                onSelectLanguage = onSelectLanguage,
+                                onOpenLogin = onOpenLogin,
+                                onSignOut = onSignOut,
+                                onOpenBrandHub = { showBrandHub = true },
+                                synneraPlacementViewModel = synneraPlacementViewModel,
+                                directoryRefreshSignal = directoryRefreshSignal,
+                                viewModel = viewModel(key = "directory_$sessionKey"),
+                                familyTreeViewModel = viewModel(key = "family_tree_$sessionKey"),
+                            )
+                        }
+                        if (userProfile != null) {
+                            composable(route = ROUTE_EVENTS) {
+                                EventsScreen(
+                                    currentLanguage = currentLanguage,
+                                    onSelectLanguage = onSelectLanguage,
+                                    onSignOut = onSignOut,
+                                    userRole = userProfile.role,
+                                )
+                            }
+                        }
+                        composable(route = ROUTE_BUSINESS) {
+                            BusinessScreen(
+                                isGuest = isGuest,
+                                currentLanguage = currentLanguage,
+                                onSelectLanguage = onSelectLanguage,
+                                onOpenLogin = onOpenLogin,
+                                onSignOut = onSignOut,
+                                onOpenBrandHub = { showBrandHub = true },
+                                synneraPlacementViewModel = synneraPlacementViewModel,
+                                viewModel = viewModel(key = "business_$sessionKey"),
+                            )
+                        }
+                        composable(route = ROUTE_MORE) {
+                            MoreScreen(
+                                userProfile = userProfile,
+                                currentLanguage = currentLanguage,
+                                onSelectLanguage = onSelectLanguage,
+                                onOpenLogin = onOpenLogin,
+                                onSignOut = onSignOut,
+                                onOpenBrandHub = { showBrandHub = true },
+                                notificationsViewModel = notificationsViewModel,
+                                onDirectoryDataChanged = { directoryRefreshSignal++ },
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        if (showBrandHub) {
+            SynneraBrandHubScreen(
+                currentLanguage = currentLanguage,
+                onBackClick = { showBrandHub = false },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
 
 @Composable
 private fun AjmeriBottomBar(
+    tabs: List<AjmeriTab>,
     currentRoute: String,
+    moreUnreadCount: Int,
     onSelectTab: (AjmeriTab) -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -254,18 +349,21 @@ private fun AjmeriBottomBar(
         contentColor = colorScheme.onSurface,
         tonalElevation = 0.dp,
     ) {
-        AjmeriTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             val selected = currentRoute == tab.route
             val label = tab.label(strings)
+            val showBadge = tab == AjmeriTab.MORE && moreUnreadCount > 0
 
             NavigationBarItem(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
                 modifier = Modifier.testTag(tab.testTag),
                 icon = {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = label,
+                    TabIconWithOptionalBadge(
+                        tab = tab,
+                        selected = selected,
+                        label = label,
+                        badgeCount = if (showBadge) moreUnreadCount else 0,
                     )
                 },
                 label = {
@@ -288,7 +386,9 @@ private fun AjmeriBottomBar(
 
 @Composable
 private fun AjmeriNavigationRail(
+    tabs: List<AjmeriTab>,
     currentRoute: String,
+    moreUnreadCount: Int,
     onSelectTab: (AjmeriTab) -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -299,18 +399,21 @@ private fun AjmeriNavigationRail(
         containerColor = colorScheme.surfaceContainerLow,
         contentColor = colorScheme.onSurface,
     ) {
-        AjmeriTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             val selected = currentRoute == tab.route
             val label = tab.label(strings)
+            val showBadge = tab == AjmeriTab.MORE && moreUnreadCount > 0
 
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
                 modifier = Modifier.testTag(tab.testTag),
                 icon = {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = label,
+                    TabIconWithOptionalBadge(
+                        tab = tab,
+                        selected = selected,
+                        label = label,
+                        badgeCount = if (showBadge) moreUnreadCount else 0,
                     )
                 },
                 label = {
@@ -328,5 +431,38 @@ private fun AjmeriNavigationRail(
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun TabIconWithOptionalBadge(
+    tab: AjmeriTab,
+    selected: Boolean,
+    label: String,
+    badgeCount: Int,
+) {
+    val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+    if (badgeCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    modifier = Modifier.testTag("nav_more_unread_badge"),
+                ) {
+                    Text(if (badgeCount > 99) "99+" else badgeCount.toString())
+                }
+            },
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+            )
+        }
+    } else {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+        )
     }
 }

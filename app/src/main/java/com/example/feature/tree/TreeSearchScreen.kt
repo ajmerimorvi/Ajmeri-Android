@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.ui.CopyErrorButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +77,7 @@ fun TreeSearchScreen(
     onBackClick: () -> Unit,
     onSelectPerson: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -84,8 +86,8 @@ fun TreeSearchScreen(
     val colorScheme = MaterialTheme.colorScheme
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(Unit) {
-        viewModel.ensureSearchInitialized()
+    LaunchedEffect(isGuest) {
+        viewModel.ensureSearchInitialized(isGuest = isGuest)
     }
 
     Scaffold(
@@ -138,8 +140,8 @@ fun TreeSearchScreen(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // "My tree" shortcut — shown ONLY when get_my_tree_person_phase5 returns a person id
-                    val myPersonId = uiState.myTreePersonId
+                    // "My tree" shortcut — shown ONLY for signed-in users when get_my_tree_person_phase5 returns a person id
+                    val myPersonId = if (isGuest) null else uiState.myTreePersonId
                     if (!myPersonId.isNullOrBlank()) {
                         Surface(
                             onClick = { onSelectPerson(myPersonId) },
@@ -280,6 +282,7 @@ fun TreeSearchScreen(
                             message = uiState.searchError.orEmpty(),
                             actionLabel = strings.directoryRetry,
                             onAction = viewModel::retrySearch,
+                            showCopyError = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -298,7 +301,7 @@ fun TreeSearchScreen(
                     uiState.hits.isEmpty() -> {
                         TreeStatusView(
                             icon = Icons.Outlined.SearchOff,
-                            title = strings.treeSearchEmptyTitle,
+                            title = if (isGuest) strings.guestNoResults else strings.treeSearchEmptyTitle,
                             message = strings.treeSearchEmptyMessage,
                             actionLabel = strings.filterClear,
                             onAction = viewModel::onClearSearch,
@@ -452,6 +455,7 @@ internal fun TreeStatusView(
     actionLabel: String?,
     onAction: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showCopyError: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -494,6 +498,10 @@ internal fun TreeStatusView(
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+
+            if (showCopyError && message.isNotBlank()) {
+                CopyErrorButton(errorText = message)
+            }
 
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(4.dp))

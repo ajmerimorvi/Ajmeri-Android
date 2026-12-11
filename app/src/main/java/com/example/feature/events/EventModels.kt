@@ -5,6 +5,15 @@ import com.example.core.preferences.AppLanguage
 import com.example.feature.directory.localizedOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 enum class EventFeedFilter(val rpcValue: String) {
     MY_FAMILY("my_family"),
@@ -114,6 +123,9 @@ data class EventListItem(
 
     val isCancelled: Boolean
         get() = status?.trim()?.equals("cancelled", ignoreCase = true) == true
+
+    val isDraft: Boolean
+        get() = status?.trim()?.equals("draft", ignoreCase = true) == true
 }
 
 @Serializable
@@ -146,6 +158,10 @@ data class EventDetail(
     val imageUrl: String? = null,
     @SerialName("audience_scope")
     val audienceScope: String? = null,
+    @SerialName("family_id")
+    val familyId: String? = null,
+    @SerialName("targets")
+    val targets: List<EventTargetDto>? = null,
     @SerialName("status")
     val status: String? = null,
     @SerialName("rsvp_enabled")
@@ -198,6 +214,9 @@ data class EventDetail(
 
     val isCancelled: Boolean
         get() = status?.trim()?.equals("cancelled", ignoreCase = true) == true
+
+    val isDraft: Boolean
+        get() = status?.trim()?.equals("draft", ignoreCase = true) == true
 
     val canRsvp: Boolean
         get() = rsvpEnabled == true && status?.trim()?.equals("published", ignoreCase = true) == true
@@ -265,3 +284,304 @@ data class EventRsvpSummary(
     @SerialName("responses")
     val responses: List<EventRsvpRespondent>? = null,
 )
+
+// --- Phase 11: Events Management Models ---
+
+enum class EventAudienceScope(val rpcValue: String) {
+    FAMILY("family"),
+    SELECTED("selected"),
+    COMMUNITY("community");
+
+    fun label(strings: AppStrings): String = when (this) {
+        FAMILY -> strings.eventAudienceFamily
+        SELECTED -> strings.eventAudienceSelected
+        COMMUNITY -> strings.eventAudienceCommunity
+    }
+
+    companion object {
+        fun fromRpcValue(raw: String?): EventAudienceScope =
+            entries.firstOrNull { it.rpcValue.equals(raw?.trim(), ignoreCase = true) } ?: FAMILY
+    }
+}
+
+@Serializable
+data class EventTargetDto(
+    @SerialName("target_type")
+    val targetType: String? = null,
+    @SerialName("target_id")
+    val targetId: String? = null,
+    @SerialName("label")
+    val label: String? = null,
+    @SerialName("label_gu")
+    val labelGu: String? = null,
+    @SerialName("label_en")
+    val labelEn: String? = null,
+)
+
+data class EventTargetSelection(
+    val targetType: String, // "person" or "family"
+    val targetId: String,
+    val displayLabel: String,
+) {
+    val uniqueKey: String get() = "$targetType:$targetId"
+}
+
+@Serializable
+data class EventAudiencePreview(
+    @SerialName("scope")
+    val scope: String? = null,
+    @SerialName("estimated_count")
+    val estimatedCount: Int? = null,
+    @SerialName("sample_labels")
+    val sampleLabels: List<String>? = null,
+)
+
+@Serializable
+data class SimilarEventItem(
+    @SerialName("similar_event_id")
+    val similarEventId: String? = null,
+    @SerialName("title_gu")
+    val titleGu: String? = null,
+    @SerialName("start_at")
+    val startAt: String? = null,
+    @SerialName("similarity_note")
+    val similarityNote: String? = null,
+)
+
+@Serializable
+data class EventPermissions(
+    @SerialName("can_manage")
+    val canManage: Boolean? = null,
+    @SerialName("is_owner")
+    val isOwner: Boolean? = null,
+)
+
+@Serializable
+data class EventRevisionItem(
+    @SerialName("id")
+    val id: String? = null,
+    @SerialName("change_type")
+    val changeType: String? = null,
+    @SerialName("summary_gu")
+    val summaryGu: String? = null,
+    @SerialName("summary_en")
+    val summaryEn: String? = null,
+    @SerialName("created_at")
+    val createdAt: String? = null,
+) {
+    fun displaySummary(language: AppLanguage): String =
+        localizedOrNull(summaryGu, summaryEn, language)
+            ?: changeType?.takeIf { it.isNotBlank() }
+            ?: "—"
+}
+
+@Serializable
+data class EventCoOrganizerItem(
+    @SerialName("profile_id")
+    val profileId: String? = null,
+    @SerialName("display_name")
+    val displayName: String? = null,
+    @SerialName("member_code")
+    val memberCode: String? = null,
+    @SerialName("added_at")
+    val addedAt: String? = null,
+)
+
+@Serializable
+data class EventCoOrganizerCandidate(
+    @SerialName("profile_id")
+    val profileId: String? = null,
+    @SerialName("id")
+    val id: String? = null,
+    @SerialName("display_name")
+    val displayName: String? = null,
+    @SerialName("member_code")
+    val memberCode: String? = null,
+) {
+    val resolvedProfileId: String
+        get() = profileId?.takeIf { it.isNotBlank() } ?: id.orEmpty()
+}
+
+data class EventFormData(
+    val titleGu: String = "",
+    val titleEn: String = "",
+    val descriptionGu: String = "",
+    val descriptionEn: String = "",
+    val category: EventCategory = EventCategory.OTHER,
+    val startDate: String = "",
+    val startHour: Int = 10,
+    val startMinute: Int = 0,
+    val endDate: String = "",
+    val endHour: Int = 12,
+    val endMinute: Int = 0,
+    val venueGu: String = "",
+    val venueEn: String = "",
+    val addressGu: String = "",
+    val addressEn: String = "",
+    val imageUrl: String = "",
+    val audienceScope: EventAudienceScope = EventAudienceScope.FAMILY,
+    val familyId: String? = null,
+    val familyLabel: String? = null,
+    val targets: List<EventTargetSelection> = emptyList(),
+    val rsvpEnabled: Boolean = true,
+) {
+    fun buildStartIso(): String? =
+        startDate.trim().takeIf { it.isNotEmpty() }?.let { localDateTimeToIsoOffset(it, startHour, startMinute) }
+
+    fun buildEndIso(): String? =
+        endDate.trim().takeIf { it.isNotEmpty() }?.let { localDateTimeToIsoOffset(it, endHour, endMinute) }
+
+    companion object {
+        fun fromDetail(detail: EventDetail, language: AppLanguage): EventFormData {
+            val startParts = isoTimestampToLocalParts(detail.startAt)
+            val endParts = isoTimestampToLocalParts(detail.endAt)
+            val mappedTargets = detail.targets.orEmpty().mapNotNull { dto ->
+                val type = dto.targetType?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val id = dto.targetId?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val lbl = localizedOrNull(dto.labelGu, dto.labelEn, language)
+                    ?: dto.label?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: id
+                EventTargetSelection(targetType = type, targetId = id, displayLabel = lbl)
+            }
+            val parsedCategory = EventCategory.fromRpcValue(detail.category)
+                ?.takeUnless { it == EventCategory.ALL }
+                ?: EventCategory.OTHER
+            return EventFormData(
+                titleGu = detail.titleGu.orEmpty(),
+                titleEn = detail.titleEn.orEmpty(),
+                descriptionGu = detail.descriptionGu.orEmpty(),
+                descriptionEn = detail.descriptionEn.orEmpty(),
+                category = parsedCategory,
+                startDate = startParts?.isoDate.orEmpty(),
+                startHour = startParts?.hour ?: 10,
+                startMinute = startParts?.minute ?: 0,
+                endDate = endParts?.isoDate.orEmpty(),
+                endHour = endParts?.hour ?: 12,
+                endMinute = endParts?.minute ?: 0,
+                venueGu = detail.venueGu.orEmpty(),
+                venueEn = detail.venueEn.orEmpty(),
+                addressGu = detail.addressGu.orEmpty(),
+                addressEn = detail.addressEn.orEmpty(),
+                imageUrl = detail.imageUrl.orEmpty(),
+                audienceScope = EventAudienceScope.fromRpcValue(detail.audienceScope),
+                familyId = detail.familyId,
+                familyLabel = detail.familyId,
+                targets = mappedTargets,
+                rsvpEnabled = detail.rsvpEnabled == true,
+            )
+        }
+    }
+}
+
+fun buildTargetsJsonArray(targets: List<EventTargetSelection>): JsonArray = buildJsonArray {
+    targets.forEach { t ->
+        add(
+            buildJsonObject {
+                put("target_type", t.targetType)
+                put("target_id", t.targetId)
+            },
+        )
+    }
+}
+
+/**
+ * Builds p_data for RPC "create_v3_event" with null for empty values and explicit publish boolean.
+ */
+fun buildCreateEventPayload(
+    form: EventFormData,
+    publish: Boolean,
+): JsonObject = buildJsonObject {
+    fun putStrOrNull(key: String, raw: String?) {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmed == null) put(key, JsonNull) else put(key, trimmed)
+    }
+
+    putStrOrNull("title_gu", form.titleGu)
+    putStrOrNull("title_en", form.titleEn)
+    putStrOrNull("description_gu", form.descriptionGu)
+    putStrOrNull("description_en", form.descriptionEn)
+    put("category", form.category.rpcValue ?: EventCategory.OTHER.rpcValue!!)
+    putStrOrNull("start_at", form.buildStartIso())
+    putStrOrNull("end_at", form.buildEndIso())
+    putStrOrNull("venue_gu", form.venueGu)
+    putStrOrNull("venue_en", form.venueEn)
+    putStrOrNull("address_gu", form.addressGu)
+    putStrOrNull("address_en", form.addressEn)
+    putStrOrNull("image_url", form.imageUrl)
+    put("audience_scope", form.audienceScope.rpcValue)
+    if (form.audienceScope == EventAudienceScope.FAMILY && !form.familyId.isNullOrBlank()) {
+        put("family_id", form.familyId.trim())
+    } else {
+        put("family_id", JsonNull)
+    }
+    if (form.audienceScope == EventAudienceScope.SELECTED && form.targets.isNotEmpty()) {
+        put("targets", buildTargetsJsonArray(form.targets))
+    } else {
+        put("targets", JsonNull)
+    }
+    put("rsvp_enabled", form.rsvpEnabled)
+    put("publish", publish)
+}
+
+/**
+ * Builds p_data for RPC "update_v3_event" containing ONLY the allowed fields that changed.
+ * Allowed fields: title_gu, title_en, description_gu, description_en, category, start_at, end_at,
+ * venue_gu, venue_en, address_gu, address_en, image_url, rsvp_enabled, targets.
+ */
+fun buildUpdateEventDiffPayload(
+    original: EventFormData,
+    edited: EventFormData,
+): JsonObject = buildJsonObject {
+    fun putIfStrChanged(key: String, orig: String, curr: String) {
+        val o = orig.trim()
+        val c = curr.trim()
+        if (o != c) {
+            if (c.isEmpty()) put(key, JsonNull) else put(key, c)
+        }
+    }
+
+    putIfStrChanged("title_gu", original.titleGu, edited.titleGu)
+    putIfStrChanged("title_en", original.titleEn, edited.titleEn)
+    putIfStrChanged("description_gu", original.descriptionGu, edited.descriptionGu)
+    putIfStrChanged("description_en", original.descriptionEn, edited.descriptionEn)
+    if (original.category != edited.category) {
+        put("category", edited.category.rpcValue ?: EventCategory.OTHER.rpcValue!!)
+    }
+    val origStart = original.buildStartIso().orEmpty()
+    val currStart = edited.buildStartIso().orEmpty()
+    if (origStart != currStart) {
+        if (currStart.isEmpty()) put("start_at", JsonNull) else put("start_at", currStart)
+    }
+    val origEnd = original.buildEndIso().orEmpty()
+    val currEnd = edited.buildEndIso().orEmpty()
+    if (origEnd != currEnd) {
+        if (currEnd.isEmpty()) put("end_at", JsonNull) else put("end_at", currEnd)
+    }
+    putIfStrChanged("venue_gu", original.venueGu, edited.venueGu)
+    putIfStrChanged("venue_en", original.venueEn, edited.venueEn)
+    putIfStrChanged("address_gu", original.addressGu, edited.addressGu)
+    putIfStrChanged("address_en", original.addressEn, edited.addressEn)
+    putIfStrChanged("image_url", original.imageUrl, edited.imageUrl)
+    if (original.rsvpEnabled != edited.rsvpEnabled) {
+        put("rsvp_enabled", edited.rsvpEnabled)
+    }
+    if (original.audienceScope == EventAudienceScope.SELECTED) {
+        val origKeys = original.targets.map { it.uniqueKey }.sorted()
+        val currKeys = edited.targets.map { it.uniqueKey }.sorted()
+        if (origKeys != currKeys) {
+            put("targets", buildTargetsJsonArray(edited.targets))
+        }
+    }
+}
+
+fun parseCreatedEventId(element: JsonElement): String? {
+    val unwrapped = if (element is JsonArray) element.firstOrNull() ?: return null else element
+    return when (unwrapped) {
+        is JsonPrimitive -> unwrapped.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        is JsonObject -> {
+            (unwrapped["id"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                ?: (unwrapped["event_id"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        else -> null
+    }
+}

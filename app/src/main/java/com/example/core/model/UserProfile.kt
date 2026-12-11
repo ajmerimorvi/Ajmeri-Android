@@ -9,6 +9,12 @@ enum class UserRole(val dbValue: String) {
     MEMBER("member"),
     ;
 
+    val isAdmin: Boolean
+        get() = this == SUPER_ADMIN || this == SUB_ADMIN
+
+    val isSuperAdmin: Boolean
+        get() = this == SUPER_ADMIN
+
     companion object {
         /**
          * Parses the authoritative role value returned from the `profiles` table.

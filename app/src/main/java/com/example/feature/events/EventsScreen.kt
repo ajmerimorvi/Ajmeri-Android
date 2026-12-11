@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
@@ -47,6 +48,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -85,6 +87,9 @@ import coil.request.ImageRequest
 import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CopyErrorButton
+import com.example.core.model.UserRole
 
 @Composable
 fun EventsScreen(
@@ -92,13 +97,36 @@ fun EventsScreen(
     onSelectLanguage: (AppLanguage) -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    userRole: UserRole = UserRole.MEMBER,
     viewModel: EventsViewModel = viewModel(),
+    formViewModel: EventFormViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
     val feedListState = rememberLazyListState()
 
+    var showEventForm by remember { mutableStateOf(false) }
+    var historyDialogEventId by remember { mutableStateOf<String?>(null) }
+    var coOrganizersDialogEventId by remember { mutableStateOf<String?>(null) }
+
+    if (showEventForm) {
+        EventFormScreen(
+            formViewModel = formViewModel,
+            userRole = userRole,
+            currentLanguage = currentLanguage,
+            onBackClick = { showEventForm = false },
+            onSaved = { savedEventId ->
+                showEventForm = false
+                viewModel.refreshFeed()
+                viewModel.openEventDetail(savedEventId)
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
     if (detailState !is EventDetailUiState.Closed) {
+        val currentEventId = (detailState as? EventDetailUiState.Loaded)?.eventId
         EventDetailScreen(
             detailState = detailState,
             currentLanguage = currentLanguage,
@@ -109,8 +137,38 @@ fun EventsScreen(
             onRsvpNoteChanged = viewModel::onRsvpNoteChanged,
             onSaveRsvp = viewModel::saveRsvp,
             onClearRsvp = viewModel::clearRsvp,
+            onEditEvent = { eventId, detail ->
+                formViewModel.startEdit(eventId, detail, currentLanguage)
+                showEventForm = true
+            },
+            onPublishEvent = { viewModel.publishCurrentEvent() },
+            onCancelEvent = { reason -> viewModel.cancelCurrentEvent(reason) },
+            onOpenHistory = { currentEventId?.let { historyDialogEventId = it } },
+            onOpenCoOrganizers = { currentEventId?.let { coOrganizersDialogEventId = it } },
             modifier = modifier,
         )
+
+        historyDialogEventId?.let { eventId ->
+            EventRevisionsDialog(
+                eventId = eventId,
+                currentLanguage = currentLanguage,
+                repository = viewModel.repository,
+                onDismiss = { historyDialogEventId = null },
+            )
+        }
+
+        coOrganizersDialogEventId?.let { eventId ->
+            EventCoOrganizersDialog(
+                eventId = eventId,
+                currentLanguage = currentLanguage,
+                repository = viewModel.repository,
+                onChanged = {
+                    viewModel.refreshFeed()
+                    viewModel.retryEventDetail()
+                },
+                onDismiss = { coOrganizersDialogEventId = null },
+            )
+        }
         return
     }
 
@@ -353,6 +411,7 @@ fun EventsScreen(
                             message = uiState.errorMessage.orEmpty(),
                             actionLabel = strings.directoryRetry,
                             onAction = viewModel::retryFeed,
+                            showCopyError = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -379,7 +438,7 @@ fun EventsScreen(
                                 start = 20.dp,
                                 end = 20.dp,
                                 top = 4.dp,
-                                bottom = 28.dp,
+                                bottom = 88.dp,
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -399,28 +458,10 @@ fun EventsScreen(
 
                             if (uiState.errorMessage != null) {
                                 item(key = "events_load_more_error") {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = colorScheme.errorContainer,
-                                        contentColor = colorScheme.onErrorContainer,
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(14.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                text = uiState.errorMessage.orEmpty(),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            FilledTonalButton(onClick = viewModel::retryFeed) {
-                                                Text(strings.directoryRetry)
-                                            }
-                                        }
-                                    }
+                                    CleanErrorBox(
+                                        message = uiState.errorMessage.orEmpty(),
+                                        onRetry = viewModel::retryFeed,
+                                    )
                                 }
                             }
 
@@ -454,6 +495,26 @@ fun EventsScreen(
                 }
             }
         }
+
+        ExtendedFloatingActionButton(
+            onClick = {
+                formViewModel.startCreate()
+                showEventForm = true
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                )
+            },
+            text = { Text(strings.eventsCreateButton) },
+            containerColor = colorScheme.primary,
+            contentColor = colorScheme.onPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp)
+                .testTag("events_create_fab"),
+        )
     }
 }
 
@@ -591,8 +652,8 @@ internal fun EventCard(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Category chip + Cancelled red chip
-                if (categoryLabel != null || event.isCancelled) {
+                // Category chip + Draft + Cancelled chips
+                if (categoryLabel != null || event.isCancelled || event.isDraft) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -605,6 +666,21 @@ internal fun EventCard(
                             ) {
                                 Text(
                                     text = categoryLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+
+                        if (event.isDraft) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colorScheme.secondaryContainer,
+                                contentColor = colorScheme.onSecondaryContainer,
+                                modifier = Modifier.testTag("event_draft_chip"),
+                            ) {
+                                Text(
+                                    text = strings.eventStatusDraft,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
@@ -690,6 +766,7 @@ internal fun EventsStatusView(
     actionLabel: String?,
     onAction: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showCopyError: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Box(
@@ -729,6 +806,9 @@ internal fun EventsStatusView(
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (showCopyError && message.isNotBlank()) {
+                CopyErrorButton(errorText = message)
+            }
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(

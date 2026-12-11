@@ -25,18 +25,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +60,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -66,7 +80,10 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CopyErrorButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,13 +93,123 @@ fun FamilyProfileScreen(
     onBackClick: () -> Unit,
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
+    userRole: UserRole? = null,
+    isGuest: Boolean = userRole == null,
+    onOpenLogin: (() -> Unit)? = null,
+    statusBannerMessage: String? = null,
+    adminActionBusy: Boolean = false,
+    adminBusyMessage: String? = null,
+    adminActionError: String? = null,
+    onEditFamily: ((String) -> Unit)? = null,
+    onChangePhoto: ((String) -> Unit)? = null,
+    onRemovePhoto: ((String) -> Unit)? = null,
+    onManageVisibility: ((String, FamilyDetails) -> Unit)? = null,
+    onArchiveFamily: ((String) -> Unit)? = null,
+    onSoftDeleteFamily: ((String) -> Unit)? = null,
+    onSuggestCorrection: ((String, FamilyDetails) -> Unit)? = null,
 ) {
     BackHandler(onBack = onBackClick)
 
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val loadedDetails = (profileState as? FamilyProfileState.Loaded)?.details
+    val loadedState = profileState as? FamilyProfileState.Loaded
+    val loadedDetails = loadedState?.details
+    val loadedFamilyId = loadedState?.familyId ?: loadedDetails?.id
+
+    var showAdminMenu by remember { mutableStateOf(false) }
+    var showArchiveConfirm by remember { mutableStateOf(false) }
+    var showRecycleBinConfirm by remember { mutableStateOf(false) }
+    var showRemovePhotoConfirm by remember { mutableStateOf(false) }
+
+    if (showRemovePhotoConfirm && !loadedFamilyId.isNullOrBlank() && onRemovePhoto != null) {
+        AlertDialog(
+            onDismissRequest = { showRemovePhotoConfirm = false },
+            title = { Text(strings.photoRemoveConfirmTitle) },
+            text = { Text(strings.photoRemoveConfirmMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRemovePhotoConfirm = false
+                        onRemovePhoto(loadedFamilyId)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.error,
+                        contentColor = colorScheme.onError,
+                    ),
+                    modifier = Modifier.testTag("profile_remove_photo_confirm_button"),
+                ) {
+                    Text(strings.photoRemoveAction)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showRemovePhotoConfirm = false },
+                    modifier = Modifier.testTag("profile_remove_photo_cancel_button"),
+                ) {
+                    Text(strings.trustAidConfirmDialogCancel)
+                }
+            },
+        )
+    }
+
+    if (showArchiveConfirm && !loadedFamilyId.isNullOrBlank() && onArchiveFamily != null) {
+        AlertDialog(
+            onDismissRequest = { showArchiveConfirm = false },
+            title = { Text(strings.profileArchiveConfirmTitle) },
+            text = { Text(strings.profileArchiveConfirmMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showArchiveConfirm = false
+                        onArchiveFamily(loadedFamilyId)
+                    },
+                    modifier = Modifier.testTag("profile_archive_confirm_button"),
+                ) {
+                    Text(strings.profileActionArchive)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showArchiveConfirm = false },
+                    modifier = Modifier.testTag("profile_archive_cancel_button"),
+                ) {
+                    Text(strings.trustAidConfirmDialogCancel)
+                }
+            },
+        )
+    }
+
+    if (showRecycleBinConfirm && !loadedFamilyId.isNullOrBlank() && onSoftDeleteFamily != null) {
+        AlertDialog(
+            onDismissRequest = { showRecycleBinConfirm = false },
+            title = { Text(strings.profileBinConfirmTitle) },
+            text = { Text(strings.profileBinConfirmMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRecycleBinConfirm = false
+                        onSoftDeleteFamily(loadedFamilyId)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.error,
+                        contentColor = colorScheme.onError,
+                    ),
+                    modifier = Modifier.testTag("profile_bin_confirm_button"),
+                ) {
+                    Text(strings.profileActionMoveToBin)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showRecycleBinConfirm = false },
+                    modifier = Modifier.testTag("profile_bin_cancel_button"),
+                ) {
+                    Text(strings.trustAidConfirmDialogCancel)
+                }
+            },
+        )
+    }
 
     Scaffold(
         modifier = modifier
@@ -110,6 +237,19 @@ fun FamilyProfileScreen(
                 },
                 actions = {
                     if (loadedDetails != null) {
+                        if (!isGuest && userRole?.isAdmin == true && !loadedFamilyId.isNullOrBlank() && onEditFamily != null) {
+                            IconButton(
+                                onClick = { onEditFamily(loadedFamilyId) },
+                                enabled = !adminActionBusy,
+                                modifier = Modifier.testTag("profile_edit_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = strings.profileEditAction,
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = {
                                 shareFamilyText(
@@ -124,6 +264,120 @@ fun FamilyProfileScreen(
                                 imageVector = Icons.Outlined.Share,
                                 contentDescription = strings.profileShareCd,
                             )
+                        }
+
+                        if (!isGuest && userRole?.isAdmin == true && !loadedFamilyId.isNullOrBlank() &&
+                            (onChangePhoto != null || onRemovePhoto != null || onManageVisibility != null || onArchiveFamily != null || onSoftDeleteFamily != null)
+                        ) {
+                            Box {
+                                IconButton(
+                                    onClick = { showAdminMenu = true },
+                                    enabled = !adminActionBusy,
+                                    modifier = Modifier.testTag("profile_admin_menu_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = strings.profileAdminActionsCd,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showAdminMenu,
+                                    onDismissRequest = { showAdminMenu = false },
+                                ) {
+                                    if (onChangePhoto != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.photoChangeAction) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.AddAPhoto,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showAdminMenu = false
+                                                onChangePhoto(loadedFamilyId)
+                                            },
+                                            modifier = Modifier.testTag("profile_menu_change_photo"),
+                                        )
+                                    }
+                                    if (onRemovePhoto != null && !loadedDetails.photoUrl.isNullOrBlank()) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = strings.photoRemoveAction,
+                                                    color = colorScheme.error,
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.HideImage,
+                                                    contentDescription = null,
+                                                    tint = colorScheme.error,
+                                                )
+                                            },
+                                            onClick = {
+                                                showAdminMenu = false
+                                                showRemovePhotoConfirm = true
+                                            },
+                                            modifier = Modifier.testTag("profile_menu_remove_photo"),
+                                        )
+                                    }
+                                    if (onManageVisibility != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.profileMenuVisibility) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Visibility,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showAdminMenu = false
+                                                onManageVisibility(loadedFamilyId, loadedDetails)
+                                            },
+                                            modifier = Modifier.testTag("profile_menu_visibility"),
+                                        )
+                                    }
+                                    if (onArchiveFamily != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(strings.profileActionArchive) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Archive,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                            onClick = {
+                                                showAdminMenu = false
+                                                showArchiveConfirm = true
+                                            },
+                                            modifier = Modifier.testTag("profile_menu_archive"),
+                                        )
+                                    }
+                                    if (onSoftDeleteFamily != null) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = strings.profileActionMoveToBin,
+                                                    color = colorScheme.error,
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    contentDescription = null,
+                                                    tint = colorScheme.error,
+                                                )
+                                            },
+                                            onClick = {
+                                                showAdminMenu = false
+                                                showRecycleBinConfirm = true
+                                            },
+                                            modifier = Modifier.testTag("profile_menu_recycle_bin"),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 },
@@ -203,6 +457,7 @@ fun FamilyProfileScreen(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.testTag("profile_error_message"),
                             )
+                            CopyErrorButton(errorText = profileState.message)
                             Button(
                                 onClick = onRetryClick,
                                 shape = RoundedCornerShape(12.dp),
@@ -216,8 +471,15 @@ fun FamilyProfileScreen(
 
                 is FamilyProfileState.Loaded -> {
                     FamilyProfileContent(
+                        familyId = profileState.familyId,
                         details = profileState.details,
                         currentLanguage = currentLanguage,
+                        isGuest = isGuest,
+                        statusBannerMessage = statusBannerMessage,
+                        adminActionBusy = adminActionBusy,
+                        adminBusyMessage = adminBusyMessage,
+                        adminActionError = adminActionError,
+                        onSuggestCorrection = if (isGuest) null else onSuggestCorrection,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxSize(),
@@ -230,8 +492,15 @@ fun FamilyProfileScreen(
 
 @Composable
 private fun FamilyProfileContent(
+    familyId: String,
     details: FamilyDetails,
     currentLanguage: AppLanguage,
+    isGuest: Boolean,
+    statusBannerMessage: String?,
+    adminActionBusy: Boolean,
+    adminBusyMessage: String?,
+    adminActionError: String?,
+    onSuggestCorrection: ((String, FamilyDetails) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -263,6 +532,64 @@ private fun FamilyProfileContent(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (!statusBannerMessage.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_status_banner"),
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.primaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = statusBannerMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+
+        if (adminActionBusy) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_admin_busy_indicator"),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = colorScheme.primary,
+                )
+                if (!adminBusyMessage.isNullOrBlank()) {
+                    Text(
+                        text = adminBusyMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (!adminActionError.isNullOrBlank()) {
+            CleanErrorBox(
+                message = adminActionError,
+                onRetry = null,
+                modifier = Modifier.testTag("profile_admin_action_error"),
+            )
+        }
         // Profile Hero Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -488,6 +815,27 @@ private fun FamilyProfileContent(
                         }
                     }
                 }
+            }
+        }
+
+        // Suggest a correction button (signed-in users only)
+        if (!isGuest && onSuggestCorrection != null) {
+            OutlinedButton(
+                onClick = { onSuggestCorrection(familyId, details) },
+                enabled = !adminActionBusy,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("profile_suggest_correction_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.EditNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.profileSuggestCorrectionButton)
             }
         }
 

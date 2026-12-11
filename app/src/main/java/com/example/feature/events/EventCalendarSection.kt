@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
 
 @Composable
 internal fun EventCalendarSection(
@@ -209,42 +210,11 @@ internal fun EventCalendarSection(
 
         if (errorMessage != null) {
             item(key = "calendar_error") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colorScheme.errorContainer,
-                    contentColor = colorScheme.onErrorContainer,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ErrorOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = strings.eventsErrorTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                        }
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Button(
-                            onClick = onRetry,
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text(strings.directoryRetry)
-                        }
-                    }
-                }
+                CleanErrorBox(
+                    title = strings.eventsErrorTitle,
+                    message = errorMessage,
+                    onRetry = onRetry,
+                )
             }
         } else {
             item(key = "selected_day_header") {

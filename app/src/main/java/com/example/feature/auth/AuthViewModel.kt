@@ -3,6 +3,7 @@ package com.example.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.SupabaseConfig
+import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.AppStrings
 import com.example.core.model.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,7 +139,7 @@ class AuthViewModel(
                         else -> LoginErrorType.GENERIC
                     }
                     val detail = if (mappedType == LoginErrorType.GENERIC) {
-                        error.message?.take(160)
+                        formatCleanSupabaseError(error)
                     } else {
                         null
                     }

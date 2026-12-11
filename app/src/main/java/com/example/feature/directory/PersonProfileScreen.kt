@@ -74,6 +74,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CopyErrorButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -248,6 +250,7 @@ fun PersonProfileScreen(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.testTag("person_profile_error_message"),
                             )
+                            CopyErrorButton(errorText = profileState.message)
                             Button(
                                 onClick = onRetryClick,
                                 shape = RoundedCornerShape(12.dp),
@@ -963,29 +966,7 @@ private fun PersonFamilyLinkCard(
 
 @Composable
 private fun SectionErrorBanner(message: String) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = colorScheme.errorContainer,
-        contentColor = colorScheme.onErrorContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
+    CleanErrorBox(message = message)
 }
 
 @Composable

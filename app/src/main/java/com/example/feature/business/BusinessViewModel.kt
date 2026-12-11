@@ -2,6 +2,7 @@ package com.example.feature.business
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.config.formatCleanSupabaseError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -49,6 +50,11 @@ data class BusinessUiState(
             homeBasedOnly
 }
 
+enum class BusinessDetailBanner {
+    CREATED_PENDING,
+    UPDATED,
+}
+
 sealed interface BusinessDetailUiState {
     data object Closed : BusinessDetailUiState
     data class Loading(val businessId: String) : BusinessDetailUiState
@@ -64,6 +70,8 @@ sealed interface BusinessDetailUiState {
         val isSubmittingReport: Boolean = false,
         val reportError: String? = null,
         val reportSubmitted: Boolean = false,
+        val ownerStats: BusinessOwnerStats? = null,
+        val statusBanner: BusinessDetailBanner? = null,
     ) : BusinessDetailUiState
 }
 
@@ -81,6 +89,7 @@ class BusinessViewModel(
     private var listRequestSeq: Long = 0L
     private var detailRequestSeq: Long = 0L
     private var currentOffset: Int = 0
+    private var lastDetailIsGuest: Boolean = false
 
     init {
         loadFirstPage()
@@ -180,6 +189,10 @@ class BusinessViewModel(
                 homeBasedOnly = false,
             )
         }
+        loadFirstPage()
+    }
+
+    fun refreshList() {
         loadFirstPage()
     }
 
@@ -296,10 +309,15 @@ class BusinessViewModel(
 
     // --- Listing Detail, Stats, Recommend, Report ---
 
-    fun openListingDetail(businessId: String) {
+    fun openListingDetail(
+        businessId: String,
+        banner: BusinessDetailBanner? = null,
+        isGuest: Boolean = false,
+    ) {
         val trimmedId = businessId.trim()
         if (trimmedId.isEmpty()) return
-        loadListingDetail(trimmedId)
+        lastDetailIsGuest = isGuest
+        loadListingDetail(trimmedId, banner, isGuest)
     }
 
     fun retryListingDetail() {
@@ -310,7 +328,7 @@ class BusinessViewModel(
             is BusinessDetailUiState.Loading -> state.businessId
             BusinessDetailUiState.Closed -> null
         } ?: return
-        loadListingDetail(id)
+        loadListingDetail(id, banner = null, isGuest = lastDetailIsGuest)
     }
 
     fun closeListingDetail() {
@@ -318,13 +336,19 @@ class BusinessViewModel(
         _detailState.value = BusinessDetailUiState.Closed
     }
 
-    private fun loadListingDetail(businessId: String) {
+    private fun loadListingDetail(
+        businessId: String,
+        banner: BusinessDetailBanner? = null,
+        isGuest: Boolean = false,
+    ) {
         val requestSeq = ++detailRequestSeq
         viewModelScope.launch {
             _detailState.value = BusinessDetailUiState.Loading(businessId)
 
             val detailDeferred = async { repository.getBusinessListing(businessId) }
-            val recommendedDeferred = async { repository.hasRecommendedBusiness(businessId) }
+            // NEVER call login-only RPCs (has_recommended_business, get_business_owner_stats) for guests.
+            val recommendedDeferred = if (isGuest) null else async { repository.hasRecommendedBusiness(businessId) }
+            val ownerStatsDeferred = if (isGuest) null else async { repository.getBusinessOwnerStats(businessId) }
 
             val detailResult = detailDeferred.await()
             if (requestSeq != detailRequestSeq) return@launch
@@ -336,7 +360,7 @@ class BusinessViewModel(
                         return@launch
                     }
 
-                    // Track "view" metric silently (ignore any error)
+                    // Track "view" metric silently (allowed for guests & signed-in; ignore any error)
                     launch {
                         repository.incrementBusinessStat(
                             businessId = businessId,
@@ -344,7 +368,9 @@ class BusinessViewModel(
                         )
                     }
 
-                    val hasRecommended = recommendedDeferred.await().getOrDefault(false)
+                    val hasRecommended = recommendedDeferred?.await()?.getOrDefault(false) ?: false
+                    // Per spec: if get_business_owner_stats returns null or fails, hide panel silently with no error.
+                    val ownerStats = ownerStatsDeferred?.await()?.getOrNull()
                     if (requestSeq != detailRequestSeq) return@launch
 
                     _detailState.value = BusinessDetailUiState.Loaded(
@@ -352,6 +378,8 @@ class BusinessViewModel(
                         detail = detail,
                         hasRecommended = hasRecommended,
                         recommendCount = (detail.recommendCount ?: 0).coerceAtLeast(0),
+                        ownerStats = ownerStats,
+                        statusBanner = banner,
                     )
                 },
                 onFailure = { error ->
@@ -383,6 +411,7 @@ class BusinessViewModel(
     }
 
     fun toggleRecommend() {
+        if (lastDetailIsGuest) return
         val loaded = _detailState.value as? BusinessDetailUiState.Loaded ?: return
         if (loaded.isTogglingRecommend) return
 
@@ -453,6 +482,7 @@ class BusinessViewModel(
     }
 
     fun submitReport(reason: String) {
+        if (lastDetailIsGuest) return
         val loaded = _detailState.value as? BusinessDetailUiState.Loaded ?: return
         if (loaded.isSubmittingReport) return
         val trimmedReason = reason.trim()
@@ -518,7 +548,7 @@ class BusinessViewModel(
     }
 
     private fun Throwable.toDisplayMessage(): String =
-        message?.takeIf { it.isNotBlank() } ?: toString()
+        formatCleanSupabaseError(this)
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 400L

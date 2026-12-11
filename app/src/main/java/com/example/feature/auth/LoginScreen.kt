@@ -1,5 +1,6 @@
 package com.example.feature.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
@@ -68,6 +70,7 @@ import com.example.R
 import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CopyErrorButton
 
 @Composable
 fun LoginScreen(
@@ -75,7 +78,12 @@ fun LoginScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    onBackClick: (() -> Unit)? = null,
 ) {
+    if (onBackClick != null) {
+        BackHandler(onBack = onBackClick)
+    }
+
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
@@ -113,12 +121,24 @@ fun LoginScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top bar with persistent Gujarati / English switch
+            // Top bar with Back arrow (returns to guest browsing) and persistent Gujarati / English switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = if (onBackClick != null) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (onBackClick != null) {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.testTag("login_back_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = strings.profileBackCd,
+                            tint = colorScheme.onBackground,
+                        )
+                    }
+                }
                 LanguageTogglePill(
                     currentLanguage = currentLanguage,
                     onSelectLanguage = onSelectLanguage,
@@ -319,6 +339,8 @@ fun LoginScreen(
                     )
 
                     if (errorMessage != null) {
+                        val isBackendError = formState.errorType == LoginErrorType.GENERIC ||
+                            formState.errorType == LoginErrorType.PROFILE_ROLE_MISSING
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -327,20 +349,32 @@ fun LoginScreen(
                             color = colorScheme.errorContainer,
                             contentColor = colorScheme.onErrorContainer,
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ErrorOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text = errorMessage,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ErrorOutline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        text = errorMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                if (isBackendError) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        CopyErrorButton(errorText = errorMessage)
+                                    }
+                                }
                             }
                         }
                     }

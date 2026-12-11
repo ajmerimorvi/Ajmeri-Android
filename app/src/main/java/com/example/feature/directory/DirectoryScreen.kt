@@ -1,5 +1,8 @@
 package com.example.feature.directory
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -95,30 +99,125 @@ import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CopyErrorButton
+import com.example.feature.admin.AdminFamilyFormScreen
+import com.example.feature.admin.FamilyFormMode
+import com.example.feature.admin.FamilyVisibilityScreen
+import com.example.feature.admin.SuggestCorrectionScreen
+import com.example.feature.synnera.ResolvedSynneraDestination
+import com.example.feature.synnera.SynneraPlacement
+import com.example.feature.synnera.SynneraPlacementViewModel
+import com.example.feature.synnera.SynneraRepository
+import com.example.feature.synnera.SynneraSponsoredCard
 import com.example.feature.tree.FamilyTreeScreen
 import com.example.feature.tree.FamilyTreeViewModel
 import com.example.feature.tree.TreeSearchScreen
 
 @Composable
 fun DirectoryScreen(
-    userProfile: UserProfile,
+    userProfile: UserProfile?,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSignOut: () -> Unit,
+    onOpenLogin: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onOpenBrandHub: () -> Unit = {},
+    synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
     modifier: Modifier = Modifier,
+    directoryRefreshSignal: Int = 0,
     viewModel: DirectoryViewModel = viewModel(),
     familyTreeViewModel: FamilyTreeViewModel = viewModel(),
 ) {
+    val isGuest = userProfile == null
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
+    val familyAdminState by viewModel.familyAdminState.collectAsStateWithLifecycle()
+    val directoryBanner by synneraPlacementViewModel.directoryBanner.collectAsStateWithLifecycle()
     val familiesListState = rememberLazyListState()
     val personsListState = rememberLazyListState()
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var editingFamilyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editFormInstance by rememberSaveable { mutableStateOf(0) }
+    var suggestingFor by remember { mutableStateOf<Pair<String, FamilyDetails>?>(null) }
+    var visibilityFor by remember { mutableStateOf<Pair<String, FamilyDetails>?>(null) }
+    var pendingPhotoFamilyId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    val isAdmin = userProfile?.role?.isAdmin == true
+
+    val familyPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val targetFamilyId = pendingPhotoFamilyId
+        pendingPhotoFamilyId = null
+        if (uri != null && !targetFamilyId.isNullOrBlank() && isAdmin) {
+            viewModel.uploadFamilyPhoto(
+                context = context,
+                familyId = targetFamilyId,
+                imageUri = uri,
+                strings = strings,
+            )
+        }
+    }
+
+    LaunchedEffect(directoryRefreshSignal) {
+        if (directoryRefreshSignal > 0) {
+            viewModel.refreshDirectory()
+        }
+    }
+
+    LaunchedEffect(currentLanguage) {
+        synneraPlacementViewModel.ensureDirectoryBannerLoaded(currentLanguage)
+    }
 
     LaunchedEffect(currentLanguage, showFilterSheet) {
         if (showFilterSheet) {
             viewModel.ensureFilterOptionsLoaded(currentLanguage)
         }
+    }
+
+    val activeEditId = editingFamilyId
+    if (!isGuest && !activeEditId.isNullOrBlank()) {
+        AdminFamilyFormScreen(
+            mode = FamilyFormMode.Edit(activeEditId),
+            currentLanguage = currentLanguage,
+            onBackClick = { editingFamilyId = null },
+            onCreated = { _, _ -> },
+            onUpdated = {
+                editingFamilyId = null
+                viewModel.refreshFamilyAfterEdit(activeEditId, strings.adminFamilySaved)
+            },
+            viewModelKey = "dir_edit_${activeEditId}_$editFormInstance",
+            modifier = modifier,
+        )
+        return
+    }
+
+    val activeSuggest = suggestingFor
+    if (!isGuest && activeSuggest != null) {
+        SuggestCorrectionScreen(
+            familyId = activeSuggest.first,
+            details = activeSuggest.second,
+            onBackClick = { suggestingFor = null },
+            modifier = modifier,
+        )
+        return
+    }
+
+    val activeVisibility = visibilityFor
+    if (!isGuest && activeVisibility != null) {
+        FamilyVisibilityScreen(
+            familyId = activeVisibility.first,
+            familyTitle = activeVisibility.second.displayHeadName(currentLanguage),
+            initialRecordVisibility = activeVisibility.second.recordVisibility,
+            onBackClick = { visibilityFor = null },
+            onVisibilityChanged = {
+                viewModel.refreshFamilyAfterEdit(activeVisibility.first, strings.familyVisibilityUpdatedBanner)
+            },
+            modifier = modifier,
+        )
+        return
     }
 
     when (val activeDetail = detailState) {
@@ -129,6 +228,48 @@ fun DirectoryScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = viewModel::navigateBackFromDetail,
                 onRetryClick = viewModel::retryActiveDetail,
+                userRole = userProfile?.role,
+                isGuest = isGuest,
+                onOpenLogin = onOpenLogin,
+                statusBannerMessage = if (isGuest) null else familyAdminState.bannerMessage,
+                adminActionBusy = if (isGuest) false else familyAdminState.isBusy,
+                adminBusyMessage = if (isGuest) null else familyAdminState.busyMessage,
+                adminActionError = if (isGuest) null else familyAdminState.errorMessage,
+                onEditFamily = if (!isAdmin) {
+                    null
+                } else {
+                    { fid ->
+                        editFormInstance++
+                        editingFamilyId = fid
+                    }
+                },
+                onChangePhoto = if (!isAdmin) {
+                    null
+                } else {
+                    { fid ->
+                        pendingPhotoFamilyId = fid
+                        familyPhotoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    }
+                },
+                onRemovePhoto = if (!isAdmin) {
+                    null
+                } else {
+                    { fid -> viewModel.removeFamilyPhoto(fid, strings) }
+                },
+                onManageVisibility = if (!isAdmin) {
+                    null
+                } else {
+                    { fid, details -> visibilityFor = fid to details }
+                },
+                onArchiveFamily = if (!isAdmin) null else viewModel::archiveFamilyAndReturn,
+                onSoftDeleteFamily = if (!isAdmin) null else viewModel::softDeleteFamilyAndReturn,
+                onSuggestCorrection = if (isGuest) {
+                    null
+                } else {
+                    { fid, details -> suggestingFor = fid to details }
+                },
                 modifier = modifier,
             )
             return
@@ -151,6 +292,7 @@ fun DirectoryScreen(
                 viewModel = familyTreeViewModel,
                 onBackClick = viewModel::navigateBackFromDetail,
                 onSelectPerson = viewModel::openFamilyTree,
+                isGuest = isGuest,
                 modifier = modifier,
             )
             return
@@ -166,13 +308,14 @@ fun DirectoryScreen(
                     viewModel.replaceFamilyTreeRoot(newRootId)
                     familyTreeViewModel.loadTree(newRootId, forceRefresh = true)
                 },
+                userRole = userProfile?.role,
+                isGuest = isGuest,
                 modifier = modifier,
             )
             return
         }
     }
 
-    val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -238,38 +381,69 @@ fun DirectoryScreen(
                             currentLanguage = currentLanguage,
                             onSelectLanguage = onSelectLanguage,
                         )
-                        IconButton(
-                            onClick = onSignOut,
-                            modifier = Modifier.testTag("directory_sign_out_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = strings.signOutCd,
-                                tint = colorScheme.onSurfaceVariant,
-                            )
+                        if (isGuest) {
+                            Surface(
+                                onClick = onOpenLogin,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("directory_login_button"),
+                                shape = CircleShape,
+                                color = colorScheme.primary,
+                                contentColor = colorScheme.onPrimary,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Login,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = strings.guestLoginButton,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onSignOut,
+                                modifier = Modifier.testTag("directory_sign_out_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                    contentDescription = strings.signOutCd,
+                                    tint = colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Verified role badge from `profiles` table + Family Tree entry point in top bar
+                // Verified role badge from `profiles` table (signed-in only) + Family Tree entry point
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = if (isGuest) Arrangement.End else Arrangement.SpaceBetween,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                        modifier = Modifier.testTag("directory_user_role_badge"),
-                    ) {
-                        Text(
-                            text = strings.roleLabel(userProfile.role),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                    if (userProfile != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
+                            modifier = Modifier.testTag("directory_user_role_badge"),
+                        ) {
+                            Text(
+                                text = strings.roleLabel(userProfile.role),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
 
                     Surface(
@@ -425,13 +599,33 @@ fun DirectoryScreen(
 
             // Content body per selected segment
             val hasSearchOrFilters = uiState.query.isNotBlank() || uiState.activeFilterCount > 0
+            val onBannerImpression: (SynneraPlacement) -> Unit = { banner ->
+                synneraPlacementViewModel.recordImpressionOnce(
+                    placement = banner,
+                    fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                    language = currentLanguage,
+                )
+            }
+            val onBannerTap: (SynneraPlacement, ResolvedSynneraDestination) -> Unit = { banner, dest ->
+                synneraPlacementViewModel.recordPlacementTap(
+                    placement = banner,
+                    fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                    language = currentLanguage,
+                    resolvedDestination = dest,
+                )
+            }
 
             if (uiState.activeSegment == DirectorySegment.FAMILIES) {
                 FamiliesDirectoryContent(
                     uiState = uiState,
                     listState = familiesListState,
                     currentLanguage = currentLanguage,
+                    isGuest = isGuest,
                     hasSearchOrFilters = hasSearchOrFilters,
+                    directoryBanner = directoryBanner,
+                    onBannerImpression = onBannerImpression,
+                    onBannerTap = onBannerTap,
+                    onOpenBrandHub = onOpenBrandHub,
                     onFamilyClick = viewModel::openFamilyProfile,
                     onRetry = viewModel::retryFamilies,
                     onLoadMore = viewModel::loadMoreFamilies,
@@ -443,7 +637,12 @@ fun DirectoryScreen(
                     uiState = uiState,
                     listState = personsListState,
                     currentLanguage = currentLanguage,
+                    isGuest = isGuest,
                     hasSearchOrFilters = hasSearchOrFilters,
+                    directoryBanner = directoryBanner,
+                    onBannerImpression = onBannerImpression,
+                    onBannerTap = onBannerTap,
+                    onOpenBrandHub = onOpenBrandHub,
                     onPersonClick = { person ->
                         person.id?.takeIf { it.isNotBlank() }?.let(viewModel::openPersonProfile)
                     },
@@ -492,7 +691,12 @@ private fun FamiliesDirectoryContent(
     uiState: DirectoryUiState,
     listState: LazyListState,
     currentLanguage: AppLanguage,
+    isGuest: Boolean,
     hasSearchOrFilters: Boolean,
+    directoryBanner: SynneraPlacement?,
+    onBannerImpression: (SynneraPlacement) -> Unit,
+    onBannerTap: (SynneraPlacement, ResolvedSynneraDestination) -> Unit,
+    onOpenBrandHub: () -> Unit,
     onFamilyClick: (String) -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -500,7 +704,6 @@ private fun FamiliesDirectoryContent(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
-    val colorScheme = MaterialTheme.colorScheme
 
     when {
         uiState.isLoadingInitial && uiState.families.isEmpty() -> {
@@ -517,19 +720,33 @@ private fun FamiliesDirectoryContent(
                 message = uiState.errorMessage,
                 actionLabel = strings.directoryRetry,
                 onAction = onRetry,
+                showCopyError = true,
                 modifier = modifier,
             )
         }
 
         uiState.families.isEmpty() -> {
-            DirectoryStatusView(
-                icon = Icons.Outlined.SearchOff,
-                title = strings.directoryEmptyTitle,
-                message = strings.directoryEmptyMessage,
-                actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
-                onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
-                modifier = modifier,
-            )
+            Column(modifier = modifier.fillMaxWidth()) {
+                if (directoryBanner != null) {
+                    SynneraSponsoredCard(
+                        placement = directoryBanner,
+                        fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                        currentLanguage = currentLanguage,
+                        onImpression = { onBannerImpression(directoryBanner) },
+                        onActionTap = { dest -> onBannerTap(directoryBanner, dest) },
+                        onOpenBrandHub = onOpenBrandHub,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                DirectoryStatusView(
+                    icon = Icons.Outlined.SearchOff,
+                    title = if (isGuest) strings.guestNoResults else strings.directoryEmptyTitle,
+                    message = if (isGuest && !hasSearchOrFilters) "" else strings.directoryEmptyMessage,
+                    actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
+                    onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         else -> {
@@ -542,6 +759,19 @@ private fun FamiliesDirectoryContent(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             ) {
+                if (directoryBanner != null) {
+                    item(key = "synnera_directory_banner") {
+                        SynneraSponsoredCard(
+                            placement = directoryBanner,
+                            fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                            currentLanguage = currentLanguage,
+                            onImpression = { onBannerImpression(directoryBanner) },
+                            onActionTap = { dest -> onBannerTap(directoryBanner, dest) },
+                            onOpenBrandHub = onOpenBrandHub,
+                        )
+                    }
+                }
+
                 itemsIndexed(
                     items = uiState.families,
                     key = { _, item -> item.id },
@@ -592,7 +822,12 @@ private fun PersonsDirectoryContent(
     uiState: DirectoryUiState,
     listState: LazyListState,
     currentLanguage: AppLanguage,
+    isGuest: Boolean,
     hasSearchOrFilters: Boolean,
+    directoryBanner: SynneraPlacement?,
+    onBannerImpression: (SynneraPlacement) -> Unit,
+    onBannerTap: (SynneraPlacement, ResolvedSynneraDestination) -> Unit,
+    onOpenBrandHub: () -> Unit,
     onPersonClick: (DirectoryPerson) -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -616,19 +851,33 @@ private fun PersonsDirectoryContent(
                 message = uiState.personsErrorMessage,
                 actionLabel = strings.directoryRetry,
                 onAction = onRetry,
+                showCopyError = true,
                 modifier = modifier,
             )
         }
 
         uiState.persons.isEmpty() -> {
-            DirectoryStatusView(
-                icon = Icons.Outlined.SearchOff,
-                title = strings.personsEmptyTitle,
-                message = strings.personsEmptyMessage,
-                actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
-                onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
-                modifier = modifier,
-            )
+            Column(modifier = modifier.fillMaxWidth()) {
+                if (directoryBanner != null) {
+                    SynneraSponsoredCard(
+                        placement = directoryBanner,
+                        fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                        currentLanguage = currentLanguage,
+                        onImpression = { onBannerImpression(directoryBanner) },
+                        onActionTap = { dest -> onBannerTap(directoryBanner, dest) },
+                        onOpenBrandHub = onOpenBrandHub,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                DirectoryStatusView(
+                    icon = Icons.Outlined.SearchOff,
+                    title = if (isGuest) strings.guestNoResults else strings.personsEmptyTitle,
+                    message = if (isGuest && !hasSearchOrFilters) "" else strings.personsEmptyMessage,
+                    actionLabel = if (hasSearchOrFilters) strings.filterClear else null,
+                    onAction = if (hasSearchOrFilters) onClearSearchAndFilters else null,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         else -> {
@@ -641,6 +890,19 @@ private fun PersonsDirectoryContent(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             ) {
+                if (directoryBanner != null) {
+                    item(key = "synnera_directory_banner_persons") {
+                        SynneraSponsoredCard(
+                            placement = directoryBanner,
+                            fallbackPlacementKey = SynneraRepository.PLACEMENT_DIRECTORY_BANNER,
+                            currentLanguage = currentLanguage,
+                            onImpression = { onBannerImpression(directoryBanner) },
+                            onActionTap = { dest -> onBannerTap(directoryBanner, dest) },
+                            onOpenBrandHub = onOpenBrandHub,
+                        )
+                    }
+                }
+
                 itemsIndexed(
                     items = uiState.persons,
                     key = { index, item -> item.id ?: "person_$index" },
@@ -716,32 +978,11 @@ private fun LoadMoreErrorBanner(
     onRetry: () -> Unit,
     testTag: String,
 ) {
-    val strings = LocalAppStrings.current
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
-        color = colorScheme.errorContainer,
-        contentColor = colorScheme.onErrorContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            FilledTonalButton(onClick = onRetry) {
-                Text(strings.directoryRetry)
-            }
-        }
-    }
+    CleanErrorBox(
+        message = message,
+        onRetry = onRetry,
+        modifier = Modifier.testTag(testTag),
+    )
 }
 
 @Composable
@@ -1227,6 +1468,7 @@ private fun DirectoryStatusView(
     actionLabel: String?,
     onAction: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    showCopyError: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -1270,6 +1512,10 @@ private fun DirectoryStatusView(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("directory_status_message"),
             )
+
+            if (showCopyError && message.isNotBlank()) {
+                CopyErrorButton(errorText = message)
+            }
 
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(4.dp))

@@ -25,18 +25,26 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,8 +61,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -62,18 +74,28 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CleanErrorBox
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,17 +107,57 @@ fun FamilyTreeScreen(
     onOpenPersonProfile: (String) -> Unit,
     onMakeRoot: (String) -> Unit,
     modifier: Modifier = Modifier,
+    userRole: UserRole? = null,
+    isGuest: Boolean = userRole == null,
 ) {
-    BackHandler(onBack = onBackClick)
-
     val uiState by viewModel.treeState.collectAsStateWithLifecycle()
+    val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val treePrefs = remember(context) { TreePreferences(context.applicationContext) }
+    var prefsLoaded by remember { mutableStateOf(false) }
+    var displayType by remember { mutableStateOf(TreeDisplayType.TREE) }
+    var orientation by remember { mutableStateOf(TreeOrientation.HORIZONTAL) }
+    var isFullScreen by remember { mutableStateOf(false) }
 
     var selectedNode by remember { mutableStateOf<FamilyTreeNode?>(null) }
+    var focusedNodeId by remember { mutableStateOf<String?>(null) }
+    var focusNonce by remember { mutableLongStateOf(0L) }
+    var focusRequest by remember { mutableStateOf<FocusRequest?>(null) }
 
-    LaunchedEffect(rootPersonId) {
-        viewModel.loadTree(rootPersonId)
+    // Export menu & progress/error states
+    var showExportMenu by remember { mutableStateOf(false) }
+    var exportProgressMessage by remember { mutableStateOf<String?>(null) }
+    var exportErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    BackHandler {
+        if (isFullScreen) {
+            isFullScreen = false
+        } else {
+            onBackClick()
+        }
+    }
+
+    // Restore persisted displayType, viewMode, and orientation before loading tree
+    LaunchedEffect(isGuest) {
+        if (!isGuest) {
+            viewModel.ensureMyTreePersonLoaded()
+        }
+        val saved = treePrefs.readCurrent()
+        displayType = saved.displayType
+        orientation = saved.orientation
+        viewModel.applySavedViewMode(saved.viewMode)
+        prefsLoaded = true
+    }
+
+    LaunchedEffect(rootPersonId, prefsLoaded) {
+        if (prefsLoaded) {
+            focusedNodeId = null
+            viewModel.loadTree(rootPersonId)
+        }
     }
 
     val organizedTree = remember(uiState.response, rootPersonId, currentLanguage) {
@@ -109,6 +171,182 @@ fun FamilyTreeScreen(
         }
     }
 
+    val treeLayout = remember(organizedTree, rootPersonId, orientation) {
+        organizedTree?.let { tree ->
+            computeFamilyTreeLayout(
+                tree = tree,
+                rootPersonId = rootPersonId,
+                orientation = orientation,
+            )
+        }
+    }
+
+    val avatarBitmaps = rememberTreeAvatarBitmaps(treeLayout?.nodes.orEmpty())
+    val myTreePersonId = if (isGuest) null else searchState.myTreePersonId
+
+    fun handleSelectDisplayType(newType: TreeDisplayType) {
+        displayType = newType
+        if (newType == TreeDisplayType.LIST) {
+            isFullScreen = false
+        }
+        coroutineScope.launch { treePrefs.saveDisplayType(newType) }
+    }
+
+    fun handleToggleOrientation() {
+        val next = orientation.toggled()
+        orientation = next
+        coroutineScope.launch { treePrefs.saveOrientation(next) }
+    }
+
+    fun handleSelectViewMode(mode: TreeViewMode) {
+        viewModel.onSelectViewMode(mode)
+        coroutineScope.launch { treePrefs.saveViewMode(mode) }
+    }
+
+    fun handleSelectRange(range: TreeRangeOption) {
+        viewModel.onSelectRange(range)
+        coroutineScope.launch { treePrefs.saveViewMode(TreeViewMode.FULL) }
+    }
+
+    fun handleGoToMe() {
+        val meId = myTreePersonId?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val inCurrentTree = treeLayout?.nodeById?.containsKey(meId) == true
+        if (inCurrentTree) {
+            focusedNodeId = meId
+            focusNonce++
+            focusRequest = FocusRequest(nodeId = meId, nonce = focusNonce)
+        } else {
+            isFullScreen = false
+            onMakeRoot(meId)
+        }
+    }
+
+    fun handleFocusRelative(relativeId: String) {
+        selectedNode = null
+        if (displayType != TreeDisplayType.TREE) {
+            handleSelectDisplayType(TreeDisplayType.TREE)
+        }
+        focusedNodeId = relativeId
+        focusNonce++
+        focusRequest = FocusRequest(nodeId = relativeId, nonce = focusNonce)
+    }
+
+    fun runPdfExport() {
+        val layout = treeLayout ?: return
+        val tree = organizedTree ?: return
+        if (layout.nodes.isEmpty() || exportProgressMessage != null) return
+        val rootName = tree.nodesById[rootPersonId.trim()]?.displayName(currentLanguage)
+            ?: layout.nodes.firstOrNull()?.node?.displayName(currentLanguage)
+            ?: strings.treeScreenTitle
+        val rangeLabel = if (uiState.viewMode == TreeViewMode.FULL) {
+            uiState.selectedRange.label(strings)
+        } else {
+            uiState.viewMode.label(strings)
+        }
+        coroutineScope.launch {
+            exportProgressMessage = strings.treeExportWorkingPdf
+            exportErrorMessage = null
+            runCatching {
+                val pdfFile = exportTreePdfToCache(
+                    context = context,
+                    layout = layout,
+                    rootName = rootName,
+                    rangeLabel = rangeLabel,
+                    language = currentLanguage,
+                    meLabel = strings.treeBadgeMe,
+                    myPersonId = myTreePersonId,
+                    titleFormat = strings.treeExportPdfTitleFormat,
+                    footerText = strings.treeExportPdfFooter,
+                    avatarBitmaps = avatarBitmaps,
+                )
+                shareExportedFile(
+                    context = context,
+                    file = pdfFile,
+                    mimeType = "application/pdf",
+                    chooserTitle = strings.treeExportShareChooser,
+                )
+            }.onFailure { err ->
+                exportErrorMessage = err.message?.takeIf { it.isNotBlank() } ?: strings.treeExportFailed
+            }
+            exportProgressMessage = null
+        }
+    }
+
+    fun runCsvExport() {
+        val tree = organizedTree ?: return
+        if (tree.sections.isEmpty() || exportProgressMessage != null) return
+        coroutineScope.launch {
+            exportProgressMessage = strings.treeExportWorkingCsv
+            exportErrorMessage = null
+            runCatching {
+                val csv = buildTreeCsvString(tree = tree, language = currentLanguage)
+                val csvFile = exportCsvToCache(
+                    context = context,
+                    prefix = "family_tree",
+                    csvContent = csv,
+                )
+                shareExportedFile(
+                    context = context,
+                    file = csvFile,
+                    mimeType = "text/csv",
+                    chooserTitle = strings.treeExportShareChooser,
+                )
+            }.onFailure { err ->
+                exportErrorMessage = err.message?.takeIf { it.isNotBlank() } ?: strings.treeExportFailed
+            }
+            exportProgressMessage = null
+        }
+    }
+
+    fun runWholeCommunityExport() {
+        if (userRole?.isSuperAdmin != true || exportProgressMessage != null) return
+        coroutineScope.launch {
+            exportProgressMessage = String.format(
+                Locale.getDefault(),
+                strings.treeExportCommunityProgressFormat,
+                0,
+            )
+            exportErrorMessage = null
+            val result = viewModel.exportWholeCommunity { loadedCount ->
+                exportProgressMessage = String.format(
+                    Locale.getDefault(),
+                    strings.treeExportCommunityProgressFormat,
+                    loadedCount,
+                )
+            }
+            result.fold(
+                onSuccess = { rows ->
+                    if (rows.isEmpty()) {
+                        exportErrorMessage = strings.treeExportEmptyCommunity
+                    } else {
+                        runCatching {
+                            val csv = buildCommunityCsvString(rows)
+                            val csvFile = exportCsvToCache(
+                                context = context,
+                                prefix = "community_tree",
+                                csvContent = csv,
+                            )
+                            shareExportedFile(
+                                context = context,
+                                file = csvFile,
+                                mimeType = "text/csv",
+                                chooserTitle = strings.treeExportShareChooser,
+                            )
+                        }.onFailure { err ->
+                            exportErrorMessage = err.message?.takeIf { it.isNotBlank() } ?: strings.treeExportFailed
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    exportErrorMessage = formatCleanSupabaseError(error)
+                },
+            )
+            exportProgressMessage = null
+        }
+    }
+
+    val hasTreeData = organizedTree != null && organizedTree.sections.isNotEmpty()
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -120,6 +358,8 @@ fun FamilyTreeScreen(
                     Text(
                         text = strings.treeScreenTitle,
                         style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -133,10 +373,69 @@ fun FamilyTreeScreen(
                         )
                     }
                 },
+                actions = {
+                    Box {
+                        IconButton(
+                            onClick = { showExportMenu = true },
+                            enabled = exportProgressMessage == null,
+                            modifier = Modifier.testTag("family_tree_export_menu_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = strings.treeExportMenuCd,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showExportMenu,
+                            onDismissRequest = { showExportMenu = false },
+                            modifier = Modifier.testTag("family_tree_export_menu"),
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(strings.treeExportPdf) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null)
+                                },
+                                enabled = hasTreeData,
+                                onClick = {
+                                    showExportMenu = false
+                                    runPdfExport()
+                                },
+                                modifier = Modifier.testTag("tree_export_pdf_item"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.treeExportCsv) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.TableChart, contentDescription = null)
+                                },
+                                enabled = hasTreeData,
+                                onClick = {
+                                    showExportMenu = false
+                                    runCsvExport()
+                                },
+                                modifier = Modifier.testTag("tree_export_csv_item"),
+                            )
+                            if (userRole?.isSuperAdmin == true) {
+                                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                DropdownMenuItem(
+                                    text = { Text(strings.treeExportCommunity) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Download, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showExportMenu = false
+                                        runWholeCommunityExport()
+                                    },
+                                    modifier = Modifier.testTag("tree_export_community_item"),
+                                )
+                            }
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colorScheme.background,
                     titleContentColor = colorScheme.onBackground,
                     navigationIconContentColor = colorScheme.onBackground,
+                    actionIconContentColor = colorScheme.primary,
                 ),
             )
         },
@@ -150,15 +449,23 @@ fun FamilyTreeScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
+                    .then(
+                        if (displayType == TreeDisplayType.LIST) {
+                            Modifier.widthIn(max = 760.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .fillMaxSize(),
             ) {
-                // Range chips + View mode dropdown controls
+                // Tree / List toggle + View mode dropdown + Range chips
                 TreeControlsHeader(
+                    displayType = displayType,
                     selectedRange = uiState.selectedRange,
                     selectedViewMode = uiState.viewMode,
-                    onSelectRange = viewModel::onSelectRange,
-                    onSelectViewMode = viewModel::onSelectViewMode,
+                    onSelectDisplayType = ::handleSelectDisplayType,
+                    onSelectRange = ::handleSelectRange,
+                    onSelectViewMode = ::handleSelectViewMode,
                 )
 
                 // Limit warning banner when 200 nodes reached
@@ -173,7 +480,7 @@ fun FamilyTreeScreen(
 
                 // Body states
                 when {
-                    uiState.isLoading -> {
+                    uiState.isLoading || !prefsLoaded -> {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -201,6 +508,7 @@ fun FamilyTreeScreen(
                             message = uiState.errorMessage.orEmpty(),
                             actionLabel = strings.directoryRetry,
                             onAction = viewModel::retryTree,
+                            showCopyError = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -213,6 +521,26 @@ fun FamilyTreeScreen(
                             actionLabel = strings.directoryRetry,
                             onAction = viewModel::retryTree,
                             modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    displayType == TreeDisplayType.TREE && treeLayout != null -> {
+                        FamilyTreeCanvasView(
+                            layout = treeLayout,
+                            currentLanguage = currentLanguage,
+                            myTreePersonId = myTreePersonId,
+                            orientation = orientation,
+                            isFullScreen = false,
+                            focusedNodeId = focusedNodeId,
+                            focusRequest = focusRequest,
+                            avatarBitmaps = avatarBitmaps,
+                            onToggleOrientation = ::handleToggleOrientation,
+                            onToggleFullScreen = { isFullScreen = true },
+                            onGoToMe = ::handleGoToMe,
+                            onTapNode = { tapped -> selectedNode = tapped },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                         )
                     }
 
@@ -249,12 +577,14 @@ fun FamilyTreeScreen(
                                     val nodeId = node.id?.trim()?.takeIf { it.isNotEmpty() }
                                     val isRoot = nodeId != null && nodeId == rootPersonId
                                     val isSpouse = nodeId != null && nodeId in organizedTree.spouseNodeIds
+                                    val isMe = nodeId != null && nodeId == myTreePersonId
 
                                     TreePersonCard(
                                         node = node,
                                         currentLanguage = currentLanguage,
                                         isRoot = isRoot,
                                         isSpouse = isSpouse,
+                                        isMe = isMe,
                                         onClick = { selectedNode = node },
                                         modifier = Modifier.testTag(
                                             if (isRoot) "tree_node_root" else "tree_node_${nodeId ?: "unknown"}",
@@ -269,39 +599,192 @@ fun FamilyTreeScreen(
         }
     }
 
-    // Person details bottom sheet
-    val activeSheetNode = selectedNode
-    if (activeSheetNode != null) {
-        val nodeId = activeSheetNode.id?.trim()?.takeIf { it.isNotEmpty() }
-        val isRoot = nodeId != null && nodeId == rootPersonId
-        val isSpouse = nodeId != null && (organizedTree?.spouseNodeIds?.contains(nodeId) == true)
+    // Full-screen overlay dialog (hides both TopAppBar and Bottom Navigation; Back exits full screen)
+    if (isFullScreen && displayType == TreeDisplayType.TREE && treeLayout != null && organizedTree != null) {
+        Dialog(
+            onDismissRequest = { isFullScreen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colorScheme.background)
+                    .testTag("family_tree_fullscreen_dialog"),
+            ) {
+                FamilyTreeCanvasView(
+                    layout = treeLayout,
+                    currentLanguage = currentLanguage,
+                    myTreePersonId = myTreePersonId,
+                    orientation = orientation,
+                    isFullScreen = true,
+                    focusedNodeId = focusedNodeId,
+                    focusRequest = focusRequest,
+                    avatarBitmaps = avatarBitmaps,
+                    onToggleOrientation = ::handleToggleOrientation,
+                    onToggleFullScreen = { isFullScreen = false },
+                    onGoToMe = ::handleGoToMe,
+                    onTapNode = { tapped -> selectedNode = tapped },
+                    modifier = Modifier.fillMaxSize(),
+                )
 
-        TreePersonDetailSheet(
-            node = activeSheetNode,
-            currentLanguage = currentLanguage,
-            isRoot = isRoot,
-            isSpouse = isSpouse,
-            onOpenProfile = {
-                selectedNode = null
-                if (nodeId != null) {
-                    onOpenPersonProfile(nodeId)
+                val fsSheetNode = selectedNode
+                if (fsSheetNode != null) {
+                    TreePersonDetailSheetHost(
+                        node = fsSheetNode,
+                        organizedTree = organizedTree,
+                        rootPersonId = rootPersonId,
+                        myTreePersonId = myTreePersonId,
+                        currentLanguage = currentLanguage,
+                        onFocusRelative = ::handleFocusRelative,
+                        onOpenProfile = { id ->
+                            selectedNode = null
+                            isFullScreen = false
+                            onOpenPersonProfile(id)
+                        },
+                        onMakeRoot = { id ->
+                            selectedNode = null
+                            onMakeRoot(id)
+                        },
+                        onDismiss = { selectedNode = null },
+                    )
+                }
+            }
+        }
+    } else {
+        // Person details bottom sheet (normal non-fullscreen mode)
+        val activeSheetNode = selectedNode
+        if (activeSheetNode != null && organizedTree != null) {
+            TreePersonDetailSheetHost(
+                node = activeSheetNode,
+                organizedTree = organizedTree,
+                rootPersonId = rootPersonId,
+                myTreePersonId = myTreePersonId,
+                currentLanguage = currentLanguage,
+                onFocusRelative = ::handleFocusRelative,
+                onOpenProfile = { id ->
+                    selectedNode = null
+                    onOpenPersonProfile(id)
+                },
+                onMakeRoot = { id ->
+                    selectedNode = null
+                    onMakeRoot(id)
+                },
+                onDismiss = { selectedNode = null },
+            )
+        }
+    }
+
+    // Export progress dialog
+    val progressMsg = exportProgressMessage
+    if (progressMsg != null) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.testTag("tree_export_progress_dialog"),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 3.dp,
+                        color = colorScheme.primary,
+                    )
+                    Text(
+                        text = progressMsg,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             },
-            onMakeRoot = {
-                selectedNode = null
-                if (nodeId != null) {
-                    onMakeRoot(nodeId)
+        )
+    }
+
+    // Export error dialog (clean message and code only)
+    val errMsg = exportErrorMessage
+    if (errMsg != null) {
+        AlertDialog(
+            onDismissRequest = { exportErrorMessage = null },
+            title = { Text(strings.treeExportFailed) },
+            text = {
+                CleanErrorBox(
+                    message = errMsg,
+                    modifier = Modifier.testTag("tree_export_error_box"),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { exportErrorMessage = null }) {
+                    Text(strings.accountDialogOk)
                 }
             },
-            onDismiss = { selectedNode = null },
         )
     }
 }
 
 @Composable
+private fun TreePersonDetailSheetHost(
+    node: FamilyTreeNode,
+    organizedTree: OrganizedFamilyTree,
+    rootPersonId: String,
+    myTreePersonId: String?,
+    currentLanguage: AppLanguage,
+    onFocusRelative: (String) -> Unit,
+    onOpenProfile: (String) -> Unit,
+    onMakeRoot: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val nodeId = node.id?.trim()?.takeIf { it.isNotEmpty() }
+    val isRoot = nodeId != null && nodeId == rootPersonId.trim()
+    val isSpouse = nodeId != null && nodeId in organizedTree.spouseNodeIds
+    val isMe = nodeId != null && nodeId == myTreePersonId?.trim()
+
+    val parents = remember(nodeId, organizedTree) {
+        if (nodeId == null) emptyList()
+        else organizedTree.parentsOf[nodeId].orEmpty().mapNotNull { organizedTree.nodesById[it] }
+    }
+    val spouses = remember(nodeId, organizedTree) {
+        if (nodeId == null) emptyList()
+        else organizedTree.spousesOf[nodeId].orEmpty().mapNotNull { organizedTree.nodesById[it] }
+    }
+    val children = remember(nodeId, organizedTree) {
+        if (nodeId == null) emptyList()
+        else organizedTree.childrenOf[nodeId].orEmpty().mapNotNull { organizedTree.nodesById[it] }
+    }
+
+    TreePersonDetailSheet(
+        node = node,
+        currentLanguage = currentLanguage,
+        isRoot = isRoot,
+        isSpouse = isSpouse,
+        isMe = isMe,
+        parents = parents,
+        spouses = spouses,
+        children = children,
+        onSelectRelative = onFocusRelative,
+        onOpenProfile = {
+            if (nodeId != null) onOpenProfile(nodeId)
+        },
+        onMakeRoot = {
+            if (nodeId != null) onMakeRoot(nodeId)
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun TreeControlsHeader(
+    displayType: TreeDisplayType,
     selectedRange: TreeRangeOption,
     selectedViewMode: TreeViewMode,
+    onSelectDisplayType: (TreeDisplayType) -> Unit,
     onSelectRange: (TreeRangeOption) -> Unit,
     onSelectViewMode: (TreeViewMode) -> Unit,
 ) {
@@ -311,15 +794,50 @@ private fun TreeControlsHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // View mode dropdown row
+        // Top row: Tree / List toggle + View Mode dropdown
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("tree_display_type_toggle"),
+            ) {
+                TreeDisplayType.entries.forEachIndexed { index, type ->
+                    SegmentedButton(
+                        selected = displayType == type,
+                        onClick = { onSelectDisplayType(type) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = TreeDisplayType.entries.size,
+                        ),
+                        icon = {
+                            Icon(
+                                imageVector = if (type == TreeDisplayType.TREE) {
+                                    Icons.Outlined.AccountTree
+                                } else {
+                                    Icons.AutoMirrored.Outlined.FormatListBulleted
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        modifier = Modifier.testTag("tree_toggle_${type.prefKey}"),
+                    ) {
+                        Text(
+                            text = type.label(strings),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
             TreeViewModeDropdown(
                 selectedMode = selectedViewMode,
                 onSelectMode = onSelectViewMode,
@@ -390,18 +908,18 @@ private fun TreeViewModeDropdown(
             border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Visibility,
                     contentDescription = null,
                     tint = colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "${strings.treeViewModeLabel}: ${selectedMode.label(strings)}",
+                    text = selectedMode.label(strings),
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                 )
@@ -409,7 +927,7 @@ private fun TreeViewModeDropdown(
                     imageVector = Icons.Outlined.ArrowDropDown,
                     contentDescription = null,
                     tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
@@ -542,6 +1060,7 @@ private fun TreePersonCard(
     currentLanguage: AppLanguage,
     isRoot: Boolean,
     isSpouse: Boolean,
+    isMe: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -618,11 +1137,26 @@ private fun TreePersonCard(
                     }
                 }
 
-                if (isRoot || isSpouse) {
+                if (isRoot || isSpouse || isMe) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (isMe) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colorScheme.tertiary,
+                                contentColor = colorScheme.onTertiary,
+                                modifier = Modifier.testTag("tree_badge_me"),
+                            ) {
+                                Text(
+                                    text = strings.treeBadgeMe,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+
                         if (isRoot) {
                             Surface(
                                 shape = CircleShape,
@@ -676,6 +1210,11 @@ private fun TreePersonDetailSheet(
     currentLanguage: AppLanguage,
     isRoot: Boolean,
     isSpouse: Boolean,
+    isMe: Boolean,
+    parents: List<FamilyTreeNode>,
+    spouses: List<FamilyTreeNode>,
+    children: List<FamilyTreeNode>,
+    onSelectRelative: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onMakeRoot: () -> Unit,
     onDismiss: () -> Unit,
@@ -687,6 +1226,7 @@ private fun TreePersonDetailSheet(
     val years = node.yearsLabel
     val biography = node.cleanBiography
     val hasValidId = !node.id.isNullOrBlank()
+    val hasAnyRelatives = parents.isNotEmpty() || spouses.isNotEmpty() || children.isNotEmpty()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -697,6 +1237,7 @@ private fun TreePersonDetailSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 28.dp)
                 .navigationBarsPadding(),
@@ -736,11 +1277,24 @@ private fun TreePersonDetailSheet(
                         )
                     }
 
-                    if (isRoot || isSpouse) {
+                    if (isRoot || isSpouse || isMe) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            if (isMe) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colorScheme.tertiary,
+                                    contentColor = colorScheme.onTertiary,
+                                ) {
+                                    Text(
+                                        text = strings.treeBadgeMe,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
                             if (isRoot) {
                                 Surface(
                                     shape = CircleShape,
@@ -811,7 +1365,55 @@ private fun TreePersonDetailSheet(
                 }
             }
 
-            // Two required actions: Open profile + Make this the root
+            // Relatives grouped as Parents, Spouse, Children (tap one to move focus on canvas)
+            if (hasAnyRelatives) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = strings.treeSheetTapRelativeHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+
+                        if (parents.isNotEmpty()) {
+                            RelativeChipGroup(
+                                label = strings.personRelativesParents,
+                                relatives = parents,
+                                currentLanguage = currentLanguage,
+                                onSelectRelative = onSelectRelative,
+                            )
+                        }
+                        if (spouses.isNotEmpty()) {
+                            RelativeChipGroup(
+                                label = strings.personRelativesSpouse,
+                                relatives = spouses,
+                                currentLanguage = currentLanguage,
+                                onSelectRelative = onSelectRelative,
+                            )
+                        }
+                        if (children.isNotEmpty()) {
+                            RelativeChipGroup(
+                                label = strings.personRelativesChildren,
+                                relatives = children,
+                                currentLanguage = currentLanguage,
+                                onSelectRelative = onSelectRelative,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Two required actions: View profile + Focus tree here
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -832,7 +1434,7 @@ private fun TreePersonDetailSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = strings.treeActionOpenProfile,
+                        text = strings.treeSheetViewProfile,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -853,10 +1455,48 @@ private fun TreePersonDetailSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = strings.treeActionMakeRoot,
+                        text = strings.treeSheetFocusHere,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RelativeChipGroup(
+    label: String,
+    relatives: List<FamilyTreeNode>,
+    currentLanguage: AppLanguage,
+    onSelectRelative: (String) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colorScheme.primary,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            relatives.forEach { rel ->
+                val relId = rel.id?.trim()?.takeIf { it.isNotEmpty() }
+                AssistChip(
+                    onClick = { if (relId != null) onSelectRelative(relId) },
+                    enabled = relId != null,
+                    label = {
+                        Text(
+                            text = rel.displayName(currentLanguage),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    modifier = Modifier.testTag("tree_sheet_relative_${relId ?: "unknown"}"),
+                )
             }
         }
     }

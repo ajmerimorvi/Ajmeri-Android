@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.BusinessCenter
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
@@ -97,6 +99,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.CopyErrorButton
 import com.example.feature.directory.dialIndianMobile
 import com.example.feature.directory.openHttpsUrl
 import com.example.feature.directory.openWhatsAppIndianMobile
@@ -115,6 +118,9 @@ fun BusinessDetailScreen(
     onSubmitReport: (String) -> Unit,
     onResetReportState: () -> Unit,
     modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
+    onOpenLogin: (() -> Unit)? = null,
+    onEditListing: ((String, BusinessListingDetail) -> Unit)? = null,
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -167,36 +173,38 @@ fun BusinessDetailScreen(
                             )
                         }
 
-                        Box {
-                            IconButton(
-                                onClick = { showOverflowMenu = true },
-                                modifier = Modifier.testTag("business_detail_more_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.MoreVert,
-                                    contentDescription = strings.businessMoreOptionsCd,
-                                )
-                            }
+                        if (!isGuest) {
+                            Box {
+                                IconButton(
+                                    onClick = { showOverflowMenu = true },
+                                    modifier = Modifier.testTag("business_detail_more_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = strings.businessMoreOptionsCd,
+                                    )
+                                }
 
-                            DropdownMenu(
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.businessReportMenuItem) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Flag,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onResetReportState()
-                                        showReportDialog = true
-                                    },
-                                    modifier = Modifier.testTag("business_report_menu_item"),
-                                )
+                                DropdownMenu(
+                                    expanded = showOverflowMenu,
+                                    onDismissRequest = { showOverflowMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(strings.businessReportMenuItem) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Flag,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onResetReportState()
+                                            showReportDialog = true
+                                        },
+                                        modifier = Modifier.testTag("business_report_menu_item"),
+                                    )
+                                }
                             }
                         }
                     }
@@ -258,6 +266,7 @@ fun BusinessDetailScreen(
                         message = detailState.message,
                         actionLabel = strings.directoryRetry,
                         onAction = onRetryClick,
+                        showCopyError = true,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -266,9 +275,12 @@ fun BusinessDetailScreen(
                     BusinessDetailLoadedContent(
                         state = detailState,
                         currentLanguage = currentLanguage,
+                        isGuest = isGuest,
+                        onOpenLogin = onOpenLogin,
                         onTrackCall = onTrackCall,
                         onTrackWhatsApp = onTrackWhatsApp,
                         onToggleRecommend = onToggleRecommend,
+                        onEditListing = if (isGuest) null else onEditListing,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxSize(),
@@ -278,7 +290,7 @@ fun BusinessDetailScreen(
         }
     }
 
-    if (showReportDialog && loadedState != null) {
+    if (!isGuest && showReportDialog && loadedState != null) {
         ReportBusinessDialog(
             isSubmitting = loadedState.isSubmittingReport,
             errorMessage = loadedState.reportError,
@@ -297,9 +309,12 @@ fun BusinessDetailScreen(
 private fun BusinessDetailLoadedContent(
     state: BusinessDetailUiState.Loaded,
     currentLanguage: AppLanguage,
+    isGuest: Boolean,
+    onOpenLogin: (() -> Unit)?,
     onTrackCall: (String) -> Unit,
     onTrackWhatsApp: (String) -> Unit,
     onToggleRecommend: () -> Unit,
+    onEditListing: ((String, BusinessListingDetail) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -379,6 +394,48 @@ private fun BusinessDetailLoadedContent(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Optional creation / update status banner
+        state.statusBanner?.let { banner ->
+            val bannerText = when (banner) {
+                BusinessDetailBanner.CREATED_PENDING -> strings.businessCreatedPendingBanner
+                BusinessDetailBanner.UPDATED -> strings.businessUpdatedBanner
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("business_detail_status_banner"),
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = bannerText,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+
+        // Owner Stats & Edit Panel (shown ONLY when get_business_owner_stats returned a non-null object)
+        state.ownerStats?.let { stats ->
+            BusinessOwnerStatsPanel(
+                stats = stats,
+                onEditClick = onEditListing?.let { editCallback ->
+                    { editCallback(state.businessId, detail) }
+                },
+            )
+        }
+
         // Hero Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -520,73 +577,100 @@ private fun BusinessDetailLoadedContent(
                     }
                 }
 
-                // Recommend toggle button
-                val recommendLabel = if (state.hasRecommended) {
-                    "${strings.businessActionRecommended} (${state.recommendCount})"
-                } else {
-                    "${strings.businessActionRecommend} (${state.recommendCount})"
-                }
-
-                if (state.hasRecommended) {
-                    Button(
-                        onClick = onToggleRecommend,
-                        enabled = !state.isTogglingRecommend,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("business_detail_recommend_button"),
-                    ) {
-                        if (state.isTogglingRecommend) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = colorScheme.onPrimary,
-                            )
-                        } else {
+                // Recommend toggle button (signed-in) or compact Login prompt (guest)
+                if (isGuest) {
+                    if (onOpenLogin != null) {
+                        OutlinedButton(
+                            onClick = onOpenLogin,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("business_detail_guest_login_prompt"),
+                        ) {
                             Icon(
-                                imageVector = Icons.Filled.ThumbUp,
+                                imageVector = Icons.AutoMirrored.Outlined.Login,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.guestLoginToUse)
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(recommendLabel)
                     }
                 } else {
-                    OutlinedButton(
-                        onClick = onToggleRecommend,
-                        enabled = !state.isTogglingRecommend,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("business_detail_recommend_button"),
-                    ) {
-                        if (state.isTogglingRecommend) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.ThumbUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(recommendLabel)
+                    val recommendLabel = if (state.hasRecommended) {
+                        "${strings.businessActionRecommended} (${state.recommendCount})"
+                    } else {
+                        "${strings.businessActionRecommend} (${state.recommendCount})"
                     }
-                }
 
-                if (state.recommendError != null) {
-                    Text(
-                        text = state.recommendError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.error,
-                        textAlign = TextAlign.Center,
-                    )
+                    if (state.hasRecommended) {
+                        Button(
+                            onClick = onToggleRecommend,
+                            enabled = !state.isTogglingRecommend,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("business_detail_recommend_button"),
+                        ) {
+                            if (state.isTogglingRecommend) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colorScheme.onPrimary,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.ThumbUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(recommendLabel)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onToggleRecommend,
+                            enabled = !state.isTogglingRecommend,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("business_detail_recommend_button"),
+                        ) {
+                            if (state.isTogglingRecommend) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.ThumbUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(recommendLabel)
+                        }
+                    }
+
+                    if (state.recommendError != null) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = state.recommendError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                            CopyErrorButton(errorText = state.recommendError)
+                        }
+                    }
                 }
 
                 // Open in Maps (only if map_url starts with https://) + Share
@@ -743,6 +827,128 @@ private fun BusinessDetailLoadedContent(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BusinessOwnerStatsPanel(
+    stats: BusinessOwnerStats,
+    onEditClick: (() -> Unit)?,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val statusLabel = stats.status?.trim()?.lowercase()?.let { raw ->
+        when (raw) {
+            "live" -> strings.adminBusinessStatusLive
+            "pending" -> strings.adminBusinessStatusPending
+            "archived" -> strings.adminBusinessStatusArchived
+            "rejected" -> strings.adminBusinessStatusRejected
+            "draft" -> strings.adminBusinessStatusDraft
+            else -> raw.replaceFirstChar { it.uppercase() }
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("business_owner_stats_panel"),
+        shape = RoundedCornerShape(20.dp),
+        color = colorScheme.secondaryContainer.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = strings.businessOwnerPanelTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (statusLabel != null) {
+                        DetailBadgePill(
+                            label = statusLabel,
+                            icon = null,
+                            containerColor = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    if (stats.isVerified == true) {
+                        DetailBadgePill(
+                            label = strings.businessBadgeVerified,
+                            icon = Icons.Outlined.Verified,
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary,
+                        )
+                    }
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OwnerStatPill(label = strings.businessStatViews, value = stats.viewCount ?: 0)
+                OwnerStatPill(label = strings.businessStatWhatsapp, value = stats.whatsappClickCount ?: 0)
+                OwnerStatPill(label = strings.businessStatCalls, value = stats.callClickCount ?: 0)
+                OwnerStatPill(label = strings.businessStatSaves, value = stats.saveCount ?: 0)
+                OwnerStatPill(label = strings.businessStatRecommends, value = stats.recommendCount ?: 0)
+            }
+
+            if (onEditClick != null) {
+                FilledTonalButton(
+                    onClick = onEditClick,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("business_owner_edit_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.businessOwnerEditButton)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OwnerStatPill(label: String, value: Int) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                color = colorScheme.primary,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -903,11 +1109,14 @@ private fun ReportBusinessDialog(
                     )
 
                     if (errorMessage != null) {
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.error,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.error,
+                            )
+                            CopyErrorButton(errorText = errorMessage)
+                        }
                     }
                 }
             }
