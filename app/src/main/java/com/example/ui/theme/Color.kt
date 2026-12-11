@@ -77,3 +77,14 @@ val WarmAmberContainerLight = Color(0xFFFFE8C2)
 val WarmOnAmberContainerLight = Color(0xFF3E2600)
 val WarmAmberContainerDark = Color(0xFF563906)
 val WarmOnAmberContainerDark = Color(0xFFFFDEA8)
+
+// Extended Financial / Status Semantics — High-contrast Credit & Debit
+val CreditTextLight = Color(0xFF146C43)
+val DebitTextLight = Color(0xFFC62828)
+val CreditContainerLight = Color(0xFFD5F3E0)
+val OnCreditContainerLight = Color(0xFF0A472A)
+
+val CreditTextDark = Color(0xFF7DD8A6)
+val DebitTextDark = Color(0xFFFF8A80)
+val CreditContainerDark = Color(0xFF0D4428)
+val OnCreditContainerDark = Color(0xFFB7F1CD)

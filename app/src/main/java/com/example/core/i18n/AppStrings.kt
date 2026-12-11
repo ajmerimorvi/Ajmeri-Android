@@ -337,6 +337,13 @@ interface AppStrings {
     val moreMenuAccountSubtitle: String
     val moreMenuLanguage: String
     val moreMenuLanguageSubtitle: String
+    val moreMenuTheme: String
+    val themeDialogTitle: String
+    val themeSystemDefault: String
+    val themeLight: String
+    val themeDark: String
+    val loginToggleThemeToLightCd: String
+    val loginToggleThemeToDarkCd: String
     val moreMenuLogout: String
     val moreMenuLogoutSubtitle: String
     val logoutConfirmTitle: String
@@ -1919,6 +1926,13 @@ object GujaratiStrings : AppStrings {
     override val moreMenuAccountSubtitle = "પ્રોફાઇલ વિગતો અને એપ સંસ્કરણ"
     override val moreMenuLanguage = "ભાષા"
     override val moreMenuLanguageSubtitle = "ગુજરાતી અથવા English પસંદ કરો"
+    override val moreMenuTheme = "થીમ"
+    override val themeDialogTitle = "થીમ પસંદ કરો"
+    override val themeSystemDefault = "સિસ્ટમ પ્રમાણે"
+    override val themeLight = "લાઇટ"
+    override val themeDark = "ડાર્ક"
+    override val loginToggleThemeToLightCd = "લાઇટ થીમ પર બદલો"
+    override val loginToggleThemeToDarkCd = "ડાર્ક થીમ પર બદલો"
     override val moreMenuLogout = "લૉગઆઉટ"
     override val moreMenuLogoutSubtitle = "તમારા ખાતામાંથી સાઇન આઉટ કરો"
     override val logoutConfirmTitle = "લૉગઆઉટ કરવું છે?"
@@ -3495,6 +3509,13 @@ object EnglishStrings : AppStrings {
     override val moreMenuAccountSubtitle = "Signed-in details and app version"
     override val moreMenuLanguage = "Language"
     override val moreMenuLanguageSubtitle = "Switch between Gujarati and English"
+    override val moreMenuTheme = "Theme"
+    override val themeDialogTitle = "Choose theme"
+    override val themeSystemDefault = "System default"
+    override val themeLight = "Light"
+    override val themeDark = "Dark"
+    override val loginToggleThemeToLightCd = "Switch to light theme"
+    override val loginToggleThemeToDarkCd = "Switch to dark theme"
     override val moreMenuLogout = "Logout"
     override val moreMenuLogoutSubtitle = "Sign out of your account"
     override val logoutConfirmTitle = "Sign out?"

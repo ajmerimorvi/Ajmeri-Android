@@ -1296,6 +1296,56 @@ class ExampleUnitTest {
     val noReceipt = confirmed.copy(receiptNo = "   ")
     assertFalse(noReceipt.hasReceipt)
   }
+
+  @Test
+  fun themeMode_parsesAndResolvesDarkThemeCorrectly() {
+    assertEquals(com.example.core.preferences.AppThemeMode.SYSTEM, com.example.core.preferences.AppThemeMode.fromCode(null))
+    assertEquals(com.example.core.preferences.AppThemeMode.SYSTEM, com.example.core.preferences.AppThemeMode.fromCode(""))
+    assertEquals(com.example.core.preferences.AppThemeMode.SYSTEM, com.example.core.preferences.AppThemeMode.fromCode("unknown"))
+    assertEquals(com.example.core.preferences.AppThemeMode.SYSTEM, com.example.core.preferences.AppThemeMode.fromCode("system"))
+    assertEquals(com.example.core.preferences.AppThemeMode.LIGHT, com.example.core.preferences.AppThemeMode.fromCode("light"))
+    assertEquals(com.example.core.preferences.AppThemeMode.DARK, com.example.core.preferences.AppThemeMode.fromCode("DARK"))
+
+    assertTrue(com.example.core.preferences.AppThemeMode.SYSTEM.resolveDarkTheme(systemIsDark = true))
+    assertFalse(com.example.core.preferences.AppThemeMode.SYSTEM.resolveDarkTheme(systemIsDark = false))
+    assertFalse(com.example.core.preferences.AppThemeMode.LIGHT.resolveDarkTheme(systemIsDark = true))
+    assertFalse(com.example.core.preferences.AppThemeMode.LIGHT.resolveDarkTheme(systemIsDark = false))
+    assertTrue(com.example.core.preferences.AppThemeMode.DARK.resolveDarkTheme(systemIsDark = false))
+    assertTrue(com.example.core.preferences.AppThemeMode.DARK.resolveDarkTheme(systemIsDark = true))
+  }
+
+  @Test
+  fun brandHubContrastHelpers_chooseReadableTextAndFallbackAccents() {
+    val deepPurple = androidx.compose.ui.graphics.Color(0xFF330066)
+    val brightGold = androidx.compose.ui.graphics.Color(0xFFFFD700)
+    val darkSurface = androidx.compose.ui.graphics.Color(0xFF161D18)
+    val lightSurface = androidx.compose.ui.graphics.Color(0xFFF0F6F1)
+    val fallback = androidx.compose.ui.graphics.Color(0xFF146C43)
+
+    assertEquals(
+      androidx.compose.ui.graphics.Color.White,
+      com.example.feature.synnera.accessibleOnAccentColor(deepPurple),
+    )
+    assertEquals(
+      androidx.compose.ui.graphics.Color.Black,
+      com.example.feature.synnera.accessibleOnAccentColor(brightGold),
+    )
+    // Bright gold on dark surface has high contrast -> kept
+    assertEquals(
+      brightGold,
+      com.example.feature.synnera.accessibleAccentOnSurface(brightGold, darkSurface, fallback),
+    )
+    // Bright gold on light surface has poor contrast -> falls back to theme primary
+    assertEquals(
+      fallback,
+      com.example.feature.synnera.accessibleAccentOnSurface(brightGold, lightSurface, fallback),
+    )
+    // Deep purple on dark surface has poor contrast -> falls back
+    assertEquals(
+      fallback,
+      com.example.feature.synnera.accessibleAccentOnSurface(deepPurple, darkSurface, fallback),
+    )
+  }
 }
 
 

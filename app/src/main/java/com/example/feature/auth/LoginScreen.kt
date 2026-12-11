@@ -29,9 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
@@ -78,6 +80,8 @@ fun LoginScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    isDarkTheme: Boolean = false,
+    onToggleTheme: () -> Unit = {},
     onBackClick: (() -> Unit)? = null,
 ) {
     if (onBackClick != null) {
@@ -121,7 +125,7 @@ fun LoginScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top bar with Back arrow (returns to guest browsing) and persistent Gujarati / English switch
+            // Top bar with Back arrow (returns to guest browsing), theme toggle, and Gujarati / English switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = if (onBackClick != null) Arrangement.SpaceBetween else Arrangement.End,
@@ -139,10 +143,29 @@ fun LoginScreen(
                         )
                     }
                 }
-                LanguageTogglePill(
-                    currentLanguage = currentLanguage,
-                    onSelectLanguage = onSelectLanguage,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("login_theme_toggle_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = if (isDarkTheme) {
+                                strings.loginToggleThemeToLightCd
+                            } else {
+                                strings.loginToggleThemeToDarkCd
+                            },
+                            tint = colorScheme.onBackground,
+                        )
+                    }
+                    LanguageTogglePill(
+                        currentLanguage = currentLanguage,
+                        onSelectLanguage = onSelectLanguage,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))

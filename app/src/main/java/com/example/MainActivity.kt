@@ -1,20 +1,84 @@
 package com.example
 
+import android.content.res.Configuration
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.preferences.AppThemeMode
+import com.example.core.preferences.ThemePreferences
+import com.example.core.preferences.ThemeViewModel
 import com.example.ui.navigation.AjmeriApp
 import com.example.ui.theme.AjmeriCommunityTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+
+private val DefaultNavLightScrim = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DefaultNavDarkScrim = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            AjmeriCommunityTheme {
-                AjmeriApp()
+
+        // Read saved theme mode once before rendering the first frame to avoid a wrong-theme flash.
+        val initialThemeMode = runBlocking(Dispatchers.IO) {
+            withTimeoutOrNull(250L) {
+                ThemePreferences(applicationContext).readInitialThemeMode()
             }
         }
+        val systemIsDarkAtLaunch =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val initialDarkTheme =
+            (initialThemeMode ?: AppThemeMode.SYSTEM).resolveDarkTheme(systemIsDarkAtLaunch)
+
+        applyEdgeToEdgeBars(darkTheme = initialDarkTheme)
+
+        setContent {
+            val themeViewModel: ThemeViewModel = viewModel()
+            val savedThemeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+            val resolvedThemeMode = savedThemeMode ?: initialThemeMode
+            val isThemeReady = resolvedThemeMode != null
+            val effectiveThemeMode = resolvedThemeMode ?: AppThemeMode.SYSTEM
+            val darkTheme = effectiveThemeMode.resolveDarkTheme(isSystemInDarkTheme())
+
+            DisposableEffect(darkTheme) {
+                applyEdgeToEdgeBars(darkTheme = darkTheme)
+                onDispose {}
+            }
+
+            AjmeriCommunityTheme(
+                darkTheme = darkTheme,
+                dynamicColor = false,
+            ) {
+                AjmeriApp(
+                    themeMode = effectiveThemeMode,
+                    isDarkTheme = darkTheme,
+                    isThemeReady = isThemeReady,
+                    onSelectThemeMode = themeViewModel::setThemeMode,
+                )
+            }
+        }
+    }
+
+    private fun applyEdgeToEdgeBars(darkTheme: Boolean) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                lightScrim = AndroidColor.TRANSPARENT,
+                darkScrim = AndroidColor.TRANSPARENT,
+            ) { darkTheme },
+            navigationBarStyle = SystemBarStyle.auto(
+                lightScrim = DefaultNavLightScrim,
+                darkScrim = DefaultNavDarkScrim,
+            ) { darkTheme },
+        )
     }
 }

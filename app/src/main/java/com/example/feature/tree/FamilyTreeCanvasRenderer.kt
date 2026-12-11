@@ -32,6 +32,10 @@ data class TreeCanvasPalette(
     val rootAvatarText: Int,
     val primaryText: Int,
     val secondaryText: Int,
+    val rootPrimaryText: Int,
+    val rootSecondaryText: Int,
+    val focusedPrimaryText: Int,
+    val focusedSecondaryText: Int,
     val edgeColor: Int,
     val spouseEdgeColor: Int,
     val meBadgeBg: Int,
@@ -53,11 +57,15 @@ data class TreeCanvasPalette(
             rootAvatarText = cs.onPrimary.toArgb(),
             primaryText = cs.onSurface.toArgb(),
             secondaryText = cs.onSurfaceVariant.toArgb(),
+            rootPrimaryText = cs.onPrimaryContainer.toArgb(),
+            rootSecondaryText = cs.onPrimaryContainer.copy(alpha = 0.78f).toArgb(),
+            focusedPrimaryText = cs.onSecondaryContainer.toArgb(),
+            focusedSecondaryText = cs.onSecondaryContainer.copy(alpha = 0.78f).toArgb(),
             edgeColor = cs.outline.toArgb(),
             spouseEdgeColor = cs.primary.toArgb(),
             meBadgeBg = cs.tertiary.toArgb(),
             meBadgeText = cs.onTertiary.toArgb(),
-            shadowColor = Color.argb(26, 0, 0, 0),
+            shadowColor = cs.scrim.copy(alpha = 0.14f).toArgb(),
         )
 
         fun forPdfPrint(): TreeCanvasPalette = TreeCanvasPalette(
@@ -74,6 +82,10 @@ data class TreeCanvasPalette(
             rootAvatarText = Color.WHITE,
             primaryText = Color.rgb(15, 23, 42),
             secondaryText = Color.rgb(71, 85, 105),
+            rootPrimaryText = Color.rgb(15, 23, 42),
+            rootSecondaryText = Color.rgb(51, 65, 85),
+            focusedPrimaryText = Color.rgb(15, 23, 42),
+            focusedSecondaryText = Color.rgb(51, 65, 85),
             edgeColor = Color.rgb(100, 116, 139),
             spouseEdgeColor = Color.rgb(3, 105, 161),
             meBadgeBg = Color.rgb(180, 83, 9),
@@ -289,7 +301,17 @@ fun drawFamilyTreeOnNativeCanvas(
             canvas.drawText(initial, avatarCx, baseline, avatarTextPaint)
         }
 
-        // Name + years
+        // Name + years (ensure container-matched contrast on root and focused cards)
+        nameTextPaint.color = when {
+            isRoot -> palette.rootPrimaryText
+            isFocused -> palette.focusedPrimaryText
+            else -> palette.primaryText
+        }
+        yearsTextPaint.color = when {
+            isRoot -> palette.rootSecondaryText
+            isFocused -> palette.focusedSecondaryText
+            else -> palette.secondaryText
+        }
         val textLeft = r.left + 62f
         val textRightPadding = if (isMe) 42f else 10f
         val availableTextWidth = (r.right - textLeft - textRightPadding).toInt().coerceAtLeast(44)

@@ -59,6 +59,7 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.i18n.stringsFor
 import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
+import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.LanguageViewModel
 import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
@@ -74,6 +75,10 @@ import com.example.feature.synnera.SynneraPlacementViewModel
 @Composable
 fun AjmeriApp(
     modifier: Modifier = Modifier,
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    isDarkTheme: Boolean = false,
+    isThemeReady: Boolean = true,
+    onSelectThemeMode: (AppThemeMode) -> Unit = {},
     languageViewModel: LanguageViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
@@ -92,6 +97,10 @@ fun AjmeriApp(
     }
 
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
+        if (!isThemeReady) {
+            SessionCheckingScreen(modifier = modifier)
+            return@CompositionLocalProvider
+        }
         when (val session = sessionState) {
             AuthSessionState.Checking -> {
                 SessionCheckingScreen(modifier = modifier)
@@ -111,6 +120,8 @@ fun AjmeriApp(
                             userProfile = userProfile,
                             currentLanguage = currentLanguage,
                             onSelectLanguage = languageViewModel::setLanguage,
+                            currentThemeMode = themeMode,
+                            onSelectThemeMode = onSelectThemeMode,
                             onOpenLogin = { showLoginScreen = true },
                             onSignOut = {
                                 showLoginScreen = false
@@ -126,6 +137,10 @@ fun AjmeriApp(
                             viewModel = authViewModel,
                             currentLanguage = currentLanguage,
                             onSelectLanguage = languageViewModel::setLanguage,
+                            isDarkTheme = isDarkTheme,
+                            onToggleTheme = {
+                                onSelectThemeMode(if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK)
+                            },
                             onBackClick = { showLoginScreen = false },
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -183,6 +198,8 @@ private fun MainAppShell(
     userProfile: UserProfile?,
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
+    currentThemeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onOpenLogin: () -> Unit,
     onSignOut: () -> Unit,
     synneraPlacementViewModel: SynneraPlacementViewModel,
@@ -311,6 +328,8 @@ private fun MainAppShell(
                                 userProfile = userProfile,
                                 currentLanguage = currentLanguage,
                                 onSelectLanguage = onSelectLanguage,
+                                currentThemeMode = currentThemeMode,
+                                onSelectThemeMode = onSelectThemeMode,
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
                                 onOpenBrandHub = { showBrandHub = true },

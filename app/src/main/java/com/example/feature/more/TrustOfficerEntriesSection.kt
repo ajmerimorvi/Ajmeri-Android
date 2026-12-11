@@ -63,6 +63,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.ui.theme.LocalAjmeriExtendedColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -201,7 +202,8 @@ internal fun TrustOfficerEntriesSection(
                 val id = txn.id.orEmpty()
                 val fundLabel = txn.fundId?.let { fundMap[it]?.displayName(currentLanguage) }
                 val catLabel = txn.categoryId?.let { categoryMap[it]?.displayName(currentLanguage) }
-                val amountColor = if (txn.isCredit) OfficerCreditColor else OfficerDebitColor
+                val extendedColors = LocalAjmeriExtendedColors.current
+                val amountColor = if (txn.isCredit) extendedColors.credit else extendedColors.debit
                 val sign = if (txn.isCredit) '+' else if (txn.isDebit) '-' else null
                 val attachmentKey = "txn_att_$id"
                 val isBusy = state.busyItemKey?.contains(":$id:") == true ||

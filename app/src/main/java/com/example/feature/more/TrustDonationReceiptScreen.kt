@@ -536,6 +536,8 @@ private fun generateDonationReceiptPdf(
 
     try {
         val canvas = page.canvas
+        // Always paint a clean white background for print/PDF export regardless of app theme.
+        canvas.drawColor(AndroidColor.WHITE)
         val contentWidth = (RECEIPT_PDF_WIDTH_PT - RECEIPT_PDF_MARGIN_PT * 2).toInt()
         var y = RECEIPT_PDF_MARGIN_PT
 

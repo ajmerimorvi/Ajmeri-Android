@@ -19,25 +19,45 @@ import androidx.compose.ui.unit.dp
 
 @Immutable
 data class AjmeriExtendedColors(
+    val isDark: Boolean,
     val helpContainer: Color,
     val onHelpContainer: Color,
+    val credit: Color,
+    val debit: Color,
+    val creditContainer: Color,
+    val onCreditContainer: Color,
 )
 
 val LocalAjmeriExtendedColors = staticCompositionLocalOf {
     AjmeriExtendedColors(
+        isDark = false,
         helpContainer = WarmAmberContainerLight,
         onHelpContainer = WarmOnAmberContainerLight,
+        credit = CreditTextLight,
+        debit = DebitTextLight,
+        creditContainer = CreditContainerLight,
+        onCreditContainer = OnCreditContainerLight,
     )
 }
 
 private val AjmeriLightExtendedColors = AjmeriExtendedColors(
+    isDark = false,
     helpContainer = WarmAmberContainerLight,
     onHelpContainer = WarmOnAmberContainerLight,
+    credit = CreditTextLight,
+    debit = DebitTextLight,
+    creditContainer = CreditContainerLight,
+    onCreditContainer = OnCreditContainerLight,
 )
 
 private val AjmeriDarkExtendedColors = AjmeriExtendedColors(
+    isDark = true,
     helpContainer = WarmAmberContainerDark,
     onHelpContainer = WarmOnAmberContainerDark,
+    credit = CreditTextDark,
+    debit = DebitTextDark,
+    creditContainer = CreditContainerDark,
+    onCreditContainer = OnCreditContainerDark,
 )
 
 private val AjmeriDarkColorScheme = darkColorScheme(

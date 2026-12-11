@@ -21,6 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Login
@@ -29,6 +32,9 @@ import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Translate
@@ -38,6 +44,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +74,7 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserProfile
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
+import com.example.core.preferences.AppThemeMode
 import com.example.feature.admin.AdminFlowScreen
 import com.example.feature.admin.SuperAdminRepository
 import com.example.feature.events.EventDetailScreen
@@ -91,6 +99,8 @@ fun MoreScreen(
     onSignOut: () -> Unit,
     onOpenBrandHub: () -> Unit,
     notificationsViewModel: NotificationsViewModel?,
+    currentThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    onSelectThemeMode: (AppThemeMode) -> Unit = {},
     onDirectoryDataChanged: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -98,6 +108,8 @@ fun MoreScreen(
         GuestMoreScreen(
             currentLanguage = currentLanguage,
             onSelectLanguage = onSelectLanguage,
+            currentThemeMode = currentThemeMode,
+            onSelectThemeMode = onSelectThemeMode,
             onOpenLogin = onOpenLogin,
             onOpenBrandHub = onOpenBrandHub,
             modifier = modifier,
@@ -107,6 +119,7 @@ fun MoreScreen(
 
     var activeDestination by rememberSaveable { mutableStateOf(MoreDestination.MENU) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var canSuggestRelationship by remember(userProfile.id, userProfile.role) { mutableStateOf(false) }
     var suggestFormInstance by rememberSaveable { mutableStateOf(0) }
 
@@ -444,6 +457,16 @@ fun MoreScreen(
                         color = colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
 
+                    ThemeSwitchMoreRow(
+                        currentThemeMode = currentThemeMode,
+                        onClick = { showThemeDialog = true },
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+
                     // Logout row
                     MoreMenuRow(
                         icon = Icons.AutoMirrored.Outlined.Logout,
@@ -493,22 +516,35 @@ fun MoreScreen(
             },
         )
     }
+    if (showThemeDialog) {
+        ThemePickerDialog(
+            currentThemeMode = currentThemeMode,
+            onSelectThemeMode = { selected ->
+                onSelectThemeMode(selected)
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false },
+        )
+    }
 }
 
 /**
- * Guest More tab: shows ONLY Language switch, Login, and Synnera.
+ * Guest More tab: shows ONLY Language switch, Theme switch, Login, and Synnera.
  * Hides Notifications, Trust, Account, Admin, and Logout.
  */
 @Composable
 private fun GuestMoreScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
+    currentThemeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onOpenLogin: () -> Unit,
     onOpenBrandHub: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -571,6 +607,16 @@ private fun GuestMoreScreen(
                         color = colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
 
+                    ThemeSwitchMoreRow(
+                        currentThemeMode = currentThemeMode,
+                        onClick = { showThemeDialog = true },
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+
                     MoreMenuRow(
                         icon = Icons.AutoMirrored.Outlined.Login,
                         title = strings.guestLoginButton,
@@ -597,6 +643,114 @@ private fun GuestMoreScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+
+    if (showThemeDialog) {
+        ThemePickerDialog(
+            currentThemeMode = currentThemeMode,
+            onSelectThemeMode = { selected ->
+                onSelectThemeMode(selected)
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ThemeSwitchMoreRow(
+    currentThemeMode: AppThemeMode,
+    onClick: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val icon = when (currentThemeMode) {
+        AppThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+        AppThemeMode.LIGHT -> Icons.Outlined.LightMode
+        AppThemeMode.DARK -> Icons.Outlined.DarkMode
+    }
+    val subtitle = when (currentThemeMode) {
+        AppThemeMode.SYSTEM -> strings.themeSystemDefault
+        AppThemeMode.LIGHT -> strings.themeLight
+        AppThemeMode.DARK -> strings.themeDark
+    }
+
+    MoreMenuRow(
+        icon = icon,
+        title = strings.moreMenuTheme,
+        subtitle = subtitle,
+        onClick = onClick,
+        testTag = "more_row_theme",
+    )
+}
+
+@Composable
+private fun ThemePickerDialog(
+    currentThemeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val options = listOf(
+        Triple(AppThemeMode.SYSTEM, strings.themeSystemDefault, "theme_option_system"),
+        Triple(AppThemeMode.LIGHT, strings.themeLight, "theme_option_light"),
+        Triple(AppThemeMode.DARK, strings.themeDark, "theme_option_dark"),
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("more_theme_dialog"),
+        title = {
+            Text(
+                text = strings.themeDialogTitle,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                options.forEach { (mode, label, tag) ->
+                    val selected = mode == currentThemeMode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(
+                                selected = selected,
+                                onClick = { onSelectThemeMode(mode) },
+                                role = Role.RadioButton,
+                            )
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag(tag),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = null,
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("more_theme_dialog_close"),
+            ) {
+                Text(strings.businessReportCancel)
+            }
+        },
+    )
 }
 
 @Composable

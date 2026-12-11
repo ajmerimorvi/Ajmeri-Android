@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,14 +78,37 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.ui.theme.LocalAjmeriExtendedColors
+import kotlin.math.max
+import kotlin.math.min
 
-private val DEFAULT_SYNNERA_PRIMARY = Color(0xFF330066)
-private val DEFAULT_SYNNERA_GOLD = Color(0xFFFFD700)
+internal fun wcagContrastRatio(foreground: Color, background: Color): Float {
+    val l1 = foreground.luminance()
+    val l2 = background.luminance()
+    val lighter = max(l1, l2)
+    val darker = min(l1, l2)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+internal fun accessibleOnAccentColor(background: Color): Color {
+    val contrastWithWhite = wcagContrastRatio(Color.White, background)
+    val contrastWithBlack = wcagContrastRatio(Color.Black, background)
+    return if (contrastWithBlack > contrastWithWhite) Color.Black else Color.White
+}
+
+internal fun accessibleAccentOnSurface(
+    accent: Color,
+    surface: Color,
+    fallback: Color,
+    minContrast: Float = 3.5f,
+): Color = if (wcagContrastRatio(accent, surface) >= minContrast) accent else fallback
 
 private data class SynneraAccentPalette(
     val brandPrimary: Color,
     val brandGold: Color,
     val onBrandPrimary: Color,
+    val taglineOnBrandPrimary: Color,
+    val sectionAccentBar: Color,
     val accentForSurface: Color,
     val chipContainer: Color,
     val chipContent: Color,
@@ -94,26 +116,65 @@ private data class SynneraAccentPalette(
 
 @Composable
 private fun rememberSynneraAccentPalette(brand: SynneraBrandInfo?): SynneraAccentPalette {
-    val isDark = isSystemInDarkTheme()
-    val brandPrimary = remember(brand?.primaryColor) {
-        parseSynneraHexColor(brand?.primaryColor, DEFAULT_SYNNERA_PRIMARY)
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = LocalAjmeriExtendedColors.current.isDark
+
+    val fallbackPrimary = remember(colorScheme.primary) {
+        parseSynneraHexColor(SynneraBrandInfo.DEFAULT_PRIMARY_HEX, colorScheme.primary)
     }
-    val brandGold = remember(brand?.goldColor) {
-        parseSynneraHexColor(brand?.goldColor, DEFAULT_SYNNERA_GOLD)
+    val fallbackGold = remember(colorScheme.tertiary) {
+        parseSynneraHexColor(SynneraBrandInfo.DEFAULT_GOLD_HEX, colorScheme.tertiary)
     }
-    val onBrandPrimary = if (brandPrimary.luminance() > 0.45f) Color(0xFF141118) else Color.White
-    val accentForSurface = if (isDark) brandGold else brandPrimary
-    val chipContainer = if (isDark) {
-        brandGold.copy(alpha = 0.18f)
-    } else {
-        brandPrimary.copy(alpha = 0.12f)
+    val brandPrimary = remember(brand?.primaryColor, fallbackPrimary) {
+        parseSynneraHexColor(brand?.primaryColor, fallbackPrimary)
     }
-    val chipContent = if (isDark) brandGold else brandPrimary
+    val brandGold = remember(brand?.goldColor, fallbackGold) {
+        parseSynneraHexColor(brand?.goldColor, fallbackGold)
+    }
+    val onBrandPrimary = remember(brandPrimary) {
+        accessibleOnAccentColor(brandPrimary)
+    }
+    val taglineOnBrandPrimary = remember(brandGold, brandPrimary, onBrandPrimary) {
+        accessibleAccentOnSurface(
+            accent = brandGold,
+            surface = brandPrimary,
+            fallback = onBrandPrimary,
+            minContrast = 3.5f,
+        )
+    }
+    val preferredSurfaceAccent = if (isDark) brandGold else brandPrimary
+    val accentForSurface = remember(preferredSurfaceAccent, colorScheme.surfaceContainerLow, colorScheme.primary) {
+        accessibleAccentOnSurface(
+            accent = preferredSurfaceAccent,
+            surface = colorScheme.surfaceContainerLow,
+            fallback = colorScheme.primary,
+            minContrast = 3.5f,
+        )
+    }
+    val chipContent = remember(preferredSurfaceAccent, colorScheme.surfaceContainerLow, colorScheme.primary) {
+        accessibleAccentOnSurface(
+            accent = preferredSurfaceAccent,
+            surface = colorScheme.surfaceContainerLow,
+            fallback = colorScheme.primary,
+            minContrast = 4.0f,
+        )
+    }
+    val chipContainer = chipContent.copy(alpha = if (isDark) 0.18f else 0.12f)
+    val sectionAccentBar = remember(brandGold, colorScheme.background, colorScheme.primary) {
+        accessibleAccentOnSurface(
+            accent = brandGold,
+            surface = colorScheme.background,
+            fallback = colorScheme.primary,
+            minContrast = 2.0f,
+        )
+    }
 
     return SynneraAccentPalette(
         brandPrimary = brandPrimary,
         brandGold = brandGold,
         onBrandPrimary = onBrandPrimary,
+        taglineOnBrandPrimary = taglineOnBrandPrimary,
+        sectionAccentBar = sectionAccentBar,
         accentForSurface = accentForSurface,
         chipContainer = chipContainer,
         chipContent = chipContent,
@@ -389,13 +450,13 @@ private fun BrandHubHeaderCard(
                 Text(
                     text = tagline,
                     style = MaterialTheme.typography.titleMedium,
-                    color = accent.brandGold,
+                    color = accent.taglineOnBrandPrimary,
                 )
                 if (legalName != null) {
                     Text(
                         text = legalName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = accent.onBrandPrimary.copy(alpha = 0.8f),
+                        color = accent.onBrandPrimary.copy(alpha = 0.82f),
                     )
                 }
             }
@@ -417,7 +478,7 @@ private fun BrandHubSectionHeader(
             modifier = Modifier
                 .size(width = 4.dp, height = 20.dp)
                 .clip(CircleShape)
-                .background(accent.brandGold),
+                .background(accent.sectionAccentBar),
         )
         Text(
             text = title,

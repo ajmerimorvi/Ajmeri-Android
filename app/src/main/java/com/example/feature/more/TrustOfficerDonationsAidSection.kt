@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.ui.theme.LocalAjmeriExtendedColors
 import java.util.Locale
 
 @Composable
@@ -156,7 +157,7 @@ internal fun TrustOfficerDonationsSection(
                             Text(
                                 text = pledge.amount?.let { formatIndianRupees(it) } ?: "—",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = OfficerCreditColor,
+                                color = LocalAjmeriExtendedColors.current.credit,
                             )
                         }
 
@@ -462,7 +463,7 @@ private fun OfficerAidApplicationCard(
                         Text(
                             text = formatIndianRupees(appr),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = OfficerCreditColor,
+                            color = LocalAjmeriExtendedColors.current.credit,
                         )
                     }
                 }

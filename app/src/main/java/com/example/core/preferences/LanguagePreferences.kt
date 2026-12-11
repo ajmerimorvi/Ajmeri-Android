@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val Context.languageDataStore: DataStore<Preferences> by preferencesDataStore(
+internal val Context.ajmeriPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "ajmeri_community_preferences",
 )
 
@@ -35,12 +35,12 @@ class LanguagePreferences(private val context: Context) {
 
     private val languageKey = stringPreferencesKey("selected_language")
 
-    val selectedLanguage: Flow<AppLanguage> = context.languageDataStore.data.map { prefs ->
+    val selectedLanguage: Flow<AppLanguage> = context.ajmeriPreferencesDataStore.data.map { prefs ->
         AppLanguage.fromCode(prefs[languageKey])
     }
 
     suspend fun saveLanguage(language: AppLanguage) {
-        context.languageDataStore.edit { prefs ->
+        context.ajmeriPreferencesDataStore.edit { prefs ->
             prefs[languageKey] = language.code
         }
     }

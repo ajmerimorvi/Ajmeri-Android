@@ -55,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.theme.LocalAjmeriExtendedColors
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
@@ -85,9 +85,6 @@ internal sealed interface OfficerFileReadResult {
     data object TooLarge : OfficerFileReadResult
     data object Unreadable : OfficerFileReadResult
 }
-
-internal val OfficerCreditColor = Color(0xFF1B7A43)
-internal val OfficerDebitColor = Color(0xFFC62828)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -425,9 +422,10 @@ internal fun OfficerStatusBadge(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalAjmeriExtendedColors.current
     val normalized = status?.trim()?.lowercase(Locale.US).orEmpty()
     val (bg, fg) = when (normalized) {
-        "approved", "disbursed" -> OfficerCreditColor.copy(alpha = 0.14f) to OfficerCreditColor
+        "approved", "disbursed" -> extendedColors.creditContainer to extendedColors.onCreditContainer
         "rejected" -> colorScheme.errorContainer to colorScheme.onErrorContainer
         "pending_approval", "under_review", "submitted" ->
             colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer
