@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -27,39 +28,32 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,12 +65,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,18 +79,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.core.i18n.LanguageTogglePill
+import com.example.core.i18n.CompactLanguageToggleButton
 import com.example.core.i18n.LocalAppStrings
-import com.example.core.preferences.AppLanguage
-import com.example.core.ui.CleanErrorBox
-import com.example.core.ui.CopyErrorButton
 import com.example.core.model.UserRole
+import com.example.core.preferences.AppLanguage
+import com.example.core.ui.ActiveFiltersSummaryRow
+import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CollapsibleScrollAwayBox
+import com.example.core.ui.CompactHeaderActionButton
+import com.example.core.ui.CompactSearchField
+import com.example.core.ui.CopyErrorButton
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventsScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSignOut: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     userRole: UserRole = UserRole.MEMBER,
     viewModel: EventsViewModel = viewModel(),
@@ -175,6 +175,8 @@ fun EventsScreen(
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val keyboardController = LocalSoftwareKeyboardController.current
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var categoryMenuExpanded by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -203,61 +205,42 @@ fun EventsScreen(
                 .widthIn(max = 760.dp)
                 .fillMaxSize(),
         ) {
-            // Header + Filter chips + Search + Category dropdown
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp),
+            // Scroll-away 56 dp TopAppBar
+            TopAppBar(
+                expandedHeight = 56.dp,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                ),
+                title = {
+                    Text(
+                        text = strings.eventsTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("events_title"),
+                    )
+                },
+                actions = {
+                    CompactLanguageToggleButton(
+                        currentLanguage = currentLanguage,
+                        onSelectLanguage = onSelectLanguage,
+                    )
+                },
+            )
+
+            // Filter chips (My family, Community, Invited, Calendar) scrolling away with the top bar
+            CollapsibleScrollAwayBox(
+                collapsedFraction = { scrollBehavior.state.collapsedFraction },
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.appName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.primary,
-                        )
-                        Text(
-                            text = strings.eventsTitle,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("events_title"),
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        LanguageTogglePill(
-                            currentLanguage = currentLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                        )
-                        IconButton(
-                            onClick = onSignOut,
-                            modifier = Modifier.testTag("events_sign_out_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = strings.signOutCd,
-                                tint = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Filter chips: My family, Community, Invited, Calendar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
                         .testTag("events_filter_chips"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -270,7 +253,8 @@ fun EventsScreen(
                             label = {
                                 Text(
                                     text = filter.label(strings),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
                                 )
                             },
                             leadingIcon = when {
@@ -279,7 +263,7 @@ fun EventsScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.CalendarMonth,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                     }
                                 }
@@ -288,7 +272,7 @@ fun EventsScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.Check,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                     }
                                 }
@@ -303,64 +287,84 @@ fun EventsScreen(
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Search bar
-                OutlinedTextField(
+            // Pinned 52 dp search + Category icon button row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                CompactSearchField(
                     value = uiState.query,
                     onValueChange = viewModel::onQueryChanged,
+                    placeholder = strings.eventsSearchPlaceholder,
+                    clearContentDescription = strings.directoryClearSearchCd,
+                    onClear = viewModel::onClearSearch,
+                    onSearch = {
+                        keyboardController?.hide()
+                        viewModel.onSearchSubmit()
+                    },
+                    testTag = "events_search_input",
+                    clearButtonTestTag = "events_clear_search_button",
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("events_search_input"),
-                    placeholder = {
-                        Text(
-                            text = strings.eventsSearchPlaceholder,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                        )
-                    },
-                    trailingIcon = {
-                        if (uiState.query.isNotEmpty()) {
-                            IconButton(
-                                onClick = viewModel::onClearSearch,
-                                modifier = Modifier.testTag("events_clear_search_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = strings.directoryClearSearchCd,
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = colorScheme.surfaceContainerLow,
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = {
-                            keyboardController?.hide()
-                            viewModel.onSearchSubmit()
-                        },
-                    ),
+                        .weight(1f)
+                        .padding(end = 4.dp),
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Box {
+                    CompactHeaderActionButton(
+                        icon = Icons.Outlined.Category,
+                        contentDescription = strings.eventsCategoryLabel,
+                        onClick = { categoryMenuExpanded = true },
+                        testTag = "events_category_button",
+                        showActiveDot = uiState.selectedCategory != EventCategory.ALL,
+                    )
+                    DropdownMenu(
+                        expanded = categoryMenuExpanded,
+                        onDismissRequest = { categoryMenuExpanded = false },
+                        modifier = Modifier.testTag("events_category_menu"),
+                    ) {
+                        EventCategory.entries.forEach { category ->
+                            val isSelected = category == uiState.selectedCategory
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = category.label(strings),
+                                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = colorScheme.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    categoryMenuExpanded = false
+                                    viewModel.onCategorySelected(category)
+                                },
+                                modifier = Modifier.testTag("events_category_${category.rpcValue ?: "all"}"),
+                            )
+                        }
+                    }
+                }
+            }
 
-                // Category dropdown
-                EventCategoryDropdown(
-                    selectedCategory = uiState.selectedCategory,
-                    onCategorySelected = viewModel::onCategorySelected,
+            if (uiState.selectedCategory != EventCategory.ALL) {
+                ActiveFiltersSummaryRow(
+                    summaryText = "${strings.eventsCategoryLabel}: ${uiState.selectedCategory.label(strings)}",
+                    clearLabel = strings.filterClear,
+                    onClear = { viewModel.onCategorySelected(EventCategory.ALL) },
+                    rowTestTag = "events_active_filters_row",
+                    clearTestTag = "events_active_filters_clear",
                 )
             }
 
@@ -378,7 +382,9 @@ fun EventsScreen(
                     onSelectDay = viewModel::onSelectCalendarDay,
                     onEventClick = viewModel::openEventDetail,
                     onRetry = viewModel::retryCalendar,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                 )
             } else {
                 val hasFilters = uiState.query.isNotBlank() || uiState.selectedCategory != EventCategory.ALL
@@ -433,14 +439,15 @@ fun EventsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
+                                .nestedScroll(scrollBehavior.nestedScrollConnection)
                                 .testTag("events_feed_list"),
                             contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
+                                start = 16.dp,
+                                end = 16.dp,
                                 top = 4.dp,
-                                bottom = 88.dp,
+                                bottom = 76.dp,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             itemsIndexed(
                                 items = uiState.events,
@@ -512,89 +519,9 @@ fun EventsScreen(
             contentColor = colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(20.dp)
+                .padding(end = 16.dp, bottom = 12.dp)
                 .testTag("events_create_fab"),
         )
-    }
-}
-
-@Composable
-private fun EventCategoryDropdown(
-    selectedCategory: EventCategory,
-    onCategorySelected: (EventCategory) -> Unit,
-) {
-    val strings = LocalAppStrings.current
-    val colorScheme = MaterialTheme.colorScheme
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        Surface(
-            onClick = { expanded = true },
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("events_category_button"),
-            shape = RoundedCornerShape(12.dp),
-            color = colorScheme.surfaceContainerLow,
-            contentColor = colorScheme.onSurface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Category,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = "${strings.eventsCategoryLabel}: ${selectedCategory.label(strings)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                )
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.testTag("events_category_menu"),
-        ) {
-            EventCategory.entries.forEach { category ->
-                val isSelected = category == selectedCategory
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = category.label(strings),
-                            color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
-                        )
-                    },
-                    trailingIcon = {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onCategorySelected(category)
-                    },
-                    modifier = Modifier.testTag("events_category_${category.rpcValue ?: "all"}"),
-                )
-            }
-        }
     }
 }
 
@@ -649,8 +576,8 @@ internal fun EventCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Category chip + Draft + Cancelled chips
                 if (categoryLabel != null || event.isCancelled || event.isDraft) {

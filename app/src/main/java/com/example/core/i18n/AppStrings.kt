@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
@@ -93,6 +98,7 @@ interface AppStrings {
     val filterApply: String
     val filterClear: String
     val filterOptionsLoading: String
+    fun activeFiltersCountLabel(count: Int): String
     val sortLabel: String
     val sortName: String
     val sortRecent: String
@@ -1682,6 +1688,7 @@ object GujaratiStrings : AppStrings {
     override val filterApply = "લાગુ કરો"
     override val filterClear = "સાફ કરો"
     override val filterOptionsLoading = "વિકલ્પો લોડ થઈ રહ્યા છે..."
+    override fun activeFiltersCountLabel(count: Int): String = "$count ફિલ્ટર"
     override val sortLabel = "ક્રમ"
     override val sortName = "નામ (A-Z)"
     override val sortRecent = "નવીનતમ"
@@ -3265,6 +3272,7 @@ object EnglishStrings : AppStrings {
     override val filterApply = "Apply"
     override val filterClear = "Clear"
     override val filterOptionsLoading = "Loading options..."
+    override fun activeFiltersCountLabel(count: Int): String = if (count == 1) "1 filter" else "$count filters"
     override val sortLabel = "Sort"
     override val sortName = "Name (A-Z)"
     override val sortRecent = "Recent"
@@ -4818,6 +4826,57 @@ fun LanguageTogglePill(
                 onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
                 testTag = "lang_option_en",
             )
+        }
+    }
+}
+
+@Composable
+fun CompactLanguageToggleButton(
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val strings = LocalAppStrings.current
+    val nextLanguage = if (currentLanguage == AppLanguage.GUJARATI) {
+        AppLanguage.ENGLISH
+    } else {
+        AppLanguage.GUJARATI
+    }
+    val nextShortLabel = if (nextLanguage == AppLanguage.ENGLISH) "EN" else "ગુ"
+    val cdText = if (nextLanguage == AppLanguage.ENGLISH) {
+        "${strings.moreMenuLanguage}: English"
+    } else {
+        "${strings.moreMenuLanguage}: ગુજરાતી"
+    }
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button) { onSelectLanguage(nextLanguage) }
+            .semantics { contentDescription = cdText }
+            .testTag("compact_language_toggle"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = colorScheme.surfaceContainerLow,
+            contentColor = colorScheme.primary,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 34.dp, minHeight = 30.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = nextShortLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

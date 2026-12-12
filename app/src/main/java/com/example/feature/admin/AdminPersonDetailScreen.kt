@@ -50,10 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -82,6 +80,8 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import com.example.feature.more.MoreStatusView
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -163,13 +163,8 @@ fun AdminPersonDetailScreen(
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
             ) {
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedIndex,
-                    containerColor = colorScheme.background,
-                    edgePadding = 16.dp,
-                    modifier = Modifier.testTag("person_detail_tabs"),
-                ) {
-                    tabs.forEach { tab ->
+                CompactScrollableTabRow(
+                    tabs = tabs.map { tab ->
                         val title = when (tab) {
                             PersonDetailTab.DETAILS -> strings.personMgmtTabDetails
                             PersonDetailTab.MOBILES -> strings.personMgmtTabMobiles
@@ -177,14 +172,15 @@ fun AdminPersonDetailScreen(
                             PersonDetailTab.FAMILIES -> strings.personMgmtTabFamilies
                             PersonDetailTab.ACCOUNT -> strings.personMgmtTabAccount
                         }
-                        Tab(
-                            selected = uiState.selectedTab == tab,
-                            onClick = { viewModel.selectTab(tab) },
-                            text = { Text(title, maxLines = 1) },
-                            modifier = Modifier.testTag("person_tab_${tab.name.lowercase()}"),
+                        CompactTabSpec(
+                            title = title,
+                            testTag = "person_tab_${tab.name.lowercase()}",
                         )
-                    }
-                }
+                    },
+                    selectedIndex = selectedIndex,
+                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(viewModel::selectTab) },
+                    modifier = Modifier.testTag("person_detail_tabs"),
+                )
 
                 when (uiState.selectedTab) {
                     PersonDetailTab.DETAILS -> PersonDetailsTabContent(

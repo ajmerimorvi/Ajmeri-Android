@@ -40,10 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -66,6 +64,8 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,29 +140,17 @@ fun TrustScreen(
                     ),
                 )
 
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = tabs.indexOf(uiState.selectedTab).coerceAtLeast(0),
-                    edgePadding = 12.dp,
-                    containerColor = colorScheme.background,
-                    contentColor = colorScheme.primary,
-                    modifier = Modifier.testTag("trust_sub_tabs"),
-                ) {
-                    tabs.forEach { tab ->
-                        Tab(
-                            selected = uiState.selectedTab == tab,
-                            onClick = { viewModel.onTabSelected(tab) },
-                            text = {
-                                Text(
-                                    text = tab.label(strings),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            modifier = Modifier.testTag("trust_tab_${tab.name.lowercase()}"),
+                CompactScrollableTabRow(
+                    tabs = tabs.map { tab ->
+                        CompactTabSpec(
+                            title = tab.label(strings),
+                            testTag = "trust_tab_${tab.name.lowercase()}",
                         )
-                    }
-                }
+                    },
+                    selectedIndex = tabs.indexOf(uiState.selectedTab).coerceAtLeast(0),
+                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(viewModel::onTabSelected) },
+                    modifier = Modifier.testTag("trust_sub_tabs"),
+                )
             }
         },
     ) { innerPadding ->

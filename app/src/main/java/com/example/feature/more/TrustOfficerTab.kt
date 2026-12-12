@@ -67,6 +67,8 @@ import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -174,54 +176,25 @@ fun TrustOfficerTab(
                     state.permissions.visibleSections()
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .testTag("officer_section_chips"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        visibleSections.forEach { section ->
+                    CompactScrollableTabRow(
+                        tabs = visibleSections.map { section ->
                             val badgeCount = when (section) {
                                 TrustOfficerSection.DONATIONS -> state.pendingPledgesCount
                                 TrustOfficerSection.STUDENT_AID -> state.openAidCount
                                 else -> 0
                             }
-                            FilterChip(
-                                selected = state.selectedSection == section,
-                                onClick = { viewModel.onSectionSelected(section) },
-                                label = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = section.label(strings),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (badgeCount > 0) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = colorScheme.primary,
-                                            ) {
-                                                Text(
-                                                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                    ),
-                                                    color = colorScheme.onPrimary,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.testTag("officer_chip_${section.name.lowercase()}"),
+                            CompactTabSpec(
+                                title = section.label(strings),
+                                testTag = "officer_chip_${section.name.lowercase()}",
+                                badgeCount = badgeCount,
                             )
-                        }
-                    }
+                        },
+                        selectedIndex = visibleSections.indexOf(state.selectedSection).coerceAtLeast(0),
+                        onSelectIndex = { index ->
+                            visibleSections.getOrNull(index)?.let(viewModel::onSectionSelected)
+                        },
+                        modifier = Modifier.testTag("officer_section_chips"),
+                    )
 
                     if (state.bannerMessage != null) {
                         Surface(

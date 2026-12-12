@@ -37,10 +37,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -67,6 +65,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import com.example.feature.admin.isoDateToUtcMillis
 import com.example.feature.more.utcDatePickerMillisToIsoDate
 import com.example.feature.synnera.SynneraBrandHubScreen
@@ -175,13 +175,8 @@ fun SynneraAdminScreen(
                     .widthIn(max = 760.dp)
                     .fillMaxSize(),
             ) {
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedIndex,
-                    containerColor = colorScheme.background,
-                    edgePadding = 16.dp,
-                    modifier = Modifier.testTag("synnera_admin_tabs"),
-                ) {
-                    tabs.forEach { tab ->
+                CompactScrollableTabRow(
+                    tabs = tabs.map { tab ->
                         val title = when (tab) {
                             SynneraAdminTab.QUICK_AD -> strings.synneraTabQuickAd
                             SynneraAdminTab.CAMPAIGNS -> strings.synneraTabCampaigns
@@ -194,14 +189,15 @@ fun SynneraAdminScreen(
                             SynneraAdminTab.EDUCATION -> strings.synneraTabEducation
                             SynneraAdminTab.BRAND -> strings.synneraTabBrand
                         }
-                        Tab(
-                            selected = uiState.selectedTab == tab,
-                            onClick = { viewModel.selectTab(tab) },
-                            text = { Text(title, maxLines = 1) },
-                            modifier = Modifier.testTag("synnera_tab_${tab.name.lowercase()}"),
+                        CompactTabSpec(
+                            title = title,
+                            testTag = "synnera_tab_${tab.name.lowercase()}",
                         )
-                    }
-                }
+                    },
+                    selectedIndex = selectedIndex,
+                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(viewModel::selectTab) },
+                    modifier = Modifier.testTag("synnera_admin_tabs"),
+                )
 
                 if (!uiState.bannerMessage.isNullOrBlank()) {
                     Surface(

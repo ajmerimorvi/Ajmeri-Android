@@ -83,6 +83,8 @@ import coil.compose.AsyncImage
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import com.example.feature.admin.OptionalIsoDateField
 import java.util.Locale
 
@@ -113,31 +115,19 @@ internal fun TrustSetupTab(
             .fillMaxSize()
             .testTag("trust_setup_tab"),
     ) {
-        // Horizontal section chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .testTag("trust_setup_section_chips"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TrustSetupSection.entries.forEach { section ->
-                FilterChip(
-                    selected = uiState.selectedSection == section,
-                    onClick = { viewModel.selectSection(section) },
-                    label = {
-                        Text(
-                            text = section.label(strings),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    },
-                    modifier = Modifier.testTag("trust_setup_chip_${section.name.lowercase()}"),
+        // Compact 40 dp scrollable section tabs
+        val sections = TrustSetupSection.entries
+        CompactScrollableTabRow(
+            tabs = sections.map { section ->
+                CompactTabSpec(
+                    title = section.label(strings),
+                    testTag = "trust_setup_chip_${section.name.lowercase()}",
                 )
-            }
-        }
+            },
+            selectedIndex = sections.indexOf(uiState.selectedSection).coerceAtLeast(0),
+            onSelectIndex = { index -> sections.getOrNull(index)?.let(viewModel::selectSection) },
+            modifier = Modifier.testTag("trust_setup_section_chips"),
+        )
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,

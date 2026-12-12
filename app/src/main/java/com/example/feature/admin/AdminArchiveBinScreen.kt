@@ -37,10 +37,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +60,8 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.CompactScrollableTabRow
+import com.example.core.ui.CompactTabSpec
 import com.example.feature.more.MoreStatusView
 import com.example.feature.more.formatShortDate
 import java.util.Locale
@@ -179,28 +179,19 @@ fun AdminArchiveBinScreen(
                     ),
                 )
 
-                PrimaryTabRow(
-                    selectedTabIndex = tabs.indexOf(uiState.selectedTab).coerceAtLeast(0),
-                    containerColor = colorScheme.background,
-                    contentColor = colorScheme.primary,
-                ) {
-                    tabs.forEach { tab ->
-                        Tab(
-                            selected = uiState.selectedTab == tab,
-                            onClick = { viewModel.onTabSelected(tab) },
-                            text = {
-                                Text(
-                                    text = when (tab) {
-                                        ArchiveBinTab.ARCHIVED -> strings.archiveTabArchived
-                                        ArchiveBinTab.RECYCLE_BIN -> strings.archiveTabRecycleBin
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
+                CompactScrollableTabRow(
+                    tabs = tabs.map { tab ->
+                        CompactTabSpec(
+                            title = when (tab) {
+                                ArchiveBinTab.ARCHIVED -> strings.archiveTabArchived
+                                ArchiveBinTab.RECYCLE_BIN -> strings.archiveTabRecycleBin
                             },
-                            modifier = Modifier.testTag("archive_tab_${tab.name.lowercase()}"),
+                            testTag = "archive_tab_${tab.name.lowercase()}",
                         )
-                    }
-                }
+                    },
+                    selectedIndex = tabs.indexOf(uiState.selectedTab).coerceAtLeast(0),
+                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(viewModel::onTabSelected) },
+                )
             }
         },
     ) { innerPadding ->
