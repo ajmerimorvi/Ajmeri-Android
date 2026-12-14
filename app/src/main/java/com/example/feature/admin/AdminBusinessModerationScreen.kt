@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 import com.example.feature.business.AdminBusinessListingItem
 import com.example.feature.business.AdminBusinessStatusFilter
 import com.example.feature.business.BusinessCategoryOption
@@ -87,8 +90,15 @@ fun AdminBusinessModerationScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by detailViewModel.detailState.collectAsStateWithLifecycle()
+    val listState = viewModel.listState
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+
+    LaunchedEffect(uiState.scrollResetToken) {
+        if (uiState.scrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     var showEditForm by remember { mutableStateOf(false) }
     var rejectTargetId by remember { mutableStateOf<String?>(null) }
@@ -96,6 +106,7 @@ fun AdminBusinessModerationScreen(
     if (showEditForm) {
         BusinessFormScreen(
             formViewModel = editFormViewModel,
+            currentLanguage = currentLanguage,
             onBackClick = { showEditForm = false },
             onSaved = { businessId, _ ->
                 showEditForm = false
@@ -122,7 +133,7 @@ fun AdminBusinessModerationScreen(
             onSubmitReport = detailViewModel::submitReport,
             onResetReportState = detailViewModel::resetReportDialogState,
             onEditListing = { id, detail ->
-                editFormViewModel.startEdit(id, detail)
+                editFormViewModel.startEdit(id, detail, isAdminEdit = true)
                 showEditForm = true
             },
             modifier = modifier,
@@ -291,7 +302,15 @@ fun AdminBusinessModerationScreen(
                     }
 
                     else -> {
+                        LoadMoreOnScroll(
+                            listState = listState,
+                            enabled = uiState.hasMore && !uiState.isLoadingInitial && !uiState.isLoadingMore,
+                            hasError = uiState.errorMessage != null,
+                            onLoadMore = viewModel::loadMore,
+                        )
+
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -326,35 +345,16 @@ fun AdminBusinessModerationScreen(
                                 )
                             }
 
-                            if (uiState.errorMessage != null) {
-                                item(key = "admin_business_load_more_error") {
-                                    CleanErrorBox(
-                                        message = uiState.errorMessage.orEmpty(),
+                            if (uiState.isLoadingMore || uiState.errorMessage != null) {
+                                item(key = "admin_business_pagination_footer") {
+                                    PaginationFooter(
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        errorMessage = uiState.errorMessage,
                                         onRetry = viewModel::retry,
+                                        loadingTestTag = "admin_business_loading_footer",
+                                        errorTestTag = "admin_business_error_footer",
+                                        retryTestTag = "admin_business_retry_button",
                                     )
-                                }
-                            }
-
-                            if (uiState.hasMore) {
-                                item(key = "admin_business_load_more") {
-                                    FilledTonalButton(
-                                        onClick = viewModel::loadMore,
-                                        enabled = !uiState.isLoadingMore,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("admin_business_load_more"),
-                                    ) {
-                                        if (uiState.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        Text(strings.directoryLoadMore)
-                                    }
                                 }
                             }
                         }
@@ -406,9 +406,9 @@ private fun AdminBusinessModerationCard(
         onClick = onCardClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(
             modifier = Modifier
@@ -506,7 +506,7 @@ private fun AdminBusinessModerationCard(
             item.rejectionReason?.trim()?.takeIf { it.isNotEmpty() }?.let { reason ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = colorScheme.errorContainer.copy(alpha = 0.65f),
+                    color = colorScheme.errorContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -564,7 +564,7 @@ private fun AdminBusinessModerationCard(
                             enabled = !anyBusy,
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.error),
-                            border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, colorScheme.error),
                         ) {
                             Text(strings.adminBusinessActionReject)
                         }

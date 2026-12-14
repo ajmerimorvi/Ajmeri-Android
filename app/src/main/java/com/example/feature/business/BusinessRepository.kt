@@ -21,6 +21,7 @@ import kotlinx.serialization.json.put
 class BusinessRepository(
     private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
 ) {
+    private val json = SupabaseClientProvider.appJson
 
     /**
      * Calls RPC `search_business_listings`.
@@ -286,6 +287,133 @@ class BusinessRepository(
         Unit
     }
 
+    /**
+     * Calls RPC `submit_my_business_edit` with `p_id` and `p_payload`.
+     * Stages owner edits for admin approval (members must never call update_business_listing).
+     */
+    suspend fun submitMyBusinessEdit(
+        id: String,
+        payload: JsonObject,
+    ): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+            put("p_payload", payload)
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_SUBMIT_MY_BUSINESS_EDIT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `list_my_business_listings` (no params).
+     * Returns all listings owned by the signed-in user including pending_business_changes & rejection_reason.
+     */
+    suspend fun listMyBusinessListings(): Result<List<MyBusinessListingItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val response = clientProvider().postgrest.rpc(function = RPC_LIST_MY_BUSINESSES)
+        val raw = response.data.trim()
+        if (raw.isEmpty() || raw == "null") return@runSuspendCatching emptyList()
+
+        val element = json.parseToJsonElement(raw)
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { json.decodeFromJsonElement<MyBusinessListingItem>(item) }.getOrNull()
+            }
+            is JsonObject -> {
+                val arrayCandidate = element["items"] ?: element["data"] ?: element["rows"]
+                if (arrayCandidate is JsonArray) {
+                    arrayCandidate.mapNotNull { item ->
+                        runCatching { json.decodeFromJsonElement<MyBusinessListingItem>(item) }.getOrNull()
+                    }
+                } else {
+                    emptyList()
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `delete_my_business_listing` with `p_id` (archives the owner's listing).
+     */
+    suspend fun deleteMyBusinessListing(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_DELETE_MY_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `list_business_listing_audit` with `p_business_id`.
+     * Returns audit trail rows ordered newest first.
+     */
+    suspend fun listBusinessAudit(id: String): Result<List<BusinessAuditItem>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_business_id", id.trim())
+        }
+
+        val response = clientProvider().postgrest.rpc(
+            function = RPC_LIST_BUSINESS_AUDIT,
+            parameters = rpcParams,
+        )
+        val raw = response.data.trim()
+        if (raw.isEmpty() || raw == "null") return@runSuspendCatching emptyList()
+
+        val element = json.parseToJsonElement(raw)
+        val parsed = when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { json.decodeFromJsonElement<BusinessAuditItem>(item) }.getOrNull()
+            }
+            is JsonObject -> {
+                val arrayCandidate = element["items"] ?: element["data"] ?: element["rows"]
+                if (arrayCandidate is JsonArray) {
+                    arrayCandidate.mapNotNull { item ->
+                        runCatching { json.decodeFromJsonElement<BusinessAuditItem>(item) }.getOrNull()
+                    }
+                } else {
+                    emptyList()
+                }
+            }
+            else -> emptyList()
+        }
+        parsed.sortedByDescending { it.createdAt.orEmpty() }
+    }
+
+    /**
+     * Calls RPC `get_business_taxonomy` (no params) and caches the result in memory.
+     * Does not fabricate fallback categories on failure.
+     */
+    suspend fun getBusinessTaxonomy(forceRefresh: Boolean = false): Result<BusinessTaxonomy> = runSuspendCatching {
+        if (!forceRefresh) {
+            cachedTaxonomy?.let { return@runSuspendCatching it }
+        }
+        ensureConfigured()
+
+        val response = clientProvider().postgrest.rpc(function = RPC_GET_BUSINESS_TAXONOMY)
+        val raw = response.data.trim()
+        if (raw.isEmpty() || raw == "null") {
+            throw IllegalStateException("Empty taxonomy response")
+        }
+
+        val element = json.parseToJsonElement(raw)
+        val unwrapped = when (element) {
+            is JsonArray -> element.firstOrNull() ?: throw IllegalStateException("Empty taxonomy response")
+            else -> element
+        }
+        val taxonomy = json.decodeFromJsonElement<BusinessTaxonomy>(unwrapped)
+        cachedTaxonomy = taxonomy
+        taxonomy
+    }
+
     private fun extractBoolean(element: JsonElement): Boolean = when (element) {
         is JsonNull -> false
         is JsonPrimitive -> element.booleanOrNull
@@ -332,6 +460,9 @@ class BusinessRepository(
         const val METRIC_CALL = "call"
         const val METRIC_WHATSAPP = "whatsapp"
 
+        @Volatile
+        private var cachedTaxonomy: BusinessTaxonomy? = null
+
         private const val RPC_SEARCH_BUSINESSES = "search_business_listings"
         private const val RPC_GET_BUSINESS_LISTING = "get_business_listing"
         private const val RPC_INCREMENT_STAT = "increment_business_stat"
@@ -345,5 +476,10 @@ class BusinessRepository(
         private const val RPC_LIST_BUSINESS_ADMIN = "list_business_listings_admin"
         private const val RPC_VERIFY_BUSINESS = "verify_business_listing"
         private const val RPC_SET_BUSINESS_STATUS = "set_business_status"
+        private const val RPC_SUBMIT_MY_BUSINESS_EDIT = "submit_my_business_edit"
+        private const val RPC_LIST_MY_BUSINESSES = "list_my_business_listings"
+        private const val RPC_DELETE_MY_BUSINESS = "delete_my_business_listing"
+        private const val RPC_LIST_BUSINESS_AUDIT = "list_business_listing_audit"
+        private const val RPC_GET_BUSINESS_TAXONOMY = "get_business_taxonomy"
     }
 }

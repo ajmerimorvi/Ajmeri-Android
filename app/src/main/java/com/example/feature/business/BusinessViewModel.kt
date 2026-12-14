@@ -1,5 +1,6 @@
 package com.example.feature.business
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
@@ -29,6 +30,7 @@ data class BusinessUiState(
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
+    val scrollResetToken: Int = 0,
 ) {
     val activeSheetFilterCount: Int
         get() {
@@ -85,10 +87,15 @@ class BusinessViewModel(
     private val _detailState = MutableStateFlow<BusinessDetailUiState>(BusinessDetailUiState.Closed)
     val detailState: StateFlow<BusinessDetailUiState> = _detailState.asStateFlow()
 
+    val listState = LazyListState()
+
     private var searchDebounceJob: Job? = null
+    private var listJob: Job? = null
+    private var loadMoreJob: Job? = null
     private var listRequestSeq: Long = 0L
     private var detailRequestSeq: Long = 0L
     private var currentOffset: Int = 0
+    private var loadedOnce: Boolean = false
     private var lastDetailIsGuest: Boolean = false
 
     init {
@@ -99,6 +106,7 @@ class BusinessViewModel(
         if (_uiState.value.query == newQuery) return
         _uiState.update { it.copy(query = newQuery) }
         searchDebounceJob?.cancel()
+        loadMoreJob?.cancel()
         searchDebounceJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             loadFirstPage()
@@ -222,11 +230,13 @@ class BusinessViewModel(
         )
 
     private fun loadFirstPage() {
+        listJob?.cancel()
+        loadMoreJob?.cancel()
         val snapshot = _uiState.value
         val requestSeq = ++listRequestSeq
         currentOffset = 0
 
-        viewModelScope.launch {
+        listJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingInitial = true,
@@ -240,13 +250,17 @@ class BusinessViewModel(
 
             result.fold(
                 onSuccess = { page ->
+                    val deduped = page.distinctBy { it.id ?: "${it.nameEn}_${it.nameGu}" }
+                    val hadDataBefore = loadedOnce
+                    loadedOnce = true
                     currentOffset = page.size
                     _uiState.update {
                         it.copy(
-                            listings = page,
+                            listings = deduped,
                             isLoadingInitial = false,
                             hasMore = page.size >= BusinessRepository.PAGE_SIZE,
                             errorMessage = null,
+                            scrollResetToken = if (hadDataBefore) it.scrollResetToken + 1 else it.scrollResetToken,
                         )
                     }
                 },
@@ -270,8 +284,9 @@ class BusinessViewModel(
 
         val requestSeq = listRequestSeq
         val offset = currentOffset
+        loadMoreJob?.cancel()
 
-        viewModelScope.launch {
+        loadMoreJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingMore = true,
@@ -284,10 +299,12 @@ class BusinessViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.listings + page
-                    currentOffset = combined.size
-                    _uiState.update {
-                        it.copy(
+                    currentOffset += page.size
+                    _uiState.update { current ->
+                        val combined = (current.listings + page).distinctBy {
+                            it.id ?: "${it.nameEn}_${it.nameGu}"
+                        }
+                        current.copy(
                             listings = combined,
                             isLoadingMore = false,
                             hasMore = page.size >= BusinessRepository.PAGE_SIZE,

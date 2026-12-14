@@ -1,9 +1,13 @@
 package com.example.feature.more
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.AppStrings
+import com.example.core.media.PhotoUploadService
+import com.example.core.media.formatPhotoUploadError
 import com.example.feature.directory.sanitizeIndianMobile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -120,6 +124,7 @@ data class TrustSetupUiState(
 
 class TrustSetupViewModel(
     private val repository: TrustSetupRepository = TrustSetupRepository(),
+    private val photoUploadService: PhotoUploadService = PhotoUploadService(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TrustSetupUiState())
@@ -179,6 +184,34 @@ class TrustSetupViewModel(
                 },
                 onFailure = { err ->
                     val msg = formatCleanSupabaseError(err)
+                    _uiState.update { it.copy(isUploadingFile = false, actionError = msg) }
+                    onResult(null, msg)
+                },
+            )
+        }
+    }
+
+    internal fun uploadImageToImageKit(
+        context: Context,
+        uri: Uri,
+        folder: String,
+        strings: AppStrings,
+        onResult: (url: String?, error: String?) -> Unit,
+    ) {
+        if (_uiState.value.isUploadingFile) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingFile = true, actionError = null) }
+            photoUploadService.uploadImageToFolder(
+                context = context,
+                uri = uri,
+                folder = folder,
+            ).fold(
+                onSuccess = { url ->
+                    _uiState.update { it.copy(isUploadingFile = false) }
+                    onResult(url, null)
+                },
+                onFailure = { err ->
+                    val msg = formatPhotoUploadError(err, strings)
                     _uiState.update { it.copy(isUploadingFile = false, actionError = msg) }
                     onResult(null, msg)
                 },

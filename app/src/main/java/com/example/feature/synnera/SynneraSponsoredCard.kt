@@ -101,11 +101,9 @@ fun SynneraSponsoredCard(
             .fillMaxWidth()
             .testTag("synnera_sponsored_card_$fallbackPlacementKey"),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.28f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -152,7 +150,7 @@ fun SynneraSponsoredCard(
                         )
                         Text(
                             text = strings.synneraSponsoredLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
                 }

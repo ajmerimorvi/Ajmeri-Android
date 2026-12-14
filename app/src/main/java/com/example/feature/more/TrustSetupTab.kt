@@ -3,6 +3,7 @@ package com.example.feature.more
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -81,6 +83,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.media.IMAGEKIT_TRUST_TRUSTEES_FOLDER
+import com.example.core.media.isValidHttpsPhotoUrl
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CompactScrollableTabRow
@@ -299,8 +303,8 @@ internal fun TrustSetupFileUploadRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -383,6 +387,154 @@ internal fun TrustSetupFileUploadRow(
     }
 }
 
+@Composable
+internal fun TrustSetupImageUploadRow(
+    label: String,
+    uploadedStatusText: String,
+    currentPath: String?,
+    imageKitFolder: String,
+    isUploading: Boolean,
+    enabled: Boolean,
+    viewModel: TrustSetupViewModel,
+    onPathChanged: (String?) -> Unit,
+    onLocalError: (String?) -> Unit,
+    testTagPrefix: String,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        onLocalError(null)
+        viewModel.uploadImageToImageKit(
+            context = context,
+            uri = uri,
+            folder = imageKitFolder,
+            strings = strings,
+        ) { uploadedUrl, err ->
+            if (uploadedUrl != null) {
+                onPathChanged(uploadedUrl)
+            } else if (err != null) {
+                onLocalError(err)
+            }
+        }
+    }
+
+    val previewUrl = currentPath?.trim()?.takeIf { isValidHttpsPhotoUrl(it) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+
+            if (previewUrl != null) {
+                AsyncImage(
+                    model = previewUrl,
+                    contentDescription = label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.surface)
+                        .testTag("${testTagPrefix}_preview"),
+                )
+            } else if (!currentPath.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = uploadedStatusText,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        launcher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    enabled = enabled && !isUploading,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("${testTagPrefix}_upload_button"),
+                ) {
+                    if (isUploading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.photoUploadingLabel)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.trustSetupUploadImageButton)
+                    }
+                }
+
+                if (!currentPath.isNullOrBlank()) {
+                    TextButton(
+                        onClick = { onPathChanged(null) },
+                        enabled = enabled && !isUploading,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("${testTagPrefix}_clear_button"),
+                    ) {
+                        Text(
+                            text = strings.businessFormRemoveMedia,
+                            color = colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = strings.accountProfilePhotoHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 // ============================================================
 // Section 1: Trust Profile
 // ============================================================
@@ -443,7 +595,7 @@ private fun TrustProfileSetupSection(
             .testTag("trust_setup_profile_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -762,7 +914,7 @@ private fun TrusteeSetupRowCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -873,7 +1025,7 @@ private fun TrusteeSetupRowCard(
                     onClick = onDelete,
                     enabled = !busy,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.error),
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
@@ -1067,11 +1219,11 @@ private fun TrusteeEditDialog(
                     )
                 }
 
-                TrustSetupFileUploadRow(
+                TrustSetupImageUploadRow(
                     label = strings.trustSetupTrusteePhotoLabel,
                     uploadedStatusText = strings.trustSetupTrusteePhotoUploaded,
                     currentPath = photoPath,
-                    folder = "trustees",
+                    imageKitFolder = IMAGEKIT_TRUST_TRUSTEES_FOLDER,
                     isUploading = isUploading,
                     enabled = !busy,
                     viewModel = viewModel,
@@ -1267,7 +1419,7 @@ private fun ReportSetupRowCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier

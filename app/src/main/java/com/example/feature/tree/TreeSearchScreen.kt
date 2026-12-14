@@ -151,7 +151,7 @@ fun TreeSearchScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = colorScheme.primaryContainer,
                             contentColor = colorScheme.onPrimaryContainer,
-                            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, colorScheme.primary),
                         ) {
                             Row(
                                 modifier = Modifier
@@ -187,7 +187,7 @@ fun TreeSearchScreen(
                                     Text(
                                         text = strings.treeMyTreeSubtitle,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                        color = colorScheme.onPrimaryContainer,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -358,9 +358,9 @@ private fun TreeSearchHitCard(
         enabled = enabled,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -474,13 +474,13 @@ internal fun TreeStatusView(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colorScheme.primary,
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                 )
             }

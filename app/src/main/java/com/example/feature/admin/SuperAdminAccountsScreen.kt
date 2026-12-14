@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +77,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,8 +96,10 @@ data class SuperAdminAccountsUiState(
     val hasMore: Boolean = false,
     val busyProfileId: String? = null,
     val errorMessage: String? = null,
+    val loadMoreError: String? = null,
     val bannerMessage: String? = null,
     val hasLoaded: Boolean = false,
+    val scrollResetToken: Int = 0,
 )
 
 class SuperAdminAccountsViewModel(
@@ -105,30 +111,41 @@ class SuperAdminAccountsViewModel(
     )
     val uiState: StateFlow<SuperAdminAccountsUiState> = _uiState.asStateFlow()
 
+    val listState: LazyListState = LazyListState()
+
     private var requestSeq = 0L
+    private var currentOffset = 0
+    private var loadJob: Job? = null
+    private var loadMoreJob: Job? = null
 
     fun ensureLoaded() {
         if (!_uiState.value.hasLoaded && !_uiState.value.isLoading) {
-            loadAccounts(refresh = false)
+            loadAccounts(refresh = false, resetScroll = false)
         }
     }
 
     fun selectRoleFilter(filter: AccountRoleFilter) {
         if (_uiState.value.selectedRole == filter && _uiState.value.hasLoaded) return
-        _uiState.update { it.copy(selectedRole = filter, errorMessage = null) }
-        loadAccounts(refresh = false)
+        _uiState.update { it.copy(selectedRole = filter, errorMessage = null, loadMoreError = null) }
+        loadAccounts(refresh = false, resetScroll = true)
     }
 
-    fun loadAccounts(refresh: Boolean = false) {
+    fun loadAccounts(refresh: Boolean = false, resetScroll: Boolean = false) {
+        loadJob?.cancel()
+        loadMoreJob?.cancel()
         val seq = ++requestSeq
         val roleFilter = _uiState.value.selectedRole
-        viewModelScope.launch {
+        currentOffset = 0
+        loadJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     currentUserId = repository.currentUserId() ?: it.currentUserId,
                     isLoading = !refresh && it.profiles.isEmpty(),
                     isRefreshing = refresh,
+                    isLoadingMore = false,
                     errorMessage = null,
+                    loadMoreError = null,
+                    scrollResetToken = if (resetScroll) it.scrollResetToken + 1 else it.scrollResetToken,
                 )
             }
             val result = repository.listProfiles(
@@ -139,6 +156,7 @@ class SuperAdminAccountsViewModel(
             if (seq != requestSeq) return@launch
             result.fold(
                 onSuccess = { list ->
+                    currentOffset = list.size
                     _uiState.update {
                         it.copy(
                             profiles = list,
@@ -147,6 +165,7 @@ class SuperAdminAccountsViewModel(
                             isLoadingMore = false,
                             hasMore = list.size >= SuperAdminRepository.ACCOUNTS_PAGE_SIZE,
                             errorMessage = null,
+                            loadMoreError = null,
                             hasLoaded = true,
                         )
                     }
@@ -169,10 +188,11 @@ class SuperAdminAccountsViewModel(
     fun loadMore() {
         val state = _uiState.value
         if (state.isLoading || state.isRefreshing || state.isLoadingMore || !state.hasMore) return
-        val offset = state.profiles.size
+        val offset = currentOffset
         val seq = requestSeq
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true, errorMessage = null) }
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true, loadMoreError = null) }
             val result = repository.listProfiles(
                 role = state.selectedRole.rpcValue,
                 limit = SuperAdminRepository.ACCOUNTS_PAGE_SIZE,
@@ -181,6 +201,7 @@ class SuperAdminAccountsViewModel(
             if (seq != requestSeq) return@launch
             result.fold(
                 onSuccess = { nextPage ->
+                    currentOffset = offset + nextPage.size
                     _uiState.update { cur ->
                         val existingIds = cur.profiles.mapNotNull { it.id }.toSet()
                         val merged = cur.profiles + nextPage.filter { it.id == null || it.id !in existingIds }
@@ -188,6 +209,7 @@ class SuperAdminAccountsViewModel(
                             profiles = merged,
                             isLoadingMore = false,
                             hasMore = nextPage.size >= SuperAdminRepository.ACCOUNTS_PAGE_SIZE,
+                            loadMoreError = null,
                         )
                     }
                 },
@@ -195,7 +217,7 @@ class SuperAdminAccountsViewModel(
                     _uiState.update {
                         it.copy(
                             isLoadingMore = false,
-                            errorMessage = formatSuperAdminError(error),
+                            loadMoreError = formatSuperAdminError(error),
                         )
                     }
                 },
@@ -298,6 +320,7 @@ fun SuperAdminAccountsScreen(
     BackHandler(onBack = onBackClick)
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = viewModel.listState
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
 
@@ -307,6 +330,12 @@ fun SuperAdminAccountsScreen(
 
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
+    }
+
+    LaunchedEffect(uiState.scrollResetToken) {
+        if (uiState.scrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
     }
 
     if (pendingDeactivateRow != null) {
@@ -553,7 +582,15 @@ fun SuperAdminAccountsScreen(
                         }
 
                         else -> {
+                            LoadMoreOnScroll(
+                                listState = listState,
+                                enabled = uiState.hasMore && !uiState.isLoading && !uiState.isRefreshing && !uiState.isLoadingMore,
+                                hasError = uiState.loadMoreError != null,
+                                onLoadMore = viewModel::loadMore,
+                            )
+
                             LazyColumn(
+                                state = listState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
@@ -595,29 +632,16 @@ fun SuperAdminAccountsScreen(
                                     )
                                 }
 
-                                if (uiState.hasMore) {
-                                    item(key = "load_more") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = viewModel::loadMore,
-                                                enabled = !uiState.isLoadingMore,
-                                                modifier = Modifier.testTag("sa_accounts_load_more"),
-                                            ) {
-                                                if (uiState.isLoadingMore) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        strokeWidth = 2.dp,
-                                                    )
-                                                } else {
-                                                    Text(strings.saLoadMore)
-                                                }
-                                            }
-                                        }
+                                if (uiState.isLoadingMore || uiState.loadMoreError != null) {
+                                    item(key = "sa_accounts_pagination_footer") {
+                                        PaginationFooter(
+                                            isLoadingMore = uiState.isLoadingMore,
+                                            errorMessage = uiState.loadMoreError,
+                                            onRetry = viewModel::loadMore,
+                                            loadingTestTag = "sa_accounts_loading_footer",
+                                            errorTestTag = "sa_accounts_error_footer",
+                                            retryTestTag = "sa_accounts_retry_button",
+                                        )
                                     }
                                 }
                             }
@@ -653,8 +677,9 @@ private fun AccountProfileCard(
             .fillMaxWidth()
             .testTag("sa_account_card_${row.id ?: "unknown"}"),
         shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -729,7 +754,7 @@ private fun AccountProfileCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    color = colorScheme.primaryContainer,
                 ) {
                     Text(
                         text = roleText,
@@ -741,7 +766,7 @@ private fun AccountProfileCard(
             }
 
             if (canResetPassword) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,

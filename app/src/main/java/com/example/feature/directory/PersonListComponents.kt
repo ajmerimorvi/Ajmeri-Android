@@ -1,6 +1,6 @@
 package com.example.feature.directory
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.AjmeriCardDefaults
 
 private fun DirectoryPerson.compactSubtitleLine(language: AppLanguage): String? {
     val subCaste = localizedOrNull(subCasteGu, subCasteEn, language)
@@ -49,11 +49,9 @@ fun PersonCard(
         enabled = !person.id.isNullOrBlank(),
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = AjmeriCardDefaults.colors(),
+        border = AjmeriCardDefaults.border(),
+        elevation = AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -123,6 +121,7 @@ fun PersonCompactListItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(colorScheme.surfaceContainerLowest)
             .clickable(enabled = clickableEnabled, role = Role.Button, onClick = onClick),
     ) {
         Row(
@@ -169,8 +168,8 @@ fun PersonCompactListItem(
         if (showDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = 62.dp, end = 16.dp),
-                thickness = 0.5.dp,
-                color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+                thickness = 1.dp,
+                color = colorScheme.outlineVariant,
             )
         }
     }
@@ -186,9 +185,9 @@ private fun PersonCodeChip(code: String) {
     ) {
         Text(
             text = code,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }

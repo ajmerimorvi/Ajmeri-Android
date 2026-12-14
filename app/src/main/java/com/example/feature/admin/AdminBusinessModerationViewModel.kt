@@ -1,5 +1,6 @@
 package com.example.feature.admin
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
@@ -24,6 +25,7 @@ data class AdminBusinessModerationUiState(
     val errorMessage: String? = null,
     val busyItemId: String? = null,
     val actionError: String? = null,
+    val scrollResetToken: Int = 0,
 )
 
 class AdminBusinessModerationViewModel(
@@ -33,27 +35,32 @@ class AdminBusinessModerationViewModel(
     private val _uiState = MutableStateFlow(AdminBusinessModerationUiState())
     val uiState: StateFlow<AdminBusinessModerationUiState> = _uiState.asStateFlow()
 
+    val listState: LazyListState = LazyListState()
+
     private var searchJob: Job? = null
+    private var loadJob: Job? = null
+    private var loadMoreJob: Job? = null
     private var requestSeq: Long = 0L
     private var currentOffset: Int = 0
 
     init {
-        loadFirstPage()
+        loadFirstPage(resetScroll = false)
     }
 
     fun onStatusSelected(status: AdminBusinessStatusFilter) {
         if (_uiState.value.selectedStatus == status) return
         _uiState.update { it.copy(selectedStatus = status, actionError = null) }
-        loadFirstPage()
+        loadFirstPage(resetScroll = true)
     }
 
     fun onQueryChanged(newQuery: String) {
         if (_uiState.value.query == newQuery) return
         _uiState.update { it.copy(query = newQuery, actionError = null) }
+        loadMoreJob?.cancel()
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
-            loadFirstPage()
+            loadFirstPage(resetScroll = true)
         }
     }
 
@@ -61,32 +68,35 @@ class AdminBusinessModerationViewModel(
         if (_uiState.value.query.isEmpty()) return
         searchJob?.cancel()
         _uiState.update { it.copy(query = "", actionError = null) }
-        loadFirstPage()
+        loadFirstPage(resetScroll = true)
     }
 
     fun refresh() {
-        loadFirstPage()
+        loadFirstPage(resetScroll = false)
     }
 
     fun retry() {
         if (_uiState.value.listings.isEmpty()) {
-            loadFirstPage()
+            loadFirstPage(resetScroll = false)
         } else {
             loadMore()
         }
     }
 
-    private fun loadFirstPage() {
+    private fun loadFirstPage(resetScroll: Boolean = false) {
         val snapshot = _uiState.value
+        loadJob?.cancel()
+        loadMoreJob?.cancel()
         val seq = ++requestSeq
         currentOffset = 0
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingInitial = true,
                     isLoadingMore = false,
                     errorMessage = null,
+                    scrollResetToken = if (resetScroll) it.scrollResetToken + 1 else it.scrollResetToken,
                 )
             }
 
@@ -131,7 +141,8 @@ class AdminBusinessModerationViewModel(
         val seq = requestSeq
         val offset = currentOffset
 
-        viewModelScope.launch {
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true, errorMessage = null) }
 
             val result = repository.listBusinessListingsAdmin(
@@ -144,8 +155,13 @@ class AdminBusinessModerationViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.listings + page
-                    currentOffset = combined.size
+                    val seen = snapshot.listings.mapNotNull { it.id.takeIf(String::isNotBlank) }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val id = item.id.takeIf(String::isNotBlank)
+                        id == null || seen.add(id)
+                    }
+                    val combined = snapshot.listings + uniqueNew
+                    currentOffset = offset + page.size
                     _uiState.update {
                         it.copy(
                             listings = combined,

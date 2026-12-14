@@ -204,7 +204,7 @@ fun TrustOfficerTab(
                                 .testTag("officer_banner"),
                             shape = RoundedCornerShape(14.dp),
                             color = colorScheme.primaryContainer,
-                            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, colorScheme.primary),
                         ) {
                             Row(
                                 modifier = Modifier

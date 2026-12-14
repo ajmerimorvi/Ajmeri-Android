@@ -254,6 +254,14 @@ data class BusinessListingDetail(
     val status: String? = null,
     @SerialName("recommend_count")
     val recommendCount: Int? = null,
+    @SerialName("listing_activities")
+    val listingActivities: List<String>? = null,
+    @SerialName("work_location")
+    val workLocation: String? = null,
+    @SerialName("rejection_reason")
+    val rejectionReason: String? = null,
+    @SerialName("pending_business_changes")
+    val pendingBusinessChanges: JsonObject? = null,
 ) {
     fun displayName(language: AppLanguage): String =
         localizedOrNull(nameGu, nameEn, language) ?: "—"
@@ -476,7 +484,16 @@ data class BusinessFormData(
     val serviceMode: BusinessServiceModeOption = BusinessServiceModeOption.OFFLINE,
     val logoUrl: String = "",
     val photoUrls: List<String> = emptyList(),
+    val listingActivities: List<String> = emptyList(),
+    val categoryId: String = "",
+    val workLocation: String = DEFAULT_WORK_LOCATION,
 ) {
+    val effectiveCategoryId: String
+        get() = categoryId.trim().ifEmpty { category.rpcValue.orEmpty() }
+
+    val cleanActivities: List<String>
+        get() = listingActivities.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
     companion object {
         fun fromDetail(detail: BusinessListingDetail): BusinessFormData {
             val typeOpt = BusinessListingTypeOption.entries.firstOrNull {
@@ -518,11 +535,338 @@ data class BusinessFormData(
                 offersOnline = detail.offersOnline == true,
                 isEmergency24x7 = detail.isEmergency24x7 == true,
                 serviceMode = modeOpt,
-                logoUrl = detail.logoUrl.orEmpty(),
-                photoUrls = detail.photoUrls.orEmpty().map { it.trim() }.filter { it.isNotEmpty() },
+                logoUrl = detail.logoUrl.orEmpty().trim(),
+                photoUrls = capBusinessPhotoList(detail.photoUrls.orEmpty()),
+                listingActivities = detail.listingActivities.orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct(),
+                categoryId = detail.category.orEmpty().trim(),
+                workLocation = detail.workLocation?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_WORK_LOCATION,
+            )
+        }
+
+        fun fromMyListing(item: MyBusinessListingItem): BusinessFormData {
+            val typeOpt = BusinessListingTypeOption.entries.firstOrNull {
+                it != BusinessListingTypeOption.ALL && it.rpcValue.equals(item.listingType?.trim(), ignoreCase = true)
+            } ?: BusinessListingTypeOption.SHOP
+            val catOpt = BusinessCategoryOption.entries.firstOrNull {
+                it != BusinessCategoryOption.ALL && it.rpcValue.equals(
+                    item.category?.trim()?.replace('_', ' ')?.replace('-', ' '),
+                    ignoreCase = true,
+                )
+            } ?: BusinessCategoryOption.OTHER
+            val modeOpt = BusinessServiceModeOption.entries.firstOrNull {
+                it != BusinessServiceModeOption.ALL && it.rpcValue.equals(item.serviceMode?.trim(), ignoreCase = true)
+            } ?: BusinessServiceModeOption.OFFLINE
+            return BusinessFormData(
+                nameGu = item.nameGu.orEmpty(),
+                nameEn = item.nameEn.orEmpty(),
+                listingType = typeOpt,
+                category = catOpt,
+                subCategory = item.subCategory.orEmpty(),
+                descriptionGu = item.descriptionGu.orEmpty(),
+                descriptionEn = item.descriptionEn.orEmpty(),
+                addressGu = item.addressGu ?: item.address.orEmpty(),
+                addressEn = item.addressEn.orEmpty(),
+                areaGu = item.areaGu.orEmpty(),
+                areaEn = item.areaEn.orEmpty(),
+                cityGu = item.cityGu.orEmpty(),
+                cityEn = item.cityEn.orEmpty(),
+                pincode = item.cleanPincode.orEmpty(),
+                mapUrl = item.mapUrl.orEmpty(),
+                phone = item.phone.orEmpty(),
+                whatsapp = item.whatsapp.orEmpty(),
+                email = item.email.orEmpty(),
+                website = item.website.orEmpty(),
+                isHomeBased = item.isHomeBased == true,
+                workingHours = item.formattedWorkingHours.orEmpty(),
+                yearEstablished = item.cleanYearEstablished.orEmpty(),
+                offersDelivery = item.offersDelivery == true,
+                offersOnline = item.offersOnline == true,
+                isEmergency24x7 = item.isEmergency24x7 == true,
+                serviceMode = modeOpt,
+                logoUrl = item.logoUrl.orEmpty().trim(),
+                photoUrls = capBusinessPhotoList(item.photoUrls.orEmpty()),
+                listingActivities = item.listingActivities.orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct(),
+                categoryId = item.category.orEmpty().trim(),
+                workLocation = item.workLocation?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_WORK_LOCATION,
             )
         }
     }
+}
+
+const val MAX_BUSINESS_PHOTOS = 5
+const val DEFAULT_WORK_LOCATION = "shop"
+
+/**
+ * Derives legacy `listing_type` from the FIRST selected activity id:
+ * - contains "professional" or "consultant" -> "profession"
+ * - contains "freelancer", "self-employed", "service", or "repair" -> "service"
+ * - contains "startup" or "entrepreneur" -> "startup"
+ * - anything else (including empty list) -> "shop"
+ */
+fun deriveListingTypeFromActivities(activityIds: List<String>): String {
+    val first = activityIds
+        .firstOrNull { it.trim().isNotEmpty() }
+        ?.trim()
+        ?.lowercase()
+        ?: return "shop"
+    return when {
+        first.contains("professional") || first.contains("consultant") -> "profession"
+        first.contains("freelancer") ||
+            first.contains("self-employed") ||
+            first.contains("service") ||
+            first.contains("repair") -> "service"
+        first.contains("startup") || first.contains("entrepreneur") -> "startup"
+        else -> "shop"
+    }
+}
+
+/**
+ * Enforces the business photo limit (default 5).
+ * Returns `(cappedList, exceeded)` where `exceeded` is true when input items had to be dropped.
+ */
+fun enforceBusinessPhotoLimit(
+    existing: List<String>,
+    added: List<String>,
+    maxPhotos: Int = MAX_BUSINESS_PHOTOS,
+): Pair<List<String>, Boolean> {
+    val combined = (existing + added)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    val limit = maxPhotos.coerceAtLeast(0)
+    val capped = combined.take(limit)
+    return capped to (combined.size > capped.size)
+}
+
+fun capBusinessPhotoList(
+    photos: List<String>,
+    maxPhotos: Int = MAX_BUSINESS_PHOTOS,
+): List<String> = enforceBusinessPhotoLimit(emptyList(), photos, maxPhotos).first
+
+@Serializable
+data class BusinessTaxonomyOption(
+    @SerialName("id")
+    val id: String = "",
+    @SerialName("label_en")
+    val labelEn: String? = null,
+    @SerialName("label_gu")
+    val labelGu: String? = null,
+) {
+    fun displayLabel(language: AppLanguage): String =
+        localizedOrNull(labelGu, labelEn, language) ?: id
+}
+
+@Serializable
+data class BusinessTaxonomyCategory(
+    @SerialName("id")
+    val id: String = "",
+    @SerialName("label_en")
+    val labelEn: String? = null,
+    @SerialName("label_gu")
+    val labelGu: String? = null,
+    @SerialName("subcategories")
+    val subcategories: List<BusinessTaxonomyOption> = emptyList(),
+) {
+    fun displayLabel(language: AppLanguage): String =
+        localizedOrNull(labelGu, labelEn, language) ?: id
+}
+
+@Serializable
+data class BusinessTaxonomy(
+    @SerialName("activities")
+    val activities: List<BusinessTaxonomyOption> = emptyList(),
+    @SerialName("categories")
+    val categories: List<BusinessTaxonomyCategory> = emptyList(),
+    @SerialName("work_locations")
+    val workLocations: List<BusinessTaxonomyOption> = emptyList(),
+)
+
+/**
+ * Full row returned by RPC "list_my_business_listings".
+ */
+@Serializable
+data class MyBusinessListingItem(
+    @SerialName("id")
+    val id: String? = null,
+    @SerialName("name_gu")
+    val nameGu: String? = null,
+    @SerialName("name_en")
+    val nameEn: String? = null,
+    @SerialName("listing_type")
+    val listingType: String? = null,
+    @SerialName("listing_activities")
+    val listingActivities: List<String>? = null,
+    @SerialName("work_location")
+    val workLocation: String? = null,
+    @SerialName("category")
+    val category: String? = null,
+    @SerialName("sub_category")
+    val subCategory: String? = null,
+    @SerialName("description_gu")
+    val descriptionGu: String? = null,
+    @SerialName("description_en")
+    val descriptionEn: String? = null,
+    @SerialName("address_gu")
+    val addressGu: String? = null,
+    @SerialName("address_en")
+    val addressEn: String? = null,
+    @SerialName("address")
+    val address: String? = null,
+    @SerialName("area_gu")
+    val areaGu: String? = null,
+    @SerialName("area_en")
+    val areaEn: String? = null,
+    @SerialName("city_gu")
+    val cityGu: String? = null,
+    @SerialName("city_en")
+    val cityEn: String? = null,
+    @SerialName("pincode")
+    val pincode: JsonPrimitive? = null,
+    @SerialName("phone")
+    val phone: String? = null,
+    @SerialName("whatsapp")
+    val whatsapp: String? = null,
+    @SerialName("email")
+    val email: String? = null,
+    @SerialName("website")
+    val website: String? = null,
+    @SerialName("map_url")
+    val mapUrl: String? = null,
+    @SerialName("logo_url")
+    val logoUrl: String? = null,
+    @SerialName("photo_urls")
+    val photoUrls: List<String>? = null,
+    @SerialName("working_hours")
+    val workingHours: JsonElement? = null,
+    @SerialName("year_established")
+    val yearEstablished: JsonPrimitive? = null,
+    @SerialName("is_verified")
+    val isVerified: Boolean? = null,
+    @SerialName("is_emergency_24x7")
+    val isEmergency24x7: Boolean? = null,
+    @SerialName("is_home_based")
+    val isHomeBased: Boolean? = null,
+    @SerialName("offers_delivery")
+    val offersDelivery: Boolean? = null,
+    @SerialName("offers_online")
+    val offersOnline: Boolean? = null,
+    @SerialName("service_mode")
+    val serviceMode: String? = null,
+    @SerialName("status")
+    val status: String? = null,
+    @SerialName("rejection_reason")
+    val rejectionReason: String? = null,
+    @SerialName("pending_business_changes")
+    val pendingBusinessChanges: JsonObject? = null,
+    @SerialName("created_at")
+    val createdAt: String? = null,
+    @SerialName("updated_at")
+    val updatedAt: String? = null,
+) {
+    fun displayName(language: AppLanguage): String =
+        localizedOrNull(nameGu, nameEn, language) ?: "—"
+
+    fun displayCity(language: AppLanguage): String? =
+        localizedOrNull(cityGu, cityEn, language)
+
+    fun displayCategory(strings: AppStrings): String? =
+        BusinessCategoryOption.localizedCategoryLabel(category, strings)
+            ?: category?.trim()?.takeIf { it.isNotEmpty() }
+
+    val cleanPincode: String?
+        get() = pincode?.takeUnless { it is JsonNull }?.content?.trim()?.takeIf { it.isNotEmpty() }
+
+    val cleanYearEstablished: String?
+        get() = yearEstablished?.takeUnless { it is JsonNull }?.content?.trim()?.takeIf { it.isNotEmpty() }
+
+    val formattedWorkingHours: String?
+        get() = formatWorkingHoursElement(workingHours)
+
+    val hasPendingEdit: Boolean
+        get() = pendingBusinessChanges != null
+
+    val hasPendingMedia: Boolean
+        get() = pendingBusinessChanges?.let {
+            it.containsKey("logo_url") || it.containsKey("photo_urls")
+        } == true
+
+    val safeLogoUrl: String?
+        get() = logoUrl?.trim()?.takeIf {
+            it.startsWith("https://", ignoreCase = true) ||
+                it.startsWith("http://", ignoreCase = true)
+        }
+
+    val safePhotoUrls: List<String>
+        get() = photoUrls.orEmpty().mapNotNull { raw ->
+            raw.trim().takeIf {
+                it.startsWith("https://", ignoreCase = true) ||
+                    it.startsWith("http://", ignoreCase = true)
+            }
+        }
+
+    /**
+     * If `pending_business_changes` contains `logo_url`, returns that pending URL (or null if cleared);
+     * otherwise returns the current live `logo_url`.
+     */
+    val effectiveDisplayLogoUrl: String?
+        get() {
+            val pending = pendingBusinessChanges
+            if (pending != null && pending.containsKey("logo_url")) {
+                return (pending["logo_url"] as? JsonPrimitive)
+                    ?.contentOrNull
+                    ?.trim()
+                    ?.takeIf {
+                        it.startsWith("https://", ignoreCase = true) ||
+                            it.startsWith("http://", ignoreCase = true)
+                    }
+            }
+            return safeLogoUrl
+        }
+
+    /**
+     * If `pending_business_changes` contains `photo_urls`, returns those pending photo URLs;
+     * otherwise returns the current live `photo_urls`.
+     */
+    val effectiveDisplayPhotoUrls: List<String>
+        get() {
+            val pending = pendingBusinessChanges
+            if (pending != null && pending.containsKey("photo_urls")) {
+                val arr = pending["photo_urls"] as? JsonArray ?: return emptyList()
+                return arr.mapNotNull { elem ->
+                    (elem as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf {
+                        it.startsWith("https://", ignoreCase = true) ||
+                            it.startsWith("http://", ignoreCase = true)
+                    }
+                }
+            }
+            return safePhotoUrls
+        }
+}
+
+/**
+ * Audit history entry returned by RPC "list_business_listing_audit".
+ */
+@Serializable
+data class BusinessAuditItem(
+    @SerialName("id")
+    val id: JsonPrimitive? = null,
+    @SerialName("action")
+    val action: String? = null,
+    @SerialName("old_status")
+    val oldStatus: String? = null,
+    @SerialName("new_status")
+    val newStatus: String? = null,
+    @SerialName("created_at")
+    val createdAt: String? = null,
+) {
+    val stableId: String
+        get() = id?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "${action.orEmpty()}_${createdAt.orEmpty()}"
 }
 
 fun isValidOptionalPincode(raw: String): Boolean {
@@ -550,7 +894,9 @@ fun isValidOptionalYearEstablished(raw: String, maxYear: Int = currentCalendarYe
 }
 
 /**
- * Builds p_payload for RPC "create_business_listing", leaving out empty fields.
+ * Builds p_payload for RPC "create_business_listing".
+ * Includes taxonomy fields (`listing_activities`, `work_location`, `category`, `sub_category`),
+ * legacy derived `listing_type`, `logo_url` (empty string = none), and `photo_urls` (full array, max 5).
  */
 fun buildCreateBusinessPayload(form: BusinessFormData): JsonObject = buildJsonObject {
     fun putIfFilled(key: String, raw: String) {
@@ -560,8 +906,18 @@ fun buildCreateBusinessPayload(form: BusinessFormData): JsonObject = buildJsonOb
 
     putIfFilled("name_gu", form.nameGu)
     putIfFilled("name_en", form.nameEn)
-    form.listingType.rpcValue?.let { put("listing_type", it) }
-    form.category.rpcValue?.let { put("category", it) }
+    val activities = form.cleanActivities
+    if (activities.isNotEmpty()) {
+        put("listing_activities", buildJsonArray { activities.forEach { add(JsonPrimitive(it)) } })
+        put("listing_type", deriveListingTypeFromActivities(activities))
+    } else {
+        form.listingType.rpcValue?.let { put("listing_type", it) }
+    }
+    put("work_location", form.workLocation.trim().ifEmpty { DEFAULT_WORK_LOCATION })
+    val categoryVal = form.effectiveCategoryId
+    if (categoryVal.isNotEmpty()) {
+        put("category", categoryVal)
+    }
     putIfFilled("sub_category", form.subCategory)
     putIfFilled("description_gu", form.descriptionGu)
     putIfFilled("description_en", form.descriptionEn)
@@ -588,15 +944,16 @@ fun buildCreateBusinessPayload(form: BusinessFormData): JsonObject = buildJsonOb
     put("offers_online", form.offersOnline)
     put("is_emergency_24x7", form.isEmergency24x7)
     form.serviceMode.rpcValue?.let { put("service_mode", it) }
-    putIfFilled("logo_url", form.logoUrl)
-    val cleanPhotos = form.photoUrls.map { it.trim() }.filter { it.isNotEmpty() }
-    if (cleanPhotos.isNotEmpty()) {
-        put("photo_urls", buildJsonArray { cleanPhotos.forEach { add(JsonPrimitive(it)) } })
-    }
+    put("logo_url", form.logoUrl.trim())
+    val cleanPhotos = capBusinessPhotoList(form.photoUrls)
+    put("photo_urls", buildJsonArray { cleanPhotos.forEach { add(JsonPrimitive(it)) } })
 }
 
 /**
- * Builds p_payload for RPC "update_business_listing" containing ONLY changed fields.
+ * Builds p_payload for RPC "submit_my_business_edit" (member owner) or
+ * "update_business_listing" (admin moderation) containing ONLY changed fields.
+ * For `logo_url`, an empty string `""` denotes none (removed).
+ * For `photo_urls`, the full capped array (max 5) is sent whenever changed.
  */
 fun buildUpdateBusinessDiffPayload(
     original: BusinessFormData,
@@ -612,12 +969,28 @@ fun buildUpdateBusinessDiffPayload(
 
     putIfStrChanged("name_gu", original.nameGu, edited.nameGu)
     putIfStrChanged("name_en", original.nameEn, edited.nameEn)
-    if (original.listingType != edited.listingType) {
+
+    val origActivities = original.cleanActivities
+    val currActivities = edited.cleanActivities
+    if (origActivities != currActivities) {
+        put("listing_activities", buildJsonArray { currActivities.forEach { add(JsonPrimitive(it)) } })
+        put("listing_type", deriveListingTypeFromActivities(currActivities))
+    } else if (currActivities.isEmpty() && original.listingType != edited.listingType) {
         edited.listingType.rpcValue?.let { put("listing_type", it) }
     }
-    if (original.category != edited.category) {
-        edited.category.rpcValue?.let { put("category", it) }
+
+    val origWorkLoc = original.workLocation.trim()
+    val currWorkLoc = edited.workLocation.trim().ifEmpty { DEFAULT_WORK_LOCATION }
+    if (origWorkLoc != currWorkLoc) {
+        put("work_location", currWorkLoc)
     }
+
+    val origCategory = original.effectiveCategoryId
+    val currCategory = edited.effectiveCategoryId
+    if (origCategory != currCategory && currCategory.isNotEmpty()) {
+        put("category", currCategory)
+    }
+
     putIfStrChanged("sub_category", original.subCategory, edited.subCategory)
     putIfStrChanged("description_gu", original.descriptionGu, edited.descriptionGu)
     putIfStrChanged("description_en", original.descriptionEn, edited.descriptionEn)
@@ -665,9 +1038,13 @@ fun buildUpdateBusinessDiffPayload(
     if (original.serviceMode != edited.serviceMode) {
         edited.serviceMode.rpcValue?.let { put("service_mode", it) }
     }
-    putIfStrChanged("logo_url", original.logoUrl, edited.logoUrl)
-    val origPhotos = original.photoUrls.map { it.trim() }.filter { it.isNotEmpty() }
-    val currPhotos = edited.photoUrls.map { it.trim() }.filter { it.isNotEmpty() }
+    val origLogo = original.logoUrl.trim()
+    val currLogo = edited.logoUrl.trim()
+    if (origLogo != currLogo) {
+        put("logo_url", currLogo)
+    }
+    val origPhotos = capBusinessPhotoList(original.photoUrls)
+    val currPhotos = capBusinessPhotoList(edited.photoUrls)
     if (origPhotos != currPhotos) {
         put("photo_urls", buildJsonArray { currPhotos.forEach { add(JsonPrimitive(it)) } })
     }

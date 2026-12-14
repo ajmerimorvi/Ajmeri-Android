@@ -15,6 +15,7 @@ import com.example.core.i18n.AppStrings
 const val ROUTE_DIRECTORY = "directory"
 const val ROUTE_EVENTS = "events"
 const val ROUTE_BUSINESS = "business"
+const val ROUTE_MY_BUSINESSES = "my_businesses"
 const val ROUTE_MORE = "more"
 
 enum class AjmeriTab(

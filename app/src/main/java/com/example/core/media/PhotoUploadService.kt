@@ -48,6 +48,7 @@ import kotlin.math.roundToInt
 
 enum class PhotoUploadErrorKind {
     ADMIN_ONLY,
+    SIGN_IN_REQUIRED,
     INVALID_TYPE,
     TOO_LARGE,
     UNAVAILABLE,
@@ -98,6 +99,12 @@ const val PHOTO_JPEG_QUALITY = 85
 const val PHOTO_MAX_BYTES = 5L * 1024L * 1024L
 const val IMAGEKIT_FAMILY_FOLDER = "ajmeri/families"
 const val IMAGEKIT_PERSON_FOLDER = "ajmeri/persons"
+const val IMAGEKIT_BUSINESS_LOGOS_FOLDER = "ajmeri/business/logos"
+const val IMAGEKIT_BUSINESS_PHOTOS_FOLDER = "ajmeri/business/photos"
+const val IMAGEKIT_EVENTS_FOLDER = "ajmeri/events"
+const val IMAGEKIT_TRUST_QR_FOLDER = "ajmeri/trust/qr"
+const val IMAGEKIT_TRUST_TRUSTEES_FOLDER = "ajmeri/trust/trustees"
+const val IMAGEKIT_SYNNERA_ADS_FOLDER = "ajmeri/ads"
 private const val IMAGEKIT_UPLOAD_ENDPOINT = "https://upload.imagekit.io/api/v1/files/upload"
 private const val IMAGEKIT_AUTH_FUNCTION = "imagekit-auth"
 private const val DEFAULT_FAMILY_PHOTO_VISIBILITY = "members"
@@ -145,7 +152,28 @@ fun extractImageKitHttpsUrl(rawJson: String): String? {
     }.getOrNull() ?: return null
 
     val url = parsed.url?.trim() ?: return null
-    return url.takeIf { it.startsWith("https://", ignoreCase = true) }
+    return url.takeIf(::isValidHttpsPhotoUrl)
+}
+
+/**
+ * Validates that [rawUrl] is a well-formed HTTPS URL before persisting it via RPCs such as
+ * `set_my_person_photo`. Accepts `https://` URLs with a valid host; rejects empty strings,
+ * `http://` URLs, and arbitrary non-URL text.
+ */
+fun isValidHttpsPhotoUrl(rawUrl: String?): Boolean {
+    val trimmed = rawUrl?.trim() ?: return false
+    if (trimmed.isEmpty()) return false
+    if (!trimmed.startsWith("https://", ignoreCase = true)) return false
+    if (trimmed.any { it.isWhitespace() }) return false
+    return runCatching {
+        val uri = java.net.URI(trimmed)
+        val host = uri.host
+        uri.scheme.equals("https", ignoreCase = true) &&
+            !host.isNullOrBlank() &&
+            host.contains('.') &&
+            !host.startsWith('.') &&
+            !host.endsWith('.')
+    }.getOrDefault(false)
 }
 
 fun isNonAdminUploadError(statusCode: Int?, rawErrorText: String?): Boolean {
@@ -166,6 +194,7 @@ fun formatPhotoUploadError(error: Throwable, strings: AppStrings): String {
     if (error is PhotoUploadException) {
         return when (error.kind) {
             PhotoUploadErrorKind.ADMIN_ONLY -> strings.photoErrAdminOnly
+            PhotoUploadErrorKind.SIGN_IN_REQUIRED -> strings.photoErrSignInRequired
             PhotoUploadErrorKind.INVALID_TYPE -> strings.photoErrInvalidType
             PhotoUploadErrorKind.TOO_LARGE -> strings.photoErrTooLarge
             PhotoUploadErrorKind.UNAVAILABLE -> strings.photoErrUnavailable
@@ -227,6 +256,27 @@ class PhotoUploadService(
         applyPersonPhotoRpc(personId = personId, photoUrl = null)
     }
 
+    /**
+     * Reusable image upload helper for any active signed-in member.
+     * Validates MIME type (JPEG/PNG/WebP), compresses to <=1600px JPEG 85 (<=5 MB),
+     * calls imagekit-auth, uploads to ImageKit under [folder], and returns only the https URL.
+     * Does NOT call any family or person RPC.
+     */
+    suspend fun uploadImageToFolder(
+        context: Context,
+        uri: Uri,
+        folder: String,
+    ): Result<String> = runIoCatching {
+        val cleanFolder = folder.trim().trim('/')
+        val prefixSegment = sanitizeFileSegment(cleanFolder.substringAfterLast('/', "media"))
+        uploadImageToImageKit(
+            context = context,
+            imageUri = uri,
+            folder = cleanFolder,
+            filePrefix = prefixSegment,
+        )
+    }
+
     private suspend fun uploadImageToImageKit(
         context: Context,
         imageUri: Uri,
@@ -239,7 +289,7 @@ class PhotoUploadService(
         val accessToken = clientProvider().auth.currentAccessTokenOrNull()
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: throw PhotoUploadException(PhotoUploadErrorKind.ADMIN_ONLY)
+            ?: throw PhotoUploadException(PhotoUploadErrorKind.SIGN_IN_REQUIRED)
 
         var cacheFile: File? = null
         try {
@@ -372,9 +422,8 @@ class PhotoUploadService(
         val bodyText = runCatching { response.bodyAsText() }.getOrDefault("")
         val statusCode = response.status.value
         if (!response.status.isSuccess()) {
-            val serverMessage = extractSafeJsonMessage(bodyText)
-            if (isNonAdminUploadError(statusCode = statusCode, rawErrorText = serverMessage ?: bodyText)) {
-                throw PhotoUploadException(PhotoUploadErrorKind.ADMIN_ONLY)
+            if (statusCode == 401 || statusCode == 403) {
+                throw PhotoUploadException(PhotoUploadErrorKind.SIGN_IN_REQUIRED)
             }
             throw PhotoUploadException(PhotoUploadErrorKind.UNAVAILABLE)
         }

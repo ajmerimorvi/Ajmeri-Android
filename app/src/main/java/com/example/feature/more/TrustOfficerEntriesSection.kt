@@ -215,7 +215,7 @@ internal fun TrustOfficerEntriesSection(
                         .testTag("officer_entry_card_$id"),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -282,7 +282,7 @@ internal fun TrustOfficerEntriesSection(
                         if (txn.normalizedStatus == "rejected" && !txn.rejectionReason.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = colorScheme.errorContainer.copy(alpha = 0.65f),
+                                color = colorScheme.errorContainer,
                             ) {
                                 Text(
                                     text = "${strings.officerRejectionReasonPrefix}${txn.rejectionReason}",
@@ -714,7 +714,7 @@ private fun OfficerTransactionFormDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier

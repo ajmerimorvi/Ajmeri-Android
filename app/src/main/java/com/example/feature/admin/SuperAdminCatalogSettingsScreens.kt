@@ -500,7 +500,7 @@ fun SuperAdminSubCastesScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(16.dp),
                                         color = colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -787,7 +787,7 @@ fun SuperAdminSearchWordsScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(18.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -935,7 +935,7 @@ fun SuperAdminSearchWordsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(14.dp),
                                         color = colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -1258,7 +1258,7 @@ fun SuperAdminGlobalSettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     GLOBAL_SETTINGS_FIELD_KEYS.forEachIndexed { idx, key ->
@@ -1292,7 +1292,7 @@ fun SuperAdminGlobalSettingsScreen(
                                         if (idx < GLOBAL_SETTINGS_FIELD_KEYS.lastIndex) {
                                             HorizontalDivider(
                                                 modifier = Modifier.padding(horizontal = 14.dp),
-                                                color = colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                                color = colorScheme.outlineVariant,
                                             )
                                         }
                                     }
@@ -1303,7 +1303,7 @@ fun SuperAdminGlobalSettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Row(
                                     modifier = Modifier

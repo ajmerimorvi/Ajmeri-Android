@@ -65,6 +65,8 @@ import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
 import com.example.feature.business.BusinessScreen
+import com.example.feature.business.BusinessViewModel
+import com.example.feature.business.MyBusinessesScreen
 import com.example.feature.directory.DirectoryScreen
 import com.example.feature.events.EventsScreen
 import com.example.feature.more.MoreScreen
@@ -234,6 +236,18 @@ private fun MainAppShell(
 
     var directoryRefreshSignal by remember { mutableIntStateOf(0) }
     var showBrandHub by rememberSaveable { mutableStateOf(false) }
+    var pendingMyBusinessesEditBanner by rememberSaveable { mutableStateOf(false) }
+
+    val openMyBusinesses: (Boolean) -> Unit = { showEditBanner ->
+        if (!isGuest) {
+            if (showEditBanner) {
+                pendingMyBusinessesEditBanner = true
+            }
+            navController.navigate(ROUTE_MY_BUSINESSES) {
+                launchSingleTop = true
+            }
+        }
+    }
 
     val onSelectTab: (AjmeriTab) -> Unit = { tab ->
         if (currentRoute != tab.route) {
@@ -319,9 +333,24 @@ private fun MainAppShell(
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
                                 onOpenBrandHub = { showBrandHub = true },
+                                onOpenMyBusinesses = openMyBusinesses,
                                 synneraPlacementViewModel = synneraPlacementViewModel,
                                 viewModel = viewModel(key = "business_$sessionKey"),
                             )
+                        }
+                        if (userProfile != null) {
+                            composable(route = ROUTE_MY_BUSINESSES) {
+                                val sharedBusinessVm: BusinessViewModel = viewModel(key = "business_$sessionKey")
+                                MyBusinessesScreen(
+                                    currentLanguage = currentLanguage,
+                                    onBackClick = { navController.popBackStack() },
+                                    onBusinessMutated = { sharedBusinessVm.refreshList() },
+                                    initialShowEditBanner = pendingMyBusinessesEditBanner,
+                                    onConsumeInitialEditBanner = { pendingMyBusinessesEditBanner = false },
+                                    viewModel = viewModel(key = "my_businesses_$sessionKey"),
+                                    formViewModel = viewModel(key = "my_businesses_form_$sessionKey"),
+                                )
+                            }
                         }
                         composable(route = ROUTE_MORE) {
                             MoreScreen(
@@ -333,6 +362,7 @@ private fun MainAppShell(
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
                                 onOpenBrandHub = { showBrandHub = true },
+                                onOpenMyBusinesses = { openMyBusinesses(false) },
                                 notificationsViewModel = notificationsViewModel,
                                 onDirectoryDataChanged = { directoryRefreshSignal++ },
                             )

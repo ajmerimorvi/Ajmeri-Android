@@ -199,7 +199,7 @@ internal fun SynneraQuickAdTab(
                                     .testTag("quick_ad_card_${item.campaign.id}"),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -279,7 +279,7 @@ internal fun SynneraQuickAdTab(
                                                 enabled = !uiState.actionBusy,
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.error),
-                                                border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.5f)),
+                                                border = BorderStroke(1.dp, colorScheme.error),
                                                 modifier = Modifier.testTag("quick_ad_archive_${item.campaign.id}"),
                                             ) {
                                                 Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -356,9 +356,11 @@ private fun QuickAdFormDialog(
         mutableStateOf(existingCamp?.isEnabled ?: true)
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isUploadingImage by remember { mutableStateOf(false) }
+    val effectiveBusy = isBusy || isUploadingImage
 
     Dialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
+        onDismissRequest = { if (!effectiveBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -383,7 +385,7 @@ private fun QuickAdFormDialog(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { if (!isBusy) onDismiss() }) {
+                    IconButton(onClick = { if (!effectiveBusy) onDismiss() }) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.businessReportCancel)
                     }
                 }
@@ -451,14 +453,15 @@ private fun QuickAdFormDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = imageUrl,
-                        onValueChange = { imageUrl = it; errorMessage = null },
-                        label = { Text(strings.synneraAdImageUrlLabel) },
-                        singleLine = true,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("quick_ad_image_url"),
+                    SynneraImageUploadField(
+                        label = strings.synneraAdImageUrlLabel,
+                        imageUrl = imageUrl,
+                        onImageUrlChange = { imageUrl = it; errorMessage = null },
+                        isFormBusy = isBusy,
+                        isUploading = isUploadingImage,
+                        onUploadingChange = { isUploadingImage = it },
+                        urlInputTestTag = "quick_ad_image_url",
+                        uploadTestTagPrefix = "quick_ad_image",
                     )
 
                     SynneraDropdownField(
@@ -567,7 +570,7 @@ private fun QuickAdFormDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        enabled = !isBusy,
+                        enabled = !effectiveBusy,
                     ) {
                         Text(strings.businessReportCancel)
                     }
@@ -592,7 +595,7 @@ private fun QuickAdFormDialog(
                                 ),
                             ) { err -> errorMessage = err }
                         },
-                        enabled = !isBusy,
+                        enabled = !effectiveBusy,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("quick_ad_save_button"),
                     ) {

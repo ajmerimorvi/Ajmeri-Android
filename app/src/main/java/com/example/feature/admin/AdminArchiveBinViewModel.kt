@@ -1,8 +1,10 @@
 package com.example.feature.admin
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,10 +51,17 @@ class AdminArchiveBinViewModel(
     private val _uiState = MutableStateFlow(AdminArchiveBinUiState())
     val uiState: StateFlow<AdminArchiveBinUiState> = _uiState.asStateFlow()
 
+    val archivedListState: LazyListState = LazyListState()
+    val binListState: LazyListState = LazyListState()
+
     private var archivedOffset = 0
     private var binOffset = 0
     private var archivedSeq = 0L
     private var binSeq = 0L
+    private var archivedLoadJob: Job? = null
+    private var archivedLoadMoreJob: Job? = null
+    private var binLoadJob: Job? = null
+    private var binLoadMoreJob: Job? = null
 
     fun ensureLoaded() {
         val current = _uiState.value
@@ -79,9 +88,11 @@ class AdminArchiveBinViewModel(
     }
 
     fun loadArchivedFirstPage() {
+        archivedLoadJob?.cancel()
+        archivedLoadMoreJob?.cancel()
         val seq = ++archivedSeq
         archivedOffset = 0
-        viewModelScope.launch {
+        archivedLoadJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
                     archived = state.archived.copy(
@@ -131,7 +142,8 @@ class AdminArchiveBinViewModel(
         val seq = archivedSeq
         val offset = archivedOffset
 
-        viewModelScope.launch {
+        archivedLoadMoreJob?.cancel()
+        archivedLoadMoreJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(archived = state.archived.copy(isLoadingMore = true, errorMessage = null))
             }
@@ -140,8 +152,13 @@ class AdminArchiveBinViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.items + page
-                    archivedOffset = combined.size
+                    val seen = snapshot.items.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val id = item.id?.takeIf(String::isNotBlank)
+                        id == null || seen.add(id)
+                    }
+                    val combined = snapshot.items + uniqueNew
+                    archivedOffset = offset + page.size
                     _uiState.update { state ->
                         state.copy(
                             archived = state.archived.copy(
@@ -203,9 +220,11 @@ class AdminArchiveBinViewModel(
     }
 
     fun loadBinFirstPage() {
+        binLoadJob?.cancel()
+        binLoadMoreJob?.cancel()
         val seq = ++binSeq
         binOffset = 0
-        viewModelScope.launch {
+        binLoadJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
                     recycleBin = state.recycleBin.copy(
@@ -255,7 +274,8 @@ class AdminArchiveBinViewModel(
         val seq = binSeq
         val offset = binOffset
 
-        viewModelScope.launch {
+        binLoadMoreJob?.cancel()
+        binLoadMoreJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(recycleBin = state.recycleBin.copy(isLoadingMore = true, errorMessage = null))
             }
@@ -264,8 +284,15 @@ class AdminArchiveBinViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.items + page
-                    binOffset = combined.size
+                    val seen = snapshot.items.mapNotNull {
+                        it.familyRecordId?.takeIf(String::isNotBlank)
+                    }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val id = item.familyRecordId?.takeIf(String::isNotBlank)
+                        id == null || seen.add(id)
+                    }
+                    val combined = snapshot.items + uniqueNew
+                    binOffset = offset + page.size
                     _uiState.update { state ->
                         state.copy(
                             recycleBin = state.recycleBin.copy(

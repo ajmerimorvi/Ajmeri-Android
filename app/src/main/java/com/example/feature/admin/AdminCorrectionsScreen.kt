@@ -55,6 +55,8 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 import com.example.feature.more.MoreStatusView
 import com.example.feature.more.formatShortDate
 
@@ -69,9 +71,16 @@ fun AdminCorrectionsScreen(
     viewModel: AdminCorrectionsViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = viewModel.listState
 
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
+    }
+
+    LaunchedEffect(uiState.scrollResetToken) {
+        if (uiState.scrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
     }
 
     val activeDetail = uiState.activeDetail
@@ -201,7 +210,15 @@ fun AdminCorrectionsScreen(
                     }
 
                     else -> {
+                        LoadMoreOnScroll(
+                            listState = listState,
+                            enabled = uiState.hasMore && !uiState.isLoadingInitial && !uiState.isLoadingMore,
+                            hasError = uiState.errorMessage != null,
+                            onLoadMore = viewModel::loadMore,
+                        )
+
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -222,35 +239,16 @@ fun AdminCorrectionsScreen(
                                 )
                             }
 
-                            if (uiState.errorMessage != null) {
-                                item(key = "corrections_load_more_error") {
-                                    CleanErrorBox(
-                                        message = uiState.errorMessage!!,
+                            if (uiState.isLoadingMore || uiState.errorMessage != null) {
+                                item(key = "corrections_pagination_footer") {
+                                    PaginationFooter(
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        errorMessage = uiState.errorMessage,
                                         onRetry = viewModel::loadMore,
+                                        loadingTestTag = "corrections_loading_footer",
+                                        errorTestTag = "corrections_error_footer",
+                                        retryTestTag = "corrections_retry_button",
                                     )
-                                }
-                            }
-
-                            if (uiState.hasMore) {
-                                item(key = "corrections_load_more") {
-                                    FilledTonalButton(
-                                        onClick = viewModel::loadMore,
-                                        enabled = !uiState.isLoadingMore,
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("corrections_load_more_button"),
-                                    ) {
-                                        if (uiState.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        Text(strings.directoryLoadMore)
-                                    }
                                 }
                             }
                         }
@@ -280,8 +278,9 @@ private fun CorrectionInboxCard(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -373,7 +372,7 @@ internal fun correctionStatusChipColors(status: CorrectionStatus): Pair<Color, C
     return when (status) {
         CorrectionStatus.SUBMITTED -> colorScheme.secondaryContainer to colorScheme.onSecondaryContainer
         CorrectionStatus.SUB_ADMIN_RECOMMENDED -> colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer
-        CorrectionStatus.SUB_ADMIN_REJECTED -> colorScheme.errorContainer.copy(alpha = 0.75f) to colorScheme.onErrorContainer
+        CorrectionStatus.SUB_ADMIN_REJECTED -> colorScheme.errorContainer to colorScheme.onErrorContainer
         CorrectionStatus.APPROVED -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
         CorrectionStatus.REJECTED -> colorScheme.errorContainer to colorScheme.onErrorContainer
         CorrectionStatus.UNKNOWN -> colorScheme.surfaceContainerHighest to colorScheme.onSurfaceVariant

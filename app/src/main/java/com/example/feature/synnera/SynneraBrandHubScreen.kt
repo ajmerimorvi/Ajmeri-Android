@@ -151,15 +151,8 @@ private fun rememberSynneraAccentPalette(brand: SynneraBrandInfo?): SynneraAccen
             minContrast = 3.5f,
         )
     }
-    val chipContent = remember(preferredSurfaceAccent, colorScheme.surfaceContainerLow, colorScheme.primary) {
-        accessibleAccentOnSurface(
-            accent = preferredSurfaceAccent,
-            surface = colorScheme.surfaceContainerLow,
-            fallback = colorScheme.primary,
-            minContrast = 4.0f,
-        )
-    }
-    val chipContainer = chipContent.copy(alpha = if (isDark) 0.18f else 0.12f)
+    val chipContent = colorScheme.onSecondaryContainer
+    val chipContainer = colorScheme.secondaryContainer
     val sectionAccentBar = remember(brandGold, colorScheme.background, colorScheme.primary) {
         accessibleAccentOnSurface(
             accent = brandGold,
@@ -419,19 +412,12 @@ private fun BrandHubHeaderCard(
             .testTag("brand_hub_header"),
         shape = RoundedCornerShape(24.dp),
         color = accent.brandPrimary,
-        border = BorderStroke(1.5.dp, accent.brandGold.copy(alpha = 0.65f)),
+        border = BorderStroke(1.5.dp, accent.brandGold),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            accent.brandPrimary,
-                            accent.brandPrimary.copy(alpha = 0.86f),
-                        ),
-                    ),
-                )
+                .background(accent.brandPrimary)
                 .padding(horizontal = 22.dp, vertical = 24.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -456,7 +442,7 @@ private fun BrandHubHeaderCard(
                     Text(
                         text = legalName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = accent.onBrandPrimary.copy(alpha = 0.82f),
+                        color = accent.onBrandPrimary,
                     )
                 }
             }
@@ -510,7 +496,7 @@ private fun BrandHubAboutSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Text(
                     text = body,
@@ -579,9 +565,9 @@ private fun BrandHubProductCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -722,9 +708,9 @@ private fun BrandHubDesignCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -824,9 +810,9 @@ private fun BrandHubOfferCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, accent.brandGold.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -928,7 +914,7 @@ private fun BrandHubEducationSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -993,7 +979,7 @@ private fun BrandHubBrochuresSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 items.forEachIndexed { index, brochure ->
@@ -1074,7 +1060,7 @@ private fun BrandHubBrochuresSection(
                     if (index < items.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            color = colorScheme.outlineVariant,
                         )
                     }
                 }
@@ -1122,7 +1108,7 @@ private fun BrandHubContactSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier

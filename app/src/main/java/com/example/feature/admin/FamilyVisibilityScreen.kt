@@ -442,7 +442,7 @@ fun FamilyVisibilityScreen(
                                     .testTag("family_visibility_record_card"),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -498,7 +498,7 @@ fun FamilyVisibilityScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     FAMILY_VISIBILITY_FIELD_KEYS.forEachIndexed { idx, key ->
@@ -545,7 +545,7 @@ fun FamilyVisibilityScreen(
                                         if (idx < FAMILY_VISIBILITY_FIELD_KEYS.lastIndex) {
                                             HorizontalDivider(
                                                 modifier = Modifier.padding(horizontal = 14.dp),
-                                                color = colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                                color = colorScheme.outlineVariant,
                                             )
                                         }
                                     }

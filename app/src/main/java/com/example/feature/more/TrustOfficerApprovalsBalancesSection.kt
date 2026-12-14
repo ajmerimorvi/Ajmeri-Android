@@ -150,7 +150,7 @@ internal fun TrustOfficerApprovalsSection(
                             .testTag("officer_approval_txn_$id"),
                         shape = RoundedCornerShape(16.dp),
                         color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         Column(
                             modifier = Modifier
@@ -274,7 +274,7 @@ internal fun TrustOfficerApprovalsSection(
                             .testTag("officer_approval_stmt_$id"),
                         shape = RoundedCornerShape(16.dp),
                         color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         Column(
                             modifier = Modifier
@@ -481,7 +481,7 @@ internal fun TrustOfficerBalancesSection(
                     .testTag("officer_statement_form_card"),
                 shape = RoundedCornerShape(18.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -669,7 +669,7 @@ internal fun TrustOfficerBalancesSection(
                         .testTag("officer_my_stmt_$id"),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -707,7 +707,7 @@ internal fun TrustOfficerBalancesSection(
                         if (stmt.normalizedStatus == "rejected" && !stmt.rejectionReason.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = colorScheme.errorContainer.copy(alpha = 0.65f),
+                                color = colorScheme.errorContainer,
                             ) {
                                 Text(
                                     text = "${strings.officerRejectionReasonPrefix}${stmt.rejectionReason}",

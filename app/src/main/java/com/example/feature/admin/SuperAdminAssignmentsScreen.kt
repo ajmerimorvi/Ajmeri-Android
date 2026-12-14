@@ -495,7 +495,7 @@ private fun AssignmentRowCard(
             .testTag("sa_assignment_card_${row.id ?: "unknown"}"),
         shape = RoundedCornerShape(18.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -701,7 +701,7 @@ private fun CreateAssignmentDialog(
                         .testTag("sa_assignment_sub_admin_selector"),
                     shape = RoundedCornerShape(14.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                 ) {
                     Row(
                         modifier = Modifier
@@ -727,7 +727,7 @@ private fun CreateAssignmentDialog(
                     }
                 }
 
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 Text(
                     text = strings.saAssignmentScopeTitle,
@@ -750,7 +750,7 @@ private fun CreateAssignmentDialog(
                         .testTag("sa_assignment_family_selector"),
                     shape = RoundedCornerShape(14.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                 ) {
                     Row(
                         modifier = Modifier
@@ -814,7 +814,7 @@ private fun CreateAssignmentDialog(
                         .testTag("sa_assignment_area_key"),
                 )
 
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 Text(
                     text = strings.saAssignmentPermissionsTitle,

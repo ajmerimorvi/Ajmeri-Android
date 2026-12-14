@@ -254,7 +254,7 @@ internal fun SynneraCampaignsTab(
                                         .testTag("campaign_card_${camp.id}"),
                                     shape = RoundedCornerShape(18.dp),
                                     color = colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -362,9 +362,9 @@ internal fun SynneraCampaignsTab(
                                                         ButtonDefaults.outlinedButtonColors()
                                                     },
                                                     border = if (isDestructive) {
-                                                        BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.5f))
+                                                        BorderStroke(1.dp, colorScheme.error)
                                                     } else {
-                                                        BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.5f))
+                                                        BorderStroke(1.dp, colorScheme.outline)
                                                     },
                                                     modifier = Modifier.testTag("campaign_${action.rpcValue}_${camp.id}"),
                                                 ) {
@@ -741,7 +741,7 @@ internal fun SynneraAdsTab(
                                         .testTag("ad_card_${ad.id}"),
                                     shape = RoundedCornerShape(18.dp),
                                     color = colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -851,9 +851,11 @@ private fun AdFormDialog(
     var sortOrderText by remember(editingAd) { mutableStateOf((editingAd?.sortOrder ?: 100).toString()) }
     var isEnabled by remember(editingAd) { mutableStateOf(editingAd?.isEnabled ?: true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isUploadingImage by remember { mutableStateOf(false) }
+    val effectiveBusy = isBusy || isUploadingImage
 
     Dialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
+        onDismissRequest = { if (!effectiveBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -875,7 +877,7 @@ private fun AdFormDialog(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { if (!isBusy) onDismiss() }) {
+                    IconButton(onClick = { if (!effectiveBusy) onDismiss() }) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.businessReportCancel)
                     }
                 }
@@ -951,14 +953,15 @@ private fun AdFormDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = imageUrl,
-                        onValueChange = { imageUrl = it; errorMessage = null },
-                        label = { Text(strings.synneraAdImageUrlLabel) },
-                        singleLine = true,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("ad_image_url_input"),
+                    SynneraImageUploadField(
+                        label = strings.synneraAdImageUrlLabel,
+                        imageUrl = imageUrl,
+                        onImageUrlChange = { imageUrl = it; errorMessage = null },
+                        isFormBusy = isBusy,
+                        isUploading = isUploadingImage,
+                        onUploadingChange = { isUploadingImage = it },
+                        urlInputTestTag = "ad_image_url_input",
+                        uploadTestTagPrefix = "ad_image",
                     )
                     OutlinedTextField(
                         value = imageAltGu,
@@ -1034,7 +1037,7 @@ private fun AdFormDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 ) {
-                    TextButton(onClick = onDismiss, enabled = !isBusy) {
+                    TextButton(onClick = onDismiss, enabled = !effectiveBusy) {
                         Text(strings.businessReportCancel)
                     }
                     Button(
@@ -1060,7 +1063,7 @@ private fun AdFormDialog(
                                 ),
                             ) { err -> errorMessage = err }
                         },
-                        enabled = !isBusy,
+                        enabled = !effectiveBusy,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("ad_save_button"),
                     ) {

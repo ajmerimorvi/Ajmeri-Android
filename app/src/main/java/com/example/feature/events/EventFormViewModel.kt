@@ -1,9 +1,14 @@
 package com.example.feature.events
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.AppStrings
+import com.example.core.media.IMAGEKIT_EVENTS_FOLDER
+import com.example.core.media.PhotoUploadService
+import com.example.core.media.formatPhotoUploadError
 import com.example.core.preferences.AppLanguage
 import com.example.feature.directory.DirectoryPerson
 import com.example.feature.directory.DirectoryRepository
@@ -52,16 +57,19 @@ data class EventFormUiState(
     val submitError: String? = null,
     val isCheckingSimilar: Boolean = false,
     val isSubmitting: Boolean = false,
+    val isUploadingImage: Boolean = false,
+    val imageUploadError: String? = null,
     val similarEventsDialog: List<SimilarEventItem>? = null,
     val pendingPublishFlag: Boolean = false,
 ) {
     val isEditMode: Boolean get() = mode is EventFormMode.Edit
-    val isBusy: Boolean get() = isCheckingSimilar || isSubmitting
+    val isBusy: Boolean get() = isCheckingSimilar || isSubmitting || isUploadingImage
 }
 
 class EventFormViewModel(
     private val eventsRepository: EventsRepository = EventsRepository(),
     private val directoryRepository: DirectoryRepository = DirectoryRepository(),
+    private val photoUploadService: PhotoUploadService = PhotoUploadService(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EventFormUiState())
@@ -127,6 +135,55 @@ class EventFormViewModel(
 
     fun dismissSimilarDialog() {
         _uiState.update { it.copy(similarEventsDialog = null) }
+    }
+
+    fun uploadCoverImage(context: Context, uri: Uri, strings: AppStrings) {
+        if (_uiState.value.isUploadingImage || _uiState.value.isSubmitting) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isUploadingImage = true,
+                    imageUploadError = null,
+                    validationError = null,
+                    submitError = null,
+                )
+            }
+            photoUploadService.uploadImageToFolder(
+                context = context,
+                uri = uri,
+                folder = IMAGEKIT_EVENTS_FOLDER,
+            ).fold(
+                onSuccess = { uploadedUrl ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isUploadingImage = false,
+                            imageUploadError = null,
+                            form = state.form.copy(imageUrl = uploadedUrl),
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isUploadingImage = false,
+                            imageUploadError = formatPhotoUploadError(err, strings),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun removeCoverImage() {
+        if (_uiState.value.isUploadingImage) return
+        _uiState.update { state ->
+            state.copy(
+                imageUploadError = null,
+                validationError = null,
+                submitError = null,
+                form = state.form.copy(imageUrl = ""),
+            )
+        }
     }
 
     suspend fun searchFamilies(query: String): Result<List<Family>> =

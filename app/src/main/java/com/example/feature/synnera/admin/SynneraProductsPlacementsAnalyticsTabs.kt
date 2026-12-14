@@ -188,7 +188,7 @@ internal fun SynneraProductsTab(
                                     .testTag("product_card_${product.id}"),
                                 shape = RoundedCornerShape(18.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -347,9 +347,11 @@ private fun ProductFormDialog(
         mutableStateOf(editingProduct?.specRows()?.takeIf { it.isNotEmpty() } ?: listOf("" to ""))
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isUploadingImage by remember { mutableStateOf(false) }
+    val effectiveBusy = isBusy || isUploadingImage
 
     Dialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
+        onDismissRequest = { if (!effectiveBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -371,7 +373,7 @@ private fun ProductFormDialog(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { if (!isBusy) onDismiss() }) {
+                    IconButton(onClick = { if (!effectiveBusy) onDismiss() }) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.businessReportCancel)
                     }
                 }
@@ -440,14 +442,15 @@ private fun ProductFormDialog(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = primaryImageUrl,
-                        onValueChange = { primaryImageUrl = it; errorMessage = null },
-                        label = { Text(strings.synneraProductImageUrlLabel) },
-                        singleLine = true,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    SynneraImageUploadField(
+                        label = strings.synneraProductImageUrlLabel,
+                        imageUrl = primaryImageUrl,
+                        onImageUrlChange = { primaryImageUrl = it; errorMessage = null },
+                        isFormBusy = isBusy,
+                        isUploading = isUploadingImage,
+                        onUploadingChange = { isUploadingImage = it },
+                        urlInputTestTag = "product_primary_image_url",
+                        uploadTestTagPrefix = "product_image",
                     )
                     OutlinedTextField(
                         value = productUrl,
@@ -569,7 +572,7 @@ private fun ProductFormDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 ) {
-                    TextButton(onClick = onDismiss, enabled = !isBusy) {
+                    TextButton(onClick = onDismiss, enabled = !effectiveBusy) {
                         Text(strings.businessReportCancel)
                     }
                     Button(
@@ -592,7 +595,7 @@ private fun ProductFormDialog(
                                 ),
                             ) { err -> errorMessage = err }
                         },
-                        enabled = !isBusy,
+                        enabled = !effectiveBusy,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("product_save_button"),
                     ) {
@@ -794,7 +797,7 @@ internal fun SynneraPlacementsTab(
                                 .testTag("placement_card_${setting.placementKey}"),
                             shape = RoundedCornerShape(18.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -871,7 +874,7 @@ internal fun SynneraPlacementsTab(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = colorScheme.surface,
-                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -958,7 +961,7 @@ internal fun SynneraAnalyticsTab(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1069,7 +1072,7 @@ internal fun SynneraAnalyticsTab(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(16.dp),
                                         color = colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                     ) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1106,7 +1109,7 @@ internal fun SynneraAnalyticsTab(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 color = colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1132,7 +1135,7 @@ internal fun SynneraAnalyticsTab(
                                         }
                                         if (fieldIdx < fields.lastIndex) {
                                             HorizontalDivider(
-                                                color = colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                                color = colorScheme.outlineVariant,
                                             )
                                         }
                                     }

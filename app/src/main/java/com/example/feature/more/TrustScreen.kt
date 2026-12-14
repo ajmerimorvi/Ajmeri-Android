@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +68,8 @@ import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CompactScrollableTabRow
 import com.example.core.ui.CompactTabSpec
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -173,6 +177,7 @@ fun TrustScreen(
 
                 TrustSubTab.LEDGER -> TrustLedgerTab(
                     state = uiState.ledger,
+                    listState = viewModel.ledgerListState,
                     currentLanguage = currentLanguage,
                     onFundSelected = viewModel::onLedgerFundSelected,
                     onDirectionSelected = viewModel::onLedgerDirectionSelected,
@@ -350,8 +355,9 @@ internal fun TrustSectionLoadingCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -395,8 +401,9 @@ internal fun TrustSectionEmptyCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -456,8 +463,9 @@ private fun TrustProfileCard(
             .fillMaxWidth()
             .testTag("trust_profile_card"),
         shape = RoundedCornerShape(20.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -480,7 +488,7 @@ private fun TrustProfileCard(
             }
 
             if (rows.isNotEmpty()) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
                 rows.forEachIndexed { index, (label, value) ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -495,7 +503,7 @@ private fun TrustProfileCard(
                         )
                     }
                     if (index < rows.lastIndex) {
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        HorizontalDivider(color = colorScheme.outlineVariant)
                     }
                 }
             }
@@ -518,8 +526,9 @@ private fun TrustFundSummaryCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -572,7 +581,7 @@ private fun TrustFundSummaryCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    color = colorScheme.primaryContainer,
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -596,7 +605,7 @@ private fun TrustFundSummaryCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
-                    color = colorScheme.errorContainer.copy(alpha = 0.45f),
+                    color = colorScheme.errorContainer,
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -659,6 +668,7 @@ private fun TrustFundSummaryCard(
 @Composable
 private fun TrustLedgerTab(
     state: TrustLedgerState,
+    listState: LazyListState,
     currentLanguage: AppLanguage,
     onFundSelected: (TrustFundOption?) -> Unit,
     onDirectionSelected: (LedgerDirectionFilter) -> Unit,
@@ -669,6 +679,12 @@ private fun TrustLedgerTab(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
+
+    LaunchedEffect(state.scrollResetToken) {
+        if (state.scrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     Column(modifier = modifier) {
         // Filter dropdown bar: Fund, Direction, Financial Year
@@ -765,7 +781,15 @@ private fun TrustLedgerTab(
             }
 
             else -> {
+                LoadMoreOnScroll(
+                    listState = listState,
+                    enabled = state.hasMore && !state.isLoadingInitial && !state.isLoadingMore,
+                    hasError = state.errorMessage != null,
+                    onLoadMore = onLoadMore,
+                )
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -790,35 +814,16 @@ private fun TrustLedgerTab(
                         )
                     }
 
-                    if (state.errorMessage != null) {
-                        item(key = "ledger_load_more_error") {
-                            CleanErrorBox(
-                                message = state.errorMessage,
+                    if (state.isLoadingMore || state.errorMessage != null) {
+                        item(key = "ledger_pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = state.isLoadingMore,
+                                errorMessage = state.errorMessage,
                                 onRetry = onRetryEntries,
+                                loadingTestTag = "trust_ledger_loading_footer",
+                                errorTestTag = "trust_ledger_error_footer",
+                                retryTestTag = "trust_ledger_retry_button",
                             )
-                        }
-                    }
-
-                    if (state.hasMore) {
-                        item(key = "ledger_load_more") {
-                            FilledTonalButton(
-                                onClick = onLoadMore,
-                                enabled = !state.isLoadingMore,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("trust_ledger_load_more_button"),
-                            ) {
-                                if (state.isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                }
-                                Text(strings.directoryLoadMore)
-                            }
                         }
                     }
                 }
@@ -850,8 +855,9 @@ private fun TrustLedgerRowCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -969,7 +975,7 @@ private fun <T> TrustFilterDropdownChip(
             shape = RoundedCornerShape(12.dp),
             color = colorScheme.surfaceContainerLow,
             contentColor = colorScheme.onSurface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.media.IMAGEKIT_TRUST_QR_FOLDER
 import com.example.core.ui.CleanErrorBox
 import java.util.Locale
 
@@ -132,7 +133,7 @@ internal fun TrustEducationFundSetupSection(
             .testTag("trust_setup_edu_payment_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -217,11 +218,11 @@ internal fun TrustEducationFundSetupSection(
                 modifier = Modifier.fillMaxWidth().testTag("trust_setup_edu_instr_en"),
             )
 
-            TrustSetupFileUploadRow(
+            TrustSetupImageUploadRow(
                 label = strings.trustSetupEduQrLabel,
                 uploadedStatusText = strings.trustSetupEduQrUploaded,
                 currentPath = upiQrPath,
-                folder = "qr",
+                imageKitFolder = IMAGEKIT_TRUST_QR_FOLDER,
                 isUploading = uiState.isUploadingFile,
                 enabled = !uiState.actionBusy,
                 viewModel = viewModel,
@@ -239,7 +240,7 @@ internal fun TrustEducationFundSetupSection(
             .testTag("trust_setup_edu_basics_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -291,7 +292,7 @@ internal fun TrustEducationFundSetupSection(
             .testTag("trust_setup_edu_impact_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -431,7 +432,7 @@ internal fun TrustAidSettingsSetupSection(
             .testTag("trust_setup_aid_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -557,7 +558,7 @@ internal fun TrustOfficersSetupSection(
             .fillMaxWidth()
             .testTag("trust_setup_officers_note"),
         shape = RoundedCornerShape(16.dp),
-        color = colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        color = colorScheme.secondaryContainer,
     ) {
         Row(
             modifier = Modifier
@@ -630,7 +631,7 @@ internal fun TrustOfficersSetupSection(
             .testTag("trust_setup_officer_add_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -715,7 +716,7 @@ internal fun TrustOfficersSetupSection(
                         uiState.officerSearchResults.forEachIndexed { index, account ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                color = colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("trust_setup_officer_search_row_$index"),
@@ -850,7 +851,7 @@ private fun TrustOfficerRowCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -885,7 +886,7 @@ private fun TrustOfficerRowCard(
                     onClick = onRemoveAllClick,
                     enabled = !busy,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.error),
                     modifier = Modifier
                         .height(38.dp)
                         .testTag("trust_setup_officer_remove_${officer.cleanProfileId}"),
@@ -898,7 +899,7 @@ private fun TrustOfficerRowCard(
                 }
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             OfficerPermissionSwitchRow(
                 label = strings.trustSetupOfficerCanRecord,

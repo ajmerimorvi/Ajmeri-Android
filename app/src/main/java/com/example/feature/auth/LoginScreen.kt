@@ -175,10 +175,10 @@ fun LoginScreen(
                 modifier = Modifier
                     .size(84.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.6f))
+                    .background(colorScheme.primaryContainer)
                     .border(
                         width = 1.dp,
-                        color = colorScheme.primary.copy(alpha = 0.25f),
+                        color = colorScheme.outlineVariant,
                         shape = RoundedCornerShape(24.dp),
                     )
                     .padding(10.dp),
@@ -216,8 +216,9 @@ fun LoginScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                color = colorScheme.surfaceContainerLowest,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -444,7 +445,7 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .testTag("login_config_notice"),
                     shape = RoundedCornerShape(16.dp),
-                    color = colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    color = colorScheme.secondaryContainer,
                     contentColor = colorScheme.onSecondaryContainer,
                 ) {
                     Row(

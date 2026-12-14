@@ -45,7 +45,7 @@ data class TreeCanvasPalette(
     companion object {
         fun fromColorScheme(cs: ColorScheme): TreeCanvasPalette = TreeCanvasPalette(
             background = cs.background.toArgb(),
-            cardBg = cs.surfaceContainerLow.toArgb(),
+            cardBg = cs.surfaceContainerLowest.toArgb(),
             cardBorder = cs.outlineVariant.toArgb(),
             rootCardBg = cs.primaryContainer.toArgb(),
             rootBorder = cs.primary.toArgb(),
@@ -58,9 +58,9 @@ data class TreeCanvasPalette(
             primaryText = cs.onSurface.toArgb(),
             secondaryText = cs.onSurfaceVariant.toArgb(),
             rootPrimaryText = cs.onPrimaryContainer.toArgb(),
-            rootSecondaryText = cs.onPrimaryContainer.copy(alpha = 0.78f).toArgb(),
+            rootSecondaryText = cs.onPrimaryContainer.toArgb(),
             focusedPrimaryText = cs.onSecondaryContainer.toArgb(),
-            focusedSecondaryText = cs.onSecondaryContainer.copy(alpha = 0.78f).toArgb(),
+            focusedSecondaryText = cs.onSecondaryContainer.toArgb(),
             edgeColor = cs.outline.toArgb(),
             spouseEdgeColor = cs.primary.toArgb(),
             meBadgeBg = cs.tertiary.toArgb(),

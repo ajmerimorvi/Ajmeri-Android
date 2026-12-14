@@ -232,7 +232,7 @@ internal fun TrustDonationReceiptScreen(
                         .testTag("trust_receipt_card"),
                     shape = RoundedCornerShape(20.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -279,7 +279,7 @@ internal fun TrustDonationReceiptScreen(
                                 }
                             }
 
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.55f))
+                            HorizontalDivider(color = colorScheme.outlineVariant)
                         }
 
                         // Receipt Title
@@ -295,7 +295,7 @@ internal fun TrustDonationReceiptScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = colorScheme.surface,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -331,7 +331,7 @@ internal fun TrustDonationReceiptScreen(
                                         )
                                     }
                                     if (index < tableRows.lastIndex) {
-                                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                        HorizontalDivider(color = colorScheme.outlineVariant)
                                     }
                                 }
                             }
@@ -341,7 +341,7 @@ internal fun TrustDonationReceiptScreen(
                         receiptData.section80gLine?.let { line80g ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                color = colorScheme.primaryContainer,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("trust_receipt_80g_line"),

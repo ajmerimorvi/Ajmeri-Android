@@ -246,7 +246,7 @@ private fun EducationFundStatsCard(
             .testTag("trust_donate_stats_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -446,7 +446,7 @@ private fun DonateHowToPayCard(
             .testTag("trust_donate_how_to_pay_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -507,7 +507,7 @@ private fun DonateHowToPayCard(
                 if (noUpiAppMessage) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        color = colorScheme.secondaryContainer,
                     ) {
                         Text(
                             text = strings.trustDonateNoUpiApp,
@@ -533,7 +533,7 @@ private fun DonateHowToPayCard(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = colorScheme.surface,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         AsyncImage(
                             model = qrUrl,
@@ -574,7 +574,7 @@ private fun DonateHowToPayCard(
             }
 
             if (settings.cleanBankName != null || copyRows.isNotEmpty()) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
             }
 
             if (settings.cleanBankName != null) {
@@ -604,12 +604,12 @@ private fun DonateHowToPayCard(
                     testTag = "trust_donate_copy_$key",
                 )
                 if (index < copyRows.lastIndex) {
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    HorizontalDivider(color = colorScheme.outlineVariant)
                 }
             }
 
             if (instructions != null) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = colorScheme.outlineVariant)
                 Text(
                     text = instructions,
                     style = MaterialTheme.typography.bodyMedium,
@@ -682,7 +682,7 @@ private fun DonateDonorWallCard(
             .testTag("trust_donate_donor_wall_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -730,7 +730,7 @@ private fun DonateDonorWallCard(
                     }
                 }
                 if (index < entries.lastIndex) {
-                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(color = colorScheme.outlineVariant)
                 }
             }
         }

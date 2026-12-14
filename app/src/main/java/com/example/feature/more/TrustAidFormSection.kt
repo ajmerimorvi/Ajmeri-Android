@@ -124,7 +124,7 @@ internal fun TrustAidFormSection(
             .testTag("trust_aid_form_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -285,7 +285,7 @@ internal fun TrustAidFormSection(
             )
 
             // Supporting documents (up to 5 rows, PDF or image, max 5 MB each)
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -343,7 +343,7 @@ internal fun TrustAidFormSection(
                 }
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             // Required truthfulness declaration
             Row(
@@ -438,7 +438,7 @@ private fun AidDocumentRowCard(
             .testTag("${testTagPrefix}_card"),
         shape = RoundedCornerShape(14.dp),
         color = colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier

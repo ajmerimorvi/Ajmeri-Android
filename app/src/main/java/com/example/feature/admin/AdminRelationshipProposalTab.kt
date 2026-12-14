@@ -201,7 +201,7 @@ internal fun AdminRelationshipProposalTab(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -263,7 +263,7 @@ internal fun AdminRelationshipProposalTab(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                color = colorScheme.secondaryContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -381,8 +381,8 @@ internal fun AdminRelationshipProposalTab(
                     .fillMaxWidth()
                     .testTag("rel_duplicate_matches_card"),
                 shape = RoundedCornerShape(16.dp),
-                color = colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, colorScheme.secondary.copy(alpha = 0.4f)),
+                color = colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -489,7 +489,7 @@ private fun PersonSelectionCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

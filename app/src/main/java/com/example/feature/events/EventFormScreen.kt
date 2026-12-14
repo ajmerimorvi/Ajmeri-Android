@@ -1,6 +1,9 @@
 package com.example.feature.events
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -39,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -65,12 +70,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.media.isValidHttpsPhotoUrl
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.model.UserRole
@@ -280,21 +290,117 @@ fun EventFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Image URL (text field only, no upload)
-                OutlinedTextField(
-                    value = form.imageUrl,
-                    onValueChange = { v -> formViewModel.updateForm { it.copy(imageUrl = v) } },
-                    label = { Text(strings.eventFieldImageUrl) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // Event cover image upload (ImageKit ajmeri/events -> image_url)
+                val coverContext = LocalContext.current
+                val coverPhotoPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia(),
+                ) { uri ->
+                    if (uri != null) {
+                        formViewModel.uploadCoverImage(coverContext, uri, strings)
+                    }
+                }
+                val cleanCoverUrl = form.imageUrl.trim().takeIf { isValidHttpsPhotoUrl(it) }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("event_form_cover_image_card"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = strings.eventFieldImageUrl,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colorScheme.onSurface,
+                        )
+                        if (cleanCoverUrl != null) {
+                            AsyncImage(
+                                model = cleanCoverUrl,
+                                contentDescription = strings.eventFieldImageUrl,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(172.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .testTag("event_form_cover_preview"),
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    coverPhotoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                enabled = !uiState.isBusy,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("event_form_choose_cover_button"),
+                            ) {
+                                if (uiState.isUploadingImage) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(strings.photoUploadingLabel)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Image,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.eventFormChooseCoverImage)
+                                }
+                            }
+                            if (form.imageUrl.isNotBlank()) {
+                                TextButton(
+                                    onClick = formViewModel::removeCoverImage,
+                                    enabled = !uiState.isBusy,
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("event_form_remove_cover_button"),
+                                ) {
+                                    Text(
+                                        text = strings.businessFormRemoveMedia,
+                                        color = colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = strings.accountProfilePhotoHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                        uiState.imageUploadError?.let { uploadErr ->
+                            Text(
+                                text = uploadErr,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.error,
+                                modifier = Modifier.testTag("event_form_cover_error"),
+                            )
+                        }
+                    }
+                }
 
                 // Enable RSVP switch
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Row(
                         modifier = Modifier
@@ -323,7 +429,7 @@ fun EventFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -482,7 +588,7 @@ fun EventFormScreen(
                                 val samples = preview.sampleLabels.orEmpty().filter { it.isNotBlank() }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    color = colorScheme.primaryContainer,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column(
@@ -498,7 +604,7 @@ fun EventFormScreen(
                                             Text(
                                                 text = samples.joinToString(", "),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                                color = colorScheme.onPrimaryContainer,
                                             )
                                         }
                                     }
@@ -759,7 +865,7 @@ private fun EventDateTimePickerRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -989,7 +1095,7 @@ private fun <T> EventSearchPickerDialog(
                                             }
                                         }
                                     }
-                                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.25f))
+                                    HorizontalDivider(color = colorScheme.outlineVariant)
                                 }
                             }
                         }

@@ -145,8 +145,8 @@ fun MemberRelationshipProposalScreen(
                             .fillMaxWidth()
                             .testTag("member_rel_success_card"),
                         shape = RoundedCornerShape(22.dp),
-                        color = colorScheme.primaryContainer.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary),
                     ) {
                         Column(
                             modifier = Modifier
@@ -387,7 +387,7 @@ private fun TreePersonInlinePicker(
             .testTag("${testTagPrefix}_section"),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -504,7 +504,7 @@ private fun TreePersonInlinePicker(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             color = colorScheme.surface,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 state.results.forEachIndexed { index, hit ->
@@ -558,7 +558,7 @@ private fun TreePersonInlinePicker(
                                     }
                                     if (index < state.results.lastIndex) {
                                         HorizontalDivider(
-                                            color = colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                            color = colorScheme.outlineVariant,
                                         )
                                     }
                                 }

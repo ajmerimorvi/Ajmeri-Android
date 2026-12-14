@@ -130,8 +130,20 @@ fun DirectoryScreen(
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
     val familyAdminState by viewModel.familyAdminState.collectAsStateWithLifecycle()
     val directoryBanner by synneraPlacementViewModel.directoryBanner.collectAsStateWithLifecycle()
-    val familiesListState = rememberLazyListState()
-    val personsListState = rememberLazyListState()
+    val familiesListState = viewModel.familiesListState
+    val personsListState = viewModel.personsListState
+
+    LaunchedEffect(uiState.familiesScrollResetToken) {
+        if (uiState.familiesScrollResetToken > 0) {
+            familiesListState.scrollToItem(0)
+        }
+    }
+
+    LaunchedEffect(uiState.personsScrollResetToken) {
+        if (uiState.personsScrollResetToken > 0) {
+            personsListState.scrollToItem(0)
+        }
+    }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var editingFamilyId by rememberSaveable { mutableStateOf<String?>(null) }
     var editFormInstance by rememberSaveable { mutableStateOf(0) }
@@ -672,6 +684,12 @@ private fun FamiliesDirectoryContent(
             val isCards = uiState.viewMode == DirectoryViewMode.CARDS
             val verticalSpacing = if (isCards) 8.dp else 0.dp
             val itemHorizontalPad = if (isCards) 0.dp else 16.dp
+            com.example.core.ui.LoadMoreOnScroll(
+                listState = listState,
+                enabled = uiState.hasMore && !uiState.isLoadingInitial && !uiState.isLoadingMore,
+                hasError = uiState.errorMessage != null,
+                onLoadMore = onLoadMore,
+            )
             LazyColumn(
                 state = listState,
                 modifier = modifier
@@ -719,25 +737,16 @@ private fun FamiliesDirectoryContent(
                     }
                 }
 
-                if (uiState.errorMessage != null) {
-                    item(key = "families_load_more_error") {
-                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad, vertical = if (isCards) 0.dp else 4.dp)) {
-                            LoadMoreErrorBanner(
-                                message = uiState.errorMessage,
-                                onRetry = onRetry,
-                                testTag = "directory_load_more_error",
-                            )
-                        }
-                    }
-                }
-
-                if (uiState.hasMore) {
-                    item(key = "families_load_more_button") {
-                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad, vertical = if (isCards) 0.dp else 4.dp)) {
-                            LoadMoreButtonItem(
+                if (uiState.isLoadingMore || uiState.errorMessage != null) {
+                    item(key = "families_pagination_footer") {
+                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad)) {
+                            com.example.core.ui.PaginationFooter(
                                 isLoadingMore = uiState.isLoadingMore,
-                                onLoadMore = onLoadMore,
-                                testTag = "directory_load_more_button",
+                                errorMessage = uiState.errorMessage,
+                                onRetry = onRetry,
+                                loadingTestTag = "directory_loading_more",
+                                errorTestTag = "directory_load_more_error",
+                                retryTestTag = "directory_load_more_retry",
                             )
                         }
                     }
@@ -814,6 +823,12 @@ private fun PersonsDirectoryContent(
             val isCards = uiState.viewMode == DirectoryViewMode.CARDS
             val verticalSpacing = if (isCards) 8.dp else 0.dp
             val itemHorizontalPad = if (isCards) 0.dp else 16.dp
+            com.example.core.ui.LoadMoreOnScroll(
+                listState = listState,
+                enabled = uiState.hasMorePersons && !uiState.isLoadingPersonsInitial && !uiState.isLoadingPersonsMore,
+                hasError = uiState.personsErrorMessage != null,
+                onLoadMore = onLoadMore,
+            )
             LazyColumn(
                 state = listState,
                 modifier = modifier
@@ -861,25 +876,16 @@ private fun PersonsDirectoryContent(
                     }
                 }
 
-                if (uiState.personsErrorMessage != null) {
-                    item(key = "persons_load_more_error") {
-                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad, vertical = if (isCards) 0.dp else 4.dp)) {
-                            LoadMoreErrorBanner(
-                                message = uiState.personsErrorMessage,
-                                onRetry = onRetry,
-                                testTag = "directory_persons_load_more_error",
-                            )
-                        }
-                    }
-                }
-
-                if (uiState.hasMorePersons) {
-                    item(key = "persons_load_more_button") {
-                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad, vertical = if (isCards) 0.dp else 4.dp)) {
-                            LoadMoreButtonItem(
+                if (uiState.isLoadingPersonsMore || uiState.personsErrorMessage != null) {
+                    item(key = "persons_pagination_footer") {
+                        Box(modifier = Modifier.padding(horizontal = itemHorizontalPad)) {
+                            com.example.core.ui.PaginationFooter(
                                 isLoadingMore = uiState.isLoadingPersonsMore,
-                                onLoadMore = onLoadMore,
-                                testTag = "directory_persons_load_more_button",
+                                errorMessage = uiState.personsErrorMessage,
+                                onRetry = onRetry,
+                                loadingTestTag = "directory_persons_loading_more",
+                                errorTestTag = "directory_persons_load_more_error",
+                                retryTestTag = "directory_persons_load_more_retry",
                             )
                         }
                     }
@@ -914,56 +920,6 @@ private fun DirectoryLoadingView(
 }
 
 @Composable
-private fun LoadMoreErrorBanner(
-    message: String,
-    onRetry: () -> Unit,
-    testTag: String,
-) {
-    CleanErrorBox(
-        message = message,
-        onRetry = onRetry,
-        modifier = Modifier.testTag(testTag),
-    )
-}
-
-@Composable
-private fun LoadMoreButtonItem(
-    isLoadingMore: Boolean,
-    onLoadMore: () -> Unit,
-    testTag: String,
-) {
-    val strings = LocalAppStrings.current
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        FilledTonalButton(
-            onClick = onLoadMore,
-            enabled = !isLoadingMore,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag(testTag),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            if (isLoadingMore) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-            }
-            Text(
-                text = strings.directoryLoadMore,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-    }
-}
-
-@Composable
 private fun DirectorySegmentPillSwitch(
     activeSegment: DirectorySegment,
     onSegmentSelected: (DirectorySegment) -> Unit,
@@ -979,7 +935,7 @@ private fun DirectorySegmentPillSwitch(
             .testTag("directory_segment_switch"),
         shape = CircleShape,
         color = colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier
@@ -1071,11 +1027,9 @@ private fun FamilyCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -1147,6 +1101,7 @@ private fun FamilyCompactListItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(colorScheme.surfaceContainerLowest)
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -1192,8 +1147,8 @@ private fun FamilyCompactListItem(
         }
 
         HorizontalDivider(
-            thickness = 0.5.dp,
-            color = colorScheme.outlineVariant.copy(alpha = 0.5f),
+            thickness = 1.dp,
+            color = colorScheme.outlineVariant,
         )
     }
 }
@@ -1208,9 +1163,9 @@ private fun FamilyCodeChip(code: String) {
     ) {
         Text(
             text = code,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }
@@ -1287,13 +1242,13 @@ private fun DirectoryStatusView(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colorScheme.primary,
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                 )
             }

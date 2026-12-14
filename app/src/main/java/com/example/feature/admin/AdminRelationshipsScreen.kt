@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,6 +64,8 @@ import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CompactScrollableTabRow
 import com.example.core.ui.CompactTabSpec
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 import com.example.feature.more.MoreStatusView
 import com.example.feature.more.formatShortDate
 import java.util.Locale
@@ -167,6 +170,7 @@ fun AdminRelationshipsScreen(
 
                     RelationshipsTab.LIST -> RelationshipsListTabContent(
                         uiState = uiState,
+                        listState = viewModel.listState,
                         userRole = userRole,
                         currentLanguage = currentLanguage,
                         onSearchChanged = viewModel::onListSearchChanged,
@@ -348,7 +352,7 @@ private fun RelationshipRequestsTabContent(
                                 .testTag("rel_request_card_${req.id}"),
                             shape = RoundedCornerShape(18.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -550,7 +554,7 @@ private fun NoteQuoteLine(label: String, text: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = colorScheme.surfaceVariant,
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(
@@ -571,6 +575,7 @@ private fun NoteQuoteLine(label: String, text: String) {
 @Composable
 private fun RelationshipsListTabContent(
     uiState: AdminRelationshipsUiState,
+    listState: LazyListState,
     userRole: UserRole,
     currentLanguage: AppLanguage,
     onSearchChanged: (String) -> Unit,
@@ -583,6 +588,12 @@ private fun RelationshipsListTabContent(
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     var resolveDialog by remember { mutableStateOf<NoteActionDialogConfig?>(null) }
+
+    LaunchedEffect(uiState.listScrollResetToken) {
+        if (uiState.listScrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     val pendingResolve = resolveDialog
     if (pendingResolve != null) {
@@ -727,19 +738,21 @@ private fun RelationshipsListTabContent(
             }
 
             else -> {
+                LoadMoreOnScroll(
+                    listState = listState,
+                    enabled = uiState.listHasMore && !uiState.listLoadingInitial && !uiState.listLoadingMore,
+                    hasError = uiState.listError != null,
+                    onLoadMore = onLoadMore,
+                )
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (uiState.listError != null) {
-                        item(key = "rel_list_inline_error") {
-                            CleanErrorBox(message = uiState.listError, onRetry = onRetry)
-                        }
-                    }
-
                     items(uiState.listItems, key = { it.id }) { item ->
                         val relType = RelationshipTypeOption.fromRaw(item.relationshipType)
                         val isApproved = item.status.equals("approved", ignoreCase = true)
@@ -751,7 +764,7 @@ private fun RelationshipsListTabContent(
                                 .testTag("rel_list_card_${item.id}"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -894,28 +907,16 @@ private fun RelationshipsListTabContent(
                         }
                     }
 
-                    if (uiState.listHasMore) {
-                        item(key = "rel_list_load_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (uiState.listLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(28.dp),
-                                        color = colorScheme.primary,
-                                    )
-                                } else {
-                                    FilledTonalButton(
-                                        onClick = onLoadMore,
-                                        modifier = Modifier.testTag("rel_list_load_more"),
-                                    ) {
-                                        Text(strings.directoryLoadMore)
-                                    }
-                                }
-                            }
+                    if (uiState.listLoadingMore || uiState.listError != null) {
+                        item(key = "rel_list_pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = uiState.listLoadingMore,
+                                errorMessage = uiState.listError,
+                                onRetry = onLoadMore,
+                                loadingTestTag = "rel_list_loading_footer",
+                                errorTestTag = "rel_list_error_footer",
+                                retryTestTag = "rel_list_retry_button",
+                            )
                         }
                     }
                 }

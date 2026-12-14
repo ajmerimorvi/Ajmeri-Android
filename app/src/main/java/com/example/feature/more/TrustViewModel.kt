@@ -1,8 +1,10 @@
 package com.example.feature.more
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +37,7 @@ data class TrustLedgerState(
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
     val hasLoaded: Boolean = false,
+    val scrollResetToken: Int = 0,
 )
 
 data class TrustTrusteesState(
@@ -70,6 +73,8 @@ class TrustViewModel(
     private val _uiState = MutableStateFlow(TrustUiState())
     val uiState: StateFlow<TrustUiState> = _uiState.asStateFlow()
 
+    val ledgerListState: LazyListState = LazyListState()
+
     private var profileSeq: Long = 0L
     private var overviewFundsSeq: Long = 0L
     private var ledgerFundsSeq: Long = 0L
@@ -77,6 +82,8 @@ class TrustViewModel(
     private var trusteesSeq: Long = 0L
     private var reportsSeq: Long = 0L
     private var currentLedgerOffset: Int = 0
+    private var ledgerLoadJob: Job? = null
+    private var ledgerLoadMoreJob: Job? = null
 
     init {
         loadTrustProfile()
@@ -280,7 +287,7 @@ class TrustViewModel(
         _uiState.update { state ->
             state.copy(ledger = state.ledger.copy(selectedFund = fund))
         }
-        loadLedgerFirstPage()
+        loadLedgerFirstPage(resetScroll = true)
     }
 
     fun onLedgerDirectionSelected(direction: LedgerDirectionFilter) {
@@ -288,7 +295,7 @@ class TrustViewModel(
         _uiState.update { state ->
             state.copy(ledger = state.ledger.copy(selectedDirection = direction))
         }
-        loadLedgerFirstPage()
+        loadLedgerFirstPage(resetScroll = true)
     }
 
     fun onLedgerFinancialYearSelected(fy: FinancialYearOption?) {
@@ -296,21 +303,28 @@ class TrustViewModel(
         _uiState.update { state ->
             state.copy(ledger = state.ledger.copy(selectedFinancialYear = fy))
         }
-        loadLedgerFirstPage()
+        loadLedgerFirstPage(resetScroll = true)
     }
 
-    fun loadLedgerFirstPage() {
+    fun loadLedgerFirstPage(resetScroll: Boolean = false) {
         val snapshot = _uiState.value.ledger
+        ledgerLoadJob?.cancel()
+        ledgerLoadMoreJob?.cancel()
         val seq = ++ledgerSeq
         currentLedgerOffset = 0
 
-        viewModelScope.launch {
+        ledgerLoadJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
                     ledger = state.ledger.copy(
                         isLoadingInitial = true,
                         isLoadingMore = false,
                         errorMessage = null,
+                        scrollResetToken = if (resetScroll) {
+                            state.ledger.scrollResetToken + 1
+                        } else {
+                            state.ledger.scrollResetToken
+                        },
                     ),
                 )
             }
@@ -362,7 +376,8 @@ class TrustViewModel(
         val seq = ledgerSeq
         val offset = currentLedgerOffset
 
-        viewModelScope.launch {
+        ledgerLoadMoreJob?.cancel()
+        ledgerLoadMoreJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
                     ledger = state.ledger.copy(
@@ -382,8 +397,13 @@ class TrustViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.items + page
-                    currentLedgerOffset = combined.size
+                    val seen = snapshot.items.mapNotNull { it.stableKey?.takeIf(String::isNotBlank) }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val key = item.stableKey?.takeIf(String::isNotBlank)
+                        key == null || seen.add(key)
+                    }
+                    val combined = snapshot.items + uniqueNew
+                    currentLedgerOffset = offset + page.size
                     _uiState.update { state ->
                         state.copy(
                             ledger = state.ledger.copy(

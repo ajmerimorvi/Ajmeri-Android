@@ -1,5 +1,6 @@
 package com.example.feature.admin
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
@@ -57,6 +58,7 @@ data class AdminRelationshipsUiState(
     val listHasMore: Boolean = false,
     val listError: String? = null,
     val listActionBusy: Boolean = false,
+    val listScrollResetToken: Int = 0,
     // Tab 3: Add / Propose
     val proposal: RelationshipProposalFormState = RelationshipProposalFormState(),
 )
@@ -69,9 +71,14 @@ class AdminRelationshipsViewModel(
     private val _uiState = MutableStateFlow(AdminRelationshipsUiState())
     val uiState: StateFlow<AdminRelationshipsUiState> = _uiState.asStateFlow()
 
+    val listState: LazyListState = LazyListState()
+
     private var requestsSeq = 0L
     private var listSeq = 0L
+    private var currentListOffset = 0
     private var listSearchJob: Job? = null
+    private var listLoadJob: Job? = null
+    private var listLoadMoreJob: Job? = null
 
     fun ensureLoaded() {
         if (!_uiState.value.requestsLoaded && !_uiState.value.requestsLoading) {
@@ -207,24 +214,35 @@ class AdminRelationshipsViewModel(
 
     fun onListSearchChanged(query: String) {
         _uiState.update { it.copy(listSearch = query) }
+        listLoadMoreJob?.cancel()
         listSearchJob?.cancel()
         listSearchJob = viewModelScope.launch {
             delay(300)
-            loadRelationshipsFirstPage()
+            loadRelationshipsFirstPage(resetScroll = true)
         }
     }
 
     fun onListStatusFilterSelected(filter: RelationshipStatusFilter) {
         if (_uiState.value.listStatusFilter == filter) return
         _uiState.update { it.copy(listStatusFilter = filter) }
-        loadRelationshipsFirstPage()
+        loadRelationshipsFirstPage(resetScroll = true)
     }
 
-    fun loadRelationshipsFirstPage() {
+    fun loadRelationshipsFirstPage(resetScroll: Boolean = false) {
+        listLoadJob?.cancel()
+        listLoadMoreJob?.cancel()
         val seq = ++listSeq
         val state = _uiState.value
-        viewModelScope.launch {
-            _uiState.update { it.copy(listLoadingInitial = true, listError = null) }
+        currentListOffset = 0
+        listLoadJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    listLoadingInitial = true,
+                    listLoadingMore = false,
+                    listError = null,
+                    listScrollResetToken = if (resetScroll) it.listScrollResetToken + 1 else it.listScrollResetToken,
+                )
+            }
             val result = repository.listRelationshipsDetailed(
                 search = state.listSearch,
                 limit = AdminRelationshipRepository.RELATIONSHIPS_PAGE_SIZE,
@@ -235,6 +253,7 @@ class AdminRelationshipsViewModel(
 
             result.fold(
                 onSuccess = { page ->
+                    currentListOffset = page.size
                     val total = page.firstOrNull()?.totalCount
                     val hasMore = if (total != null) {
                         page.size < total
@@ -271,8 +290,9 @@ class AdminRelationshipsViewModel(
         val state = _uiState.value
         if (state.listLoadingInitial || state.listLoadingMore || !state.listHasMore) return
         val seq = listSeq
-        val offset = state.listItems.size
-        viewModelScope.launch {
+        val offset = currentListOffset
+        listLoadMoreJob?.cancel()
+        listLoadMoreJob = viewModelScope.launch {
             _uiState.update { it.copy(listLoadingMore = true, listError = null) }
             val result = repository.listRelationshipsDetailed(
                 search = state.listSearch,
@@ -285,6 +305,7 @@ class AdminRelationshipsViewModel(
             result.fold(
                 onSuccess = { page ->
                     val combined = (state.listItems + page).distinctBy { it.id }
+                    currentListOffset = offset + page.size
                     val total = page.firstOrNull()?.totalCount ?: state.listTotalCount
                     val hasMore = when {
                         page.isEmpty() -> false

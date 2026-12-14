@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +63,8 @@ import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CompactScrollableTabRow
 import com.example.core.ui.CompactTabSpec
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 import com.example.feature.more.MoreStatusView
 import com.example.feature.more.formatShortDate
 import java.util.Locale
@@ -204,6 +207,7 @@ fun AdminArchiveBinScreen(
             when (uiState.selectedTab) {
                 ArchiveBinTab.ARCHIVED -> ArchivedListTab(
                     state = uiState.archived,
+                    listState = viewModel.archivedListState,
                     currentLanguage = currentLanguage,
                     onRetry = viewModel::loadArchivedFirstPage,
                     onLoadMore = viewModel::loadMoreArchived,
@@ -215,6 +219,7 @@ fun AdminArchiveBinScreen(
 
                 ArchiveBinTab.RECYCLE_BIN -> RecycleBinListTab(
                     state = uiState.recycleBin,
+                    listState = viewModel.binListState,
                     userRole = userRole,
                     currentLanguage = currentLanguage,
                     onRetry = viewModel::loadBinFirstPage,
@@ -236,6 +241,7 @@ fun AdminArchiveBinScreen(
 @Composable
 private fun ArchivedListTab(
     state: ArchivedTabState,
+    listState: LazyListState,
     currentLanguage: AppLanguage,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -277,7 +283,15 @@ private fun ArchivedListTab(
             }
 
             else -> {
+                LoadMoreOnScroll(
+                    listState = listState,
+                    enabled = state.hasMore && !state.isLoadingInitial && !state.isLoadingMore,
+                    hasError = state.errorMessage != null,
+                    onLoadMore = onLoadMore,
+                )
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding()
@@ -299,7 +313,7 @@ private fun ArchivedListTab(
                                 .testTag("archived_family_card_$index"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -381,32 +395,16 @@ private fun ArchivedListTab(
                         }
                     }
 
-                    if (state.errorMessage != null) {
-                        item(key = "archived_load_more_error") {
-                            CleanErrorBox(message = state.errorMessage, onRetry = onLoadMore)
-                        }
-                    }
-
-                    if (state.hasMore) {
-                        item(key = "archived_load_more") {
-                            FilledTonalButton(
-                                onClick = onLoadMore,
-                                enabled = !state.isLoadingMore,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("archived_load_more_button"),
-                            ) {
-                                if (state.isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
-                                Text(strings.directoryLoadMore)
-                            }
+                    if (state.isLoadingMore || state.errorMessage != null) {
+                        item(key = "archived_pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = state.isLoadingMore,
+                                errorMessage = state.errorMessage,
+                                onRetry = onLoadMore,
+                                loadingTestTag = "archived_loading_footer",
+                                errorTestTag = "archived_error_footer",
+                                retryTestTag = "archived_retry_button",
+                            )
                         }
                     }
                 }
@@ -418,6 +416,7 @@ private fun ArchivedListTab(
 @Composable
 private fun RecycleBinListTab(
     state: RecycleBinTabState,
+    listState: LazyListState,
     userRole: UserRole,
     currentLanguage: AppLanguage,
     onRetry: () -> Unit,
@@ -461,7 +460,15 @@ private fun RecycleBinListTab(
             }
 
             else -> {
+                LoadMoreOnScroll(
+                    listState = listState,
+                    enabled = state.hasMore && !state.isLoadingInitial && !state.isLoadingMore,
+                    hasError = state.errorMessage != null,
+                    onLoadMore = onLoadMore,
+                )
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding()
@@ -482,7 +489,7 @@ private fun RecycleBinListTab(
                                 .testTag("recycle_bin_card_$index"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -504,7 +511,7 @@ private fun RecycleBinListTab(
                                     item.familyCode?.trim()?.takeIf { it.isNotEmpty() }?.let { code ->
                                         Surface(
                                             shape = CircleShape,
-                                            color = colorScheme.errorContainer.copy(alpha = 0.65f),
+                                            color = colorScheme.errorContainer,
                                             contentColor = colorScheme.onErrorContainer,
                                         ) {
                                             Text(
@@ -562,7 +569,7 @@ private fun RecycleBinListTab(
                                             onClick = { onRequestDeleteForever(item) },
                                             enabled = state.busyFamilyId == null && !item.familyRecordId.isNullOrBlank(),
                                             shape = RoundedCornerShape(12.dp),
-                                            border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.65f)),
+                                            border = BorderStroke(1.dp, colorScheme.error),
                                             modifier = Modifier
                                                 .height(44.dp)
                                                 .testTag("bin_delete_forever_button_$index"),
@@ -585,32 +592,16 @@ private fun RecycleBinListTab(
                         }
                     }
 
-                    if (state.errorMessage != null) {
-                        item(key = "bin_load_more_error") {
-                            CleanErrorBox(message = state.errorMessage, onRetry = onLoadMore)
-                        }
-                    }
-
-                    if (state.hasMore) {
-                        item(key = "bin_load_more") {
-                            FilledTonalButton(
-                                onClick = onLoadMore,
-                                enabled = !state.isLoadingMore,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("bin_load_more_button"),
-                            ) {
-                                if (state.isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
-                                Text(strings.directoryLoadMore)
-                            }
+                    if (state.isLoadingMore || state.errorMessage != null) {
+                        item(key = "bin_pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = state.isLoadingMore,
+                                errorMessage = state.errorMessage,
+                                onRetry = onLoadMore,
+                                loadingTestTag = "bin_loading_footer",
+                                errorTestTag = "bin_error_footer",
+                                retryTestTag = "bin_retry_button",
+                            )
                         }
                     }
                 }

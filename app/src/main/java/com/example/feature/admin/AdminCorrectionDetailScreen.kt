@@ -165,7 +165,7 @@ internal fun AdminCorrectionDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -239,7 +239,7 @@ internal fun AdminCorrectionDetailScreen(
                         .testTag("correction_changes_table"),
                     shape = RoundedCornerShape(18.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -318,7 +318,7 @@ internal fun AdminCorrectionDetailScreen(
                                     .fillMaxWidth()
                                     .background(
                                         color = if (isChanged) {
-                                            colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                            colorScheme.primaryContainer
                                         } else {
                                             colorScheme.surfaceContainerLow
                                         },
@@ -352,7 +352,7 @@ internal fun AdminCorrectionDetailScreen(
                             }
 
                             if (index < requestedEntries.lastIndex) {
-                                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -366,7 +366,7 @@ internal fun AdminCorrectionDetailScreen(
                             .testTag("correction_actions_panel"),
                         shape = RoundedCornerShape(18.dp),
                         color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         Column(
                             modifier = Modifier
@@ -411,7 +411,7 @@ internal fun AdminCorrectionDetailScreen(
                                         onClick = onDoNotRecommend,
                                         enabled = !detailState.isSubmittingAction,
                                         shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.65f)),
+                                        border = BorderStroke(1.dp, colorScheme.error),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -452,7 +452,7 @@ internal fun AdminCorrectionDetailScreen(
                                         onClick = onReject,
                                         enabled = !detailState.isSubmittingAction,
                                         shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.65f)),
+                                        border = BorderStroke(1.dp, colorScheme.error),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -512,7 +512,7 @@ private fun CorrectionNoteCard(
             .testTag(testTag),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier

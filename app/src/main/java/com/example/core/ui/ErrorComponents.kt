@@ -98,9 +98,9 @@ fun CleanErrorBox(
             .fillMaxWidth()
             .testTag("clean_error_box"),
         shape = RoundedCornerShape(16.dp),
-        color = colorScheme.errorContainer.copy(alpha = 0.85f),
+        color = colorScheme.errorContainer,
         contentColor = colorScheme.onErrorContainer,
-        border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, colorScheme.error),
     ) {
         Column(
             modifier = Modifier
@@ -115,7 +115,7 @@ fun CleanErrorBox(
                 Icon(
                     imageVector = Icons.Outlined.ErrorOutline,
                     contentDescription = null,
-                    tint = colorScheme.error,
+                    tint = colorScheme.onErrorContainer,
                     modifier = Modifier
                         .padding(top = 1.dp)
                         .size(18.dp),

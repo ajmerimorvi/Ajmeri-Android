@@ -400,7 +400,7 @@ private fun EventDetailLoadedContent(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier
@@ -553,7 +553,7 @@ private fun EventDetailLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -569,7 +569,7 @@ private fun EventDetailLoadedContent(
                         if (index < infoRows.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 12.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                         }
                     }
@@ -583,7 +583,7 @@ private fun EventDetailLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier

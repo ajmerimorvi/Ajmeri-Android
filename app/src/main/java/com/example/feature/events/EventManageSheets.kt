@@ -210,7 +210,7 @@ internal fun EventRevisionsDialog(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column(
@@ -571,7 +571,7 @@ private fun AddCoOrganizerCandidateDialog(
                                         }
                                     }
                                 }
-                                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.25f))
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                             }
                         }
                     }

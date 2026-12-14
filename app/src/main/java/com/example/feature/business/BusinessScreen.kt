@@ -110,6 +110,7 @@ fun BusinessScreen(
     onOpenLogin: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit = {},
     onOpenBrandHub: () -> Unit = {},
+    onOpenMyBusinesses: (showEditBanner: Boolean) -> Unit = {},
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
     modifier: Modifier = Modifier,
     viewModel: BusinessViewModel = viewModel(),
@@ -118,9 +119,15 @@ fun BusinessScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
     val businessSponsored by synneraPlacementViewModel.businessSponsored.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+    val listState = viewModel.listState
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var showBusinessForm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.scrollResetToken) {
+        if (uiState.scrollResetToken > 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     LaunchedEffect(currentLanguage) {
         synneraPlacementViewModel.ensureBusinessSponsoredLoaded(currentLanguage)
@@ -129,19 +136,21 @@ fun BusinessScreen(
     if (!isGuest && showBusinessForm) {
         BusinessFormScreen(
             formViewModel = formViewModel,
+            currentLanguage = currentLanguage,
             onBackClick = { showBusinessForm = false },
             onSaved = { businessId, isCreated ->
                 showBusinessForm = false
                 viewModel.refreshList()
-                viewModel.openListingDetail(
-                    businessId = businessId,
-                    banner = if (isCreated) {
-                        BusinessDetailBanner.CREATED_PENDING
-                    } else {
-                        BusinessDetailBanner.UPDATED
-                    },
-                    isGuest = false,
-                )
+                if (isCreated) {
+                    viewModel.openListingDetail(
+                        businessId = businessId,
+                        banner = BusinessDetailBanner.CREATED_PENDING,
+                        isGuest = false,
+                    )
+                } else {
+                    viewModel.closeListingDetail()
+                    onOpenMyBusinesses(true)
+                }
             },
             modifier = modifier,
         )
@@ -165,10 +174,11 @@ fun BusinessScreen(
                 null
             } else {
                 { id, detail ->
-                    formViewModel.startEdit(id, detail)
+                    formViewModel.startEdit(id, detail, isAdminEdit = false)
                     showBusinessForm = true
                 }
             },
+            onOpenMyBusinesses = if (isGuest) null else { { onOpenMyBusinesses(false) } },
             modifier = modifier,
         )
         return
@@ -241,6 +251,19 @@ fun BusinessScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Login,
                                 contentDescription = strings.guestLoginButton,
+                                tint = colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { onOpenMyBusinesses(false) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("business_my_businesses_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Storefront,
+                                contentDescription = strings.myBusinessesTitle,
                                 tint = colorScheme.primary,
                             )
                         }
@@ -414,6 +437,12 @@ fun BusinessScreen(
                     val firstListings = uiState.listings.take(splitIndex)
                     val remainingListings = uiState.listings.drop(splitIndex)
 
+                    com.example.core.ui.LoadMoreOnScroll(
+                        listState = listState,
+                        enabled = uiState.hasMore && !uiState.isLoadingInitial && !uiState.isLoadingMore,
+                        hasError = uiState.errorMessage != null,
+                        onLoadMore = viewModel::loadMore,
+                    )
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
@@ -501,38 +530,16 @@ fun BusinessScreen(
                             )
                         }
 
-                        if (uiState.errorMessage != null) {
-                            item(key = "business_load_more_error") {
-                                CleanErrorBox(
-                                    message = uiState.errorMessage.orEmpty(),
+                        if (uiState.isLoadingMore || uiState.errorMessage != null) {
+                            item(key = "business_pagination_footer") {
+                                com.example.core.ui.PaginationFooter(
+                                    isLoadingMore = uiState.isLoadingMore,
+                                    errorMessage = uiState.errorMessage,
                                     onRetry = viewModel::retryList,
+                                    loadingTestTag = "business_loading_more",
+                                    errorTestTag = "business_load_more_error",
+                                    retryTestTag = "business_load_more_retry",
                                 )
-                            }
-                        }
-
-                        if (uiState.hasMore) {
-                            item(key = "business_load_more") {
-                                FilledTonalButton(
-                                    onClick = viewModel::loadMore,
-                                    enabled = !uiState.isLoadingMore,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("business_load_more_button"),
-                                ) {
-                                    if (uiState.isLoadingMore) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                    }
-                                    Text(
-                                        text = strings.directoryLoadMore,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
                             }
                         }
                     }
@@ -712,9 +719,9 @@ private fun BusinessListingCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -751,22 +758,22 @@ private fun BusinessListingCard(
                     // Recommend count with thumbs-up icon
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surfaceContainerHigh,
-                        contentColor = colorScheme.primary,
+                        color = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ThumbUp,
                                 contentDescription = null,
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = recommendCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                             )
                         }
@@ -796,18 +803,18 @@ private fun BusinessListingCard(
                                 contentColor = colorScheme.onPrimary,
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Verified,
                                         contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
+                                        modifier = Modifier.size(13.dp),
                                     )
                                     Text(
                                         text = strings.businessBadgeVerified,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelMedium,
                                         maxLines = 1,
                                     )
                                 }
@@ -822,9 +829,9 @@ private fun BusinessListingCard(
                             ) {
                                 Text(
                                     text = strings.businessBadge24x7,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -907,13 +914,13 @@ internal fun BusinessStatusView(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colorScheme.primary,
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                 )
             }

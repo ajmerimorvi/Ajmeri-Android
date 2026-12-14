@@ -20,7 +20,7 @@ data class SearchPersonsParams(
     val sort: String? = DirectorySortOption.NAME.rpcValue,
 ) {
     companion object {
-        const val DEFAULT_PAGE_SIZE = 10
+        const val DEFAULT_PAGE_SIZE = 30
     }
 }
 

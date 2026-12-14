@@ -107,7 +107,7 @@ internal fun PersonPrivacyTabContent(
                             .testTag("person_privacy_row_${field.fieldKey}"),
                         shape = RoundedCornerShape(16.dp),
                         color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         Column(
                             modifier = Modifier
@@ -287,7 +287,7 @@ internal fun PersonFamiliesTabContent(
                                 .testTag("person_family_link_${link.id}"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -556,7 +556,7 @@ internal fun PersonAccountTabContent(
                                 .testTag("person_account_card_${link.id}"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Column(
                                 modifier = Modifier

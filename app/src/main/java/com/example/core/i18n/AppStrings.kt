@@ -1611,6 +1611,66 @@ interface AppStrings {
     val trustReceiptFooter: String
     val trustReceiptSharePdfButton: String
     val trustReceiptGeneratingPdf: String
+    // PWA v1.6.9 Parity — Prompt 1: My Businesses, Taxonomy Form & Business Media Uploads
+    val commonCancel: String
+    val commonClose: String
+    val photoUploading: String
+    val photoErrSignInRequired: String
+    val myBusinessesTitle: String
+    val myBusinessesSubtitle: String
+    val myBusinessesAddButton: String
+    val myBusinessesRefreshCd: String
+    val myBusinessesEmpty: String
+    val myBusinessesStatusPending: String
+    val myBusinessesStatusLive: String
+    val myBusinessesStatusRejected: String
+    val myBusinessesStatusArchived: String
+    val myBusinessesEditAwaitingPill: String
+    val myBusinessesRejectionReasonLabel: String
+    val myBusinessesNewMediaCaption: String
+    val myBusinessesEditButton: String
+    val myBusinessesHistoryButton: String
+    val myBusinessesHistoryEmpty: String
+    val myBusinessesDeleteButton: String
+    val myBusinessesDeleteTitle: String
+    fun myBusinessesDeleteMessage(name: String): String
+    val myBusinessesEditSubmittedBanner: String
+    val businessFormActivitiesLabel: String
+    val businessErrActivitiesRequired: String
+    val businessFormExistingSuffix: String
+    val businessFormSubCategoryOther: String
+    val businessFormSubCategoryOtherHint: String
+    val businessFormWorkLocationLabel: String
+    val businessFormLogoLabel: String
+    val businessFormChooseLogo: String
+    val businessFormRemoveMedia: String
+    val businessFormPhotosLabel: String
+    val businessFormAddPhotos: String
+    val businessErrMaxPhotos: String
+
+    // Member own profile photo & Account profile (Prompt 2 Part 1)
+    val accountProfilePhotoButton: String
+    val accountProfilePhotoHint: String
+    val accountNoLinkedPerson: String
+    val accountCorrectionRequestNote: String
+    val accountRemovePhotoTitle: String
+    val accountRemovePhotoMessage: String
+    val accountFieldPersonId: String
+    val accountFieldName: String
+    val accountFieldFatherName: String
+    val accountFieldSubCaste: String
+    val accountFieldFamilyId: String
+    val accountFieldMobiles: String
+    val accountFieldAddress: String
+    val accountFieldArea: String
+    val accountFieldCityVillage: String
+    val accountFieldLoginId: String
+
+    // Event, Trust & Synnera image uploads (Prompt 2 Part 2)
+    val eventFormChooseCoverImage: String
+    val trustSetupUploadImageButton: String
+    val synneraUploadImageButton: String
+    val synneraPasteImageUrlHint: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -3201,6 +3261,68 @@ object GujaratiStrings : AppStrings {
     override val trustReceiptFooter = "આ કમ્પ્યુટર દ્વારા બનાવેલી રસીદ છે."
     override val trustReceiptSharePdfButton = "PDF તરીકે શેર કરો"
     override val trustReceiptGeneratingPdf = "PDF બનાવી રહ્યું છે..."
+    // PWA v1.6.9 Parity — Prompt 1: My Businesses, Taxonomy Form & Business Media Uploads
+    override val commonCancel = "રદ કરો"
+    override val commonClose = "બંધ કરો"
+    override val photoUploading = "અપલોડ થઈ રહ્યું છે..."
+    override val photoErrSignInRequired = "કૃપા કરીને ફરીથી સાઇન ઇન કરો"
+    override val myBusinessesTitle = "મારા વ્યવસાયો"
+    override val myBusinessesSubtitle = "તમારા લિસ્ટિંગ, ફેરફાર અને ઇતિહાસ મેનેજ કરો"
+    override val myBusinessesAddButton = "વ્યવસાય ઉમેરો"
+    override val myBusinessesRefreshCd = "રિફ્રેશ કરો"
+    override val myBusinessesEmpty = "તમે હજુ સુધી કોઈ વ્યવસાય ઉમેર્યો નથી"
+    override val myBusinessesStatusPending = "મંજૂરીની રાહમાં"
+    override val myBusinessesStatusLive = "પ્રકાશિત"
+    override val myBusinessesStatusRejected = "નકારાયેલ"
+    override val myBusinessesStatusArchived = "આર્કાઇવ કરેલ"
+    override val myBusinessesEditAwaitingPill = "ફેરફાર મંજૂરીની રાહમાં"
+    override val myBusinessesRejectionReasonLabel = "કારણ"
+    override val myBusinessesNewMediaCaption = "મંજૂરી પછી નવા ફોટા દેખાશે"
+    override val myBusinessesEditButton = "ફેરફાર કરો"
+    override val myBusinessesHistoryButton = "ઇતિહાસ"
+    override val myBusinessesHistoryEmpty = "હજુ કોઈ ઇતિહાસ નોંધાયેલ નથી"
+    override val myBusinessesDeleteButton = "દૂર કરો"
+    override val myBusinessesDeleteTitle = "વ્યવસાય દૂર કરવો?"
+    override fun myBusinessesDeleteMessage(name: String) =
+        "\"$name\" ને આર્કાઇવ કરવું છે? તે ડિરેક્ટરીમાં દેખાશે નહીં."
+    override val myBusinessesEditSubmittedBanner =
+        "તમારા ફેરફારો એડમિન મંજૂરી માટે મોકલવામાં આવ્યા છે. મંજૂરી મળ્યા પછી નવો લોગો, ફોટા અને વિગતો લાઇવ થશે."
+    override val businessFormActivitiesLabel = "વ્યવસાયની પ્રવૃત્તિઓ (લાગુ પડતી બધી પસંદ કરો)"
+    override val businessErrActivitiesRequired = "ઓછામાં ઓછી એક પ્રવૃત્તિ પસંદ કરો"
+    override val businessFormExistingSuffix = "હાલનું"
+    override val businessFormSubCategoryOther = "અન્ય"
+    override val businessFormSubCategoryOtherHint = "પેટા-શ્રેણી લખો"
+    override val businessFormWorkLocationLabel = "કામનું સ્થળ"
+    override val businessFormLogoLabel = "લોગો"
+    override val businessFormChooseLogo = "લોગો પસંદ કરો"
+    override val businessFormRemoveMedia = "દૂર કરો"
+    override val businessFormPhotosLabel = "ફોટા"
+    override val businessFormAddPhotos = "ફોટા ઉમેરો"
+    override val businessErrMaxPhotos = "મહત્તમ 5 ફોટા"
+
+    // Member own profile photo & Account profile (Prompt 2 Part 1)
+    override val accountProfilePhotoButton = "પ્રોફાઇલ ફોટો"
+    override val accountProfilePhotoHint = "JPEG, PNG અથવા WebP, મહત્તમ 5 MB"
+    override val accountNoLinkedPerson = "આ ખાતા સાથે કોઈ ચકાસાયેલ વ્યક્તિનો રેકોર્ડ લિંક નથી."
+    override val accountCorrectionRequestNote = "આ વિગતો બદલવા માટે સુધારા વિનંતી મોકલો."
+    override val accountRemovePhotoTitle = "પ્રોફાઇલ ફોટો દૂર કરવો?"
+    override val accountRemovePhotoMessage = "તમારો પ્રોફાઇલ ફોટો તમારા ખાતા અને ડિરેક્ટરી પ્રોફાઇલમાંથી દૂર થશે."
+    override val accountFieldPersonId = "વ્યક્તિ ID"
+    override val accountFieldName = "નામ"
+    override val accountFieldFatherName = "પિતાનું નામ"
+    override val accountFieldSubCaste = "પેટા-જ્ઞાતિ"
+    override val accountFieldFamilyId = "કુટુંબ ID"
+    override val accountFieldMobiles = "મોબાઇલ નંબર"
+    override val accountFieldAddress = "સરનામું"
+    override val accountFieldArea = "વિસ્તાર"
+    override val accountFieldCityVillage = "શહેર / ગામ"
+    override val accountFieldLoginId = "લૉગિન ID"
+
+    // Event, Trust & Synnera image uploads (Prompt 2 Part 2)
+    override val eventFormChooseCoverImage = "કવર ફોટો પસંદ કરો"
+    override val trustSetupUploadImageButton = "ફોટો અપલોડ કરો"
+    override val synneraUploadImageButton = "ફોટો અપલોડ કરો"
+    override val synneraPasteImageUrlHint = "અથવા સીધી https:// ઇમેજ URL પેસ્ટ કરો"
 }
 
 object EnglishStrings : AppStrings {
@@ -4785,6 +4907,68 @@ object EnglishStrings : AppStrings {
     override val trustReceiptFooter = "This is a computer generated receipt."
     override val trustReceiptSharePdfButton = "Share as PDF"
     override val trustReceiptGeneratingPdf = "Generating PDF..."
+    // PWA v1.6.9 Parity — Prompt 1: My Businesses, Taxonomy Form & Business Media Uploads
+    override val commonCancel = "Cancel"
+    override val commonClose = "Close"
+    override val photoUploading = "Uploading..."
+    override val photoErrSignInRequired = "Please sign in again"
+    override val myBusinessesTitle = "My Businesses"
+    override val myBusinessesSubtitle = "Manage your listings, edits & history"
+    override val myBusinessesAddButton = "Add business"
+    override val myBusinessesRefreshCd = "Refresh"
+    override val myBusinessesEmpty = "You have not added any business yet"
+    override val myBusinessesStatusPending = "Awaiting approval"
+    override val myBusinessesStatusLive = "Published"
+    override val myBusinessesStatusRejected = "Rejected"
+    override val myBusinessesStatusArchived = "Archived"
+    override val myBusinessesEditAwaitingPill = "Edit awaiting approval"
+    override val myBusinessesRejectionReasonLabel = "Reason"
+    override val myBusinessesNewMediaCaption = "New media shown after approval"
+    override val myBusinessesEditButton = "Edit"
+    override val myBusinessesHistoryButton = "History"
+    override val myBusinessesHistoryEmpty = "No history recorded yet"
+    override val myBusinessesDeleteButton = "Delete"
+    override val myBusinessesDeleteTitle = "Delete business?"
+    override fun myBusinessesDeleteMessage(name: String) =
+        "Archive \"$name\"? It will no longer appear in the directory."
+    override val myBusinessesEditSubmittedBanner =
+        "Your changes were submitted for admin approval. New logo, photos and details go live once approved."
+    override val businessFormActivitiesLabel = "Business Activities (select all that apply)"
+    override val businessErrActivitiesRequired = "Select at least one activity"
+    override val businessFormExistingSuffix = "existing"
+    override val businessFormSubCategoryOther = "Other"
+    override val businessFormSubCategoryOtherHint = "Enter sub-category"
+    override val businessFormWorkLocationLabel = "Work location"
+    override val businessFormLogoLabel = "Logo"
+    override val businessFormChooseLogo = "Choose logo"
+    override val businessFormRemoveMedia = "Remove"
+    override val businessFormPhotosLabel = "Photos"
+    override val businessFormAddPhotos = "Add photos"
+    override val businessErrMaxPhotos = "Maximum 5 photos"
+
+    // Member own profile photo & Account profile (Prompt 2 Part 1)
+    override val accountProfilePhotoButton = "Profile photo"
+    override val accountProfilePhotoHint = "JPEG, PNG or WebP, up to 5 MB"
+    override val accountNoLinkedPerson = "No verified Person record is linked to this account."
+    override val accountCorrectionRequestNote = "To change these details, send a correction request."
+    override val accountRemovePhotoTitle = "Remove profile photo?"
+    override val accountRemovePhotoMessage = "Your profile photo will be removed from your account and directory profile."
+    override val accountFieldPersonId = "Person ID"
+    override val accountFieldName = "Name"
+    override val accountFieldFatherName = "Father name"
+    override val accountFieldSubCaste = "Sub-caste"
+    override val accountFieldFamilyId = "Family ID"
+    override val accountFieldMobiles = "Mobile numbers"
+    override val accountFieldAddress = "Address"
+    override val accountFieldArea = "Area"
+    override val accountFieldCityVillage = "City / Village"
+    override val accountFieldLoginId = "Login ID"
+
+    // Event, Trust & Synnera image uploads (Prompt 2 Part 2)
+    override val eventFormChooseCoverImage = "Choose cover image"
+    override val trustSetupUploadImageButton = "Upload image"
+    override val synneraUploadImageButton = "Upload image"
+    override val synneraPasteImageUrlHint = "Or paste direct https:// image URL"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
@@ -4806,8 +4990,8 @@ fun LanguageTogglePill(
     Surface(
         modifier = modifier.testTag("language_toggle_pill"),
         shape = CircleShape,
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        color = colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier.padding(3.dp),
@@ -4861,9 +5045,9 @@ fun CompactLanguageToggleButton(
     ) {
         Surface(
             shape = CircleShape,
-            color = colorScheme.surfaceContainerLow,
+            color = colorScheme.surfaceContainerLowest,
             contentColor = colorScheme.primary,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Box(
                 modifier = Modifier

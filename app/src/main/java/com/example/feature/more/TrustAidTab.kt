@@ -369,7 +369,7 @@ private fun AidGuidelinesCard(
             .testTag("trust_aid_guidelines_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -452,7 +452,7 @@ private fun AidSummaryCard(summary: TrustAidSummary) {
             .testTag("trust_aid_summary_card"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -527,7 +527,7 @@ private fun AidStatTile(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         color = if (highlighted) {
-            colorScheme.primaryContainer.copy(alpha = 0.5f)
+            colorScheme.primaryContainer
         } else {
             colorScheme.surfaceContainerHigh
         },
@@ -577,7 +577,7 @@ private fun AidApplicationRowCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -630,7 +630,7 @@ private fun AidApplicationRowCard(
                 }
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -695,7 +695,7 @@ private fun AidApplicationRowCard(
                     onClick = onWithdrawClick,
                     enabled = !isWithdrawing,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, colorScheme.error),
                     modifier = Modifier
                         .height(40.dp)
                         .testTag("trust_aid_withdraw_button_${application.id}"),

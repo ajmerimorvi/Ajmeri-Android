@@ -112,10 +112,10 @@ fun ComingSoonTabScreen(
                     modifier = Modifier
                         .size(88.dp)
                         .clip(RoundedCornerShape(26.dp))
-                        .background(colorScheme.primaryContainer.copy(alpha = 0.65f))
+                        .background(colorScheme.primaryContainer)
                         .border(
                             width = 1.dp,
-                            color = colorScheme.primary.copy(alpha = 0.2f),
+                            color = colorScheme.outlineVariant,
                             shape = RoundedCornerShape(26.dp),
                         ),
                     contentAlignment = Alignment.Center,
@@ -123,7 +123,7 @@ fun ComingSoonTabScreen(
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = colorScheme.primary,
+                        tint = colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(38.dp),
                     )
                 }

@@ -362,9 +362,9 @@ internal fun FamilyTreeCanvasView(
             Surface(
                 onClick = onToggleOrientation,
                 shape = RoundedCornerShape(24.dp),
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                color = colorScheme.surfaceContainerLowest,
                 contentColor = colorScheme.onSurface,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 tonalElevation = 3.dp,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
@@ -394,9 +394,9 @@ internal fun FamilyTreeCanvasView(
 
             Surface(
                 shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                color = colorScheme.surfaceContainerLowest,
                 contentColor = colorScheme.onSurface,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 tonalElevation = 3.dp,
             ) {
                 IconButton(
@@ -431,9 +431,9 @@ internal fun FamilyTreeCanvasView(
                     onGoToMe()
                 },
                 shape = RoundedCornerShape(24.dp),
-                color = colorScheme.primaryContainer.copy(alpha = 0.96f),
+                color = colorScheme.primaryContainer,
                 contentColor = colorScheme.onPrimaryContainer,
-                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.primary),
                 tonalElevation = 3.dp,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -463,9 +463,9 @@ internal fun FamilyTreeCanvasView(
         // Bottom-end Zoom & Framing Controls (Zoom +, Zoom -, Fit to screen, Center on root)
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+            color = colorScheme.surfaceContainerLowest,
             contentColor = colorScheme.onSurface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
             tonalElevation = 3.dp,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

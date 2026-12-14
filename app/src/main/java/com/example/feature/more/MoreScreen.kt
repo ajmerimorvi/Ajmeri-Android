@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -98,6 +99,7 @@ fun MoreScreen(
     onOpenLogin: () -> Unit,
     onSignOut: () -> Unit,
     onOpenBrandHub: () -> Unit,
+    onOpenMyBusinesses: () -> Unit = {},
     notificationsViewModel: NotificationsViewModel?,
     currentThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
@@ -220,6 +222,8 @@ fun MoreScreen(
         MoreDestination.ACCOUNT -> {
             AccountScreen(
                 userProfile = userProfile,
+                currentLanguage = currentLanguage,
+                onProfilePhotoChanged = onDirectoryDataChanged,
                 onBackClick = { activeDestination = MoreDestination.MENU },
                 modifier = modifier,
             )
@@ -284,8 +288,9 @@ fun MoreScreen(
                     .fillMaxWidth()
                     .testTag("more_role_card"),
                 shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                color = colorScheme.surfaceContainerLowest,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Row(
                     modifier = Modifier
@@ -349,8 +354,9 @@ fun MoreScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                color = colorScheme.surfaceContainerLowest,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (userProfile.role.isAdmin) {
@@ -364,7 +370,7 @@ fun MoreScreen(
 
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            color = colorScheme.outlineVariant,
                         )
                     }
 
@@ -382,7 +388,7 @@ fun MoreScreen(
 
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            color = colorScheme.outlineVariant,
                         )
                     }
 
@@ -400,7 +406,7 @@ fun MoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     MoreMenuRow(
@@ -413,7 +419,20 @@ fun MoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
+                    )
+
+                    MoreMenuRow(
+                        icon = Icons.Outlined.Storefront,
+                        title = strings.myBusinessesTitle,
+                        subtitle = strings.myBusinessesSubtitle,
+                        onClick = onOpenMyBusinesses,
+                        testTag = "more_row_my_businesses",
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant,
                     )
 
                     MoreMenuRow(
@@ -426,7 +445,7 @@ fun MoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     MoreMenuRow(
@@ -443,8 +462,9 @@ fun MoreScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                color = colorScheme.surfaceContainerLowest,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     LanguageSwitchMoreRow(
@@ -454,7 +474,7 @@ fun MoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     ThemeSwitchMoreRow(
@@ -464,7 +484,7 @@ fun MoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     // Logout row
@@ -593,8 +613,9 @@ private fun GuestMoreScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                color = colorScheme.surfaceContainerLowest,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     LanguageSwitchMoreRow(
@@ -604,7 +625,7 @@ private fun GuestMoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     ThemeSwitchMoreRow(
@@ -614,7 +635,7 @@ private fun GuestMoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     MoreMenuRow(
@@ -627,7 +648,7 @@ private fun GuestMoreScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     MoreMenuRow(
@@ -773,7 +794,7 @@ private fun LanguageSwitchMoreRow(
             modifier = Modifier
                 .size(42.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(colorScheme.primaryContainer.copy(alpha = 0.7f)),
+                .background(colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -817,8 +838,8 @@ private fun MoreMenuRow(
     onClick: () -> Unit,
     testTag: String,
     badgeCount: Int = 0,
-    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val colorScheme = MaterialTheme.colorScheme

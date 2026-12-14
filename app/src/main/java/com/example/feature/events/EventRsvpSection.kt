@@ -65,7 +65,7 @@ internal fun EventRsvpSection(
             .testTag("event_rsvp_section"),
         shape = RoundedCornerShape(20.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -326,7 +326,7 @@ internal fun EventRsvpSection(
                 if (rsvp.summary != null || rsvp.summaryError != null) {
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 4.dp),
-                        color = colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        color = colorScheme.outlineVariant,
                     )
 
                     Text(
@@ -400,7 +400,7 @@ internal fun EventRsvpSection(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -490,16 +490,16 @@ private fun RsvpCountTile(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         color = if (highlighted) {
-            colorScheme.primaryContainer.copy(alpha = 0.65f)
+            colorScheme.primaryContainer
         } else {
             colorScheme.surfaceContainer
         },
         border = BorderStroke(
             width = 1.dp,
             color = if (highlighted) {
-                colorScheme.primary.copy(alpha = 0.35f)
+                colorScheme.primary
             } else {
-                colorScheme.outlineVariant.copy(alpha = 0.4f)
+                colorScheme.outlineVariant
             },
         ),
     ) {

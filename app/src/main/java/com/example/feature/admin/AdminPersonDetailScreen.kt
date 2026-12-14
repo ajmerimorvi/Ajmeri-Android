@@ -338,7 +338,7 @@ private fun PersonDetailsTabContent(
                 .testTag("person_photo_card"),
             shape = RoundedCornerShape(16.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier
@@ -464,7 +464,7 @@ private fun PersonDetailsTabContent(
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colorScheme.error,
                                 ),
-                                border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.55f)),
+                                border = BorderStroke(1.dp, colorScheme.error),
                                 modifier = Modifier.testTag("person_remove_photo_button"),
                             ) {
                                 Icon(
@@ -749,7 +749,7 @@ private fun PersonMobilesTabContent(
                                 .testTag("person_mobile_card_${item.id}"),
                             shape = RoundedCornerShape(16.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Row(
                                 modifier = Modifier

@@ -2,6 +2,7 @@ package com.example.feature.directory
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
@@ -46,12 +47,14 @@ data class DirectoryUiState(
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
+    val familiesScrollResetToken: Int = 0,
     // Persons list state
     val persons: List<DirectoryPerson> = emptyList(),
     val isLoadingPersonsInitial: Boolean = false,
     val isLoadingPersonsMore: Boolean = false,
     val hasMorePersons: Boolean = false,
     val personsErrorMessage: String? = null,
+    val personsScrollResetToken: Int = 0,
 ) {
     val activeFilterCount: Int
         get() = listOf(subCaste, village, area, occupation).count { !it.isNullOrBlank() }
@@ -108,6 +111,9 @@ class DirectoryViewModel(
     private val _familyAdminState = MutableStateFlow(FamilyProfileAdminState())
     val familyAdminState: StateFlow<FamilyProfileAdminState> = _familyAdminState.asStateFlow()
 
+    val familiesListState = LazyListState()
+    val personsListState = LazyListState()
+
     private var searchJob: Job? = null
     private var loadMoreJob: Job? = null
     private var personsSearchJob: Job? = null
@@ -153,6 +159,7 @@ class DirectoryViewModel(
         if (_uiState.value.activeSegment == DirectorySegment.FAMILIES) {
             personsDirty = true
             searchJob?.cancel()
+            loadMoreJob?.cancel()
             searchJob = viewModelScope.launch {
                 delay(SEARCH_DEBOUNCE_MS)
                 loadFirstFamiliesPage()
@@ -160,6 +167,7 @@ class DirectoryViewModel(
         } else {
             familiesDirty = true
             personsSearchJob?.cancel()
+            personsLoadMoreJob?.cancel()
             personsSearchJob = viewModelScope.launch {
                 delay(SEARCH_DEBOUNCE_MS)
                 loadFirstPersonsPage()
@@ -339,14 +347,17 @@ class DirectoryViewModel(
 
             result.fold(
                 onSuccess = { page ->
+                    val deduped = page.distinctBy { it.id }
+                    val hadDataBefore = familiesLoadedOnce
                     familiesLoadedOnce = true
                     currentFamiliesOffset = page.size
                     _uiState.update {
                         it.copy(
-                            families = page,
+                            families = deduped,
                             isLoadingInitial = false,
                             hasMore = page.size >= PAGE_SIZE,
                             errorMessage = null,
+                            familiesScrollResetToken = if (hadDataBefore) it.familiesScrollResetToken + 1 else it.familiesScrollResetToken,
                         )
                     }
                 },
@@ -368,6 +379,7 @@ class DirectoryViewModel(
         val snapshot = _uiState.value
         if (snapshot.isLoadingInitial || snapshot.isLoadingMore || !snapshot.hasMore) return
 
+        loadMoreJob?.cancel()
         loadMoreJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -391,10 +403,10 @@ class DirectoryViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.families + page
-                    currentFamiliesOffset = combined.size
-                    _uiState.update {
-                        it.copy(
+                    currentFamiliesOffset += page.size
+                    _uiState.update { current ->
+                        val combined = (current.families + page).distinctBy { it.id }
+                        current.copy(
                             families = combined,
                             isLoadingMore = false,
                             hasMore = page.size >= PAGE_SIZE,
@@ -455,14 +467,17 @@ class DirectoryViewModel(
 
             result.fold(
                 onSuccess = { page ->
+                    val deduped = page.distinctBy { it.id ?: "${it.personCode}_${it.firstNameEn}_${it.firstNameGu}" }
+                    val hadDataBefore = personsLoadedOnce
                     personsLoadedOnce = true
                     currentPersonsOffset = page.size
                     _uiState.update {
                         it.copy(
-                            persons = page,
+                            persons = deduped,
                             isLoadingPersonsInitial = false,
                             hasMorePersons = page.size >= PAGE_SIZE,
                             personsErrorMessage = null,
+                            personsScrollResetToken = if (hadDataBefore) it.personsScrollResetToken + 1 else it.personsScrollResetToken,
                         )
                     }
                 },
@@ -484,6 +499,7 @@ class DirectoryViewModel(
         val snapshot = _uiState.value
         if (snapshot.isLoadingPersonsInitial || snapshot.isLoadingPersonsMore || !snapshot.hasMorePersons) return
 
+        personsLoadMoreJob?.cancel()
         personsLoadMoreJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -507,10 +523,12 @@ class DirectoryViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.persons + page
-                    currentPersonsOffset = combined.size
-                    _uiState.update {
-                        it.copy(
+                    currentPersonsOffset += page.size
+                    _uiState.update { current ->
+                        val combined = (current.persons + page).distinctBy {
+                            it.id ?: "${it.personCode}_${it.firstNameEn}_${it.firstNameGu}"
+                        }
+                        current.copy(
                             persons = combined,
                             isLoadingPersonsMore = false,
                             hasMorePersons = page.size >= PAGE_SIZE,
@@ -825,7 +843,7 @@ class DirectoryViewModel(
         formatCleanSupabaseError(this)
 
     companion object {
-        const val PAGE_SIZE = 10
+        const val PAGE_SIZE = 30
         private const val SEARCH_DEBOUNCE_MS = 350L
     }
 }

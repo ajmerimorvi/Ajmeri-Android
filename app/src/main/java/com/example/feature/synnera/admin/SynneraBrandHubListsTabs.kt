@@ -89,7 +89,7 @@ internal fun BrandHubAdminInfoHeader(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                color = colorScheme.secondaryContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -290,7 +290,7 @@ private fun DesignItemCard(
             .testTag("synnera_design_card_${design.id}"),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -421,9 +421,11 @@ private fun DesignFormDialog(
     var sortOrderText by remember(initial) { mutableStateOf((initial?.sortOrder ?: 100).toString()) }
     var isEnabled by remember(initial) { mutableStateOf(initial?.isEnabled ?: true) }
     var formError by remember { mutableStateOf<String?>(null) }
+    var isUploadingImage by remember { mutableStateOf(false) }
+    val effectiveBusy = busy || isUploadingImage
 
     Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (!effectiveBusy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -448,7 +450,7 @@ private fun DesignFormDialog(
                         text = if (initial == null) strings.synneraDesignCreateTitle else strings.synneraDesignEditTitle,
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    IconButton(onClick = onDismiss, enabled = !busy) {
+                    IconButton(onClick = onDismiss, enabled = !effectiveBusy) {
                         Icon(Icons.Outlined.Close, contentDescription = strings.businessReportCancel)
                     }
                 }
@@ -464,15 +466,15 @@ private fun DesignFormDialog(
                     if (!formError.isNullOrBlank()) {
                         CleanErrorBox(message = formError!!, onRetry = null)
                     }
-                    OutlinedTextField(
-                        value = imageUrl,
-                        onValueChange = { imageUrl = it; formError = null },
-                        label = { Text(strings.synneraDesignImageUrlLabel) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("synnera_design_image_url"),
+                    SynneraImageUploadField(
+                        label = strings.synneraDesignImageUrlLabel,
+                        imageUrl = imageUrl,
+                        onImageUrlChange = { imageUrl = it; formError = null },
+                        isFormBusy = busy,
+                        isUploading = isUploadingImage,
+                        onUploadingChange = { isUploadingImage = it },
+                        urlInputTestTag = "synnera_design_image_url",
+                        uploadTestTagPrefix = "synnera_design_image",
                     )
                     OutlinedTextField(
                         value = titleGu,
@@ -561,7 +563,7 @@ private fun DesignFormDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss, enabled = !busy) {
+                    TextButton(onClick = onDismiss, enabled = !effectiveBusy) {
                         Text(strings.businessReportCancel)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -585,7 +587,7 @@ private fun DesignFormDialog(
                                 ),
                             ) { err -> formError = err }
                         },
-                        enabled = !busy,
+                        enabled = !effectiveBusy,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("synnera_design_save_button"),
@@ -758,7 +760,7 @@ private fun BrochureItemCard(
             .testTag("synnera_brochure_card_${brochure.id}"),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier

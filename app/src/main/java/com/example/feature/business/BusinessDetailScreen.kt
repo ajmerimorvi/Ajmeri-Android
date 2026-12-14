@@ -121,6 +121,7 @@ fun BusinessDetailScreen(
     isGuest: Boolean = false,
     onOpenLogin: (() -> Unit)? = null,
     onEditListing: ((String, BusinessListingDetail) -> Unit)? = null,
+    onOpenMyBusinesses: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -281,6 +282,7 @@ fun BusinessDetailScreen(
                         onTrackWhatsApp = onTrackWhatsApp,
                         onToggleRecommend = onToggleRecommend,
                         onEditListing = if (isGuest) null else onEditListing,
+                        onOpenMyBusinesses = if (isGuest) null else onOpenMyBusinesses,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxSize(),
@@ -315,6 +317,7 @@ private fun BusinessDetailLoadedContent(
     onTrackWhatsApp: (String) -> Unit,
     onToggleRecommend: () -> Unit,
     onEditListing: ((String, BusinessListingDetail) -> Unit)?,
+    onOpenMyBusinesses: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -433,6 +436,7 @@ private fun BusinessDetailLoadedContent(
                 onEditClick = onEditListing?.let { editCallback ->
                     { editCallback(state.businessId, detail) }
                 },
+                onOpenMyBusinesses = onOpenMyBusinesses,
             )
         }
 
@@ -441,7 +445,7 @@ private fun BusinessDetailLoadedContent(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier
@@ -767,7 +771,7 @@ private fun BusinessDetailLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -806,7 +810,7 @@ private fun BusinessDetailLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -818,7 +822,7 @@ private fun BusinessDetailLoadedContent(
                         if (index < infoRows.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 12.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                         }
                     }
@@ -835,6 +839,7 @@ private fun BusinessDetailLoadedContent(
 private fun BusinessOwnerStatsPanel(
     stats: BusinessOwnerStats,
     onEditClick: (() -> Unit)?,
+    onOpenMyBusinesses: (() -> Unit)? = null,
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
@@ -854,8 +859,8 @@ private fun BusinessOwnerStatsPanel(
             .fillMaxWidth()
             .testTag("business_owner_stats_panel"),
         shape = RoundedCornerShape(20.dp),
-        color = colorScheme.secondaryContainer.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+        color = colorScheme.secondaryContainer,
+        border = BorderStroke(1.dp, colorScheme.primary),
     ) {
         Column(
             modifier = Modifier
@@ -922,6 +927,19 @@ private fun BusinessOwnerStatsPanel(
                     Text(strings.businessOwnerEditButton)
                 }
             }
+
+            if (onOpenMyBusinesses != null) {
+                OutlinedButton(
+                    onClick = onOpenMyBusinesses,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("business_owner_my_businesses_button"),
+                ) {
+                    Text(strings.myBusinessesTitle)
+                }
+            }
         }
     }
 }
@@ -932,7 +950,7 @@ private fun OwnerStatPill(label: String, value: Int) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

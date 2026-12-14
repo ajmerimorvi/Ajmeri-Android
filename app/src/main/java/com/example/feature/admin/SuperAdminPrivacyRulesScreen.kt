@@ -567,7 +567,7 @@ private fun PrivacyRuleCard(
             .testTag("sa_privacy_card_${rule.id ?: "unknown"}"),
         shape = RoundedCornerShape(18.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -614,7 +614,7 @@ private fun PrivacyRuleCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    color = colorScheme.primaryContainer,
                 ) {
                     Text(
                         text = "${strings.saPrivacyVisibilityLabel}: ${visibilityLevelLabel(rule.visibility, strings)}",
@@ -656,7 +656,7 @@ private fun PrivacyRuleCard(
                 }
             }
 
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -941,7 +941,7 @@ private fun PrivacyRuleFormDialog(
                         .fillMaxWidth()
                         .testTag("sa_privacy_preview_box"),
                     shape = RoundedCornerShape(14.dp),
-                    color = colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    color = colorScheme.secondaryContainer,
                 ) {
                     Box(modifier = Modifier.padding(12.dp)) {
                         when {

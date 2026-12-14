@@ -346,7 +346,7 @@ private fun PersonProfileLoadedContent(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier
@@ -495,7 +495,7 @@ private fun PersonProfileLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -534,7 +534,7 @@ private fun PersonProfileLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -550,7 +550,7 @@ private fun PersonProfileLoadedContent(
                         if (index < infoItems.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 12.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                         }
                     }
@@ -564,7 +564,7 @@ private fun PersonProfileLoadedContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -653,7 +653,7 @@ private fun PersonProfileLoadedContent(
 
                         if (index < mobiles.lastIndex) {
                             HorizontalDivider(
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                         }
                     }
@@ -669,7 +669,7 @@ private fun PersonProfileLoadedContent(
                     .testTag("person_relatives_section"),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -725,7 +725,7 @@ private fun PersonProfileLoadedContent(
                     .testTag("person_families_section"),
                 shape = RoundedCornerShape(20.dp),
                 color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier
@@ -790,7 +790,7 @@ private fun RelativeGroupBlock(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 color = colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
             ) {
                 Row(
                     modifier = Modifier
@@ -883,9 +883,9 @@ private fun PersonFamilyLinkCard(
         border = BorderStroke(
             width = 1.dp,
             color = if (isPrimary) {
-                colorScheme.primary.copy(alpha = 0.45f)
+                colorScheme.primary
             } else {
-                colorScheme.outlineVariant.copy(alpha = 0.4f)
+                colorScheme.outlineVariant
             },
         ),
     ) {

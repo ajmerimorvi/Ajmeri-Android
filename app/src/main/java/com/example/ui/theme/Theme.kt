@@ -40,7 +40,7 @@ val LocalAjmeriExtendedColors = staticCompositionLocalOf {
     )
 }
 
-private val AjmeriLightExtendedColors = AjmeriExtendedColors(
+internal val AjmeriLightExtendedColors = AjmeriExtendedColors(
     isDark = false,
     helpContainer = WarmAmberContainerLight,
     onHelpContainer = WarmOnAmberContainerLight,
@@ -50,7 +50,7 @@ private val AjmeriLightExtendedColors = AjmeriExtendedColors(
     onCreditContainer = OnCreditContainerLight,
 )
 
-private val AjmeriDarkExtendedColors = AjmeriExtendedColors(
+internal val AjmeriDarkExtendedColors = AjmeriExtendedColors(
     isDark = true,
     helpContainer = WarmAmberContainerDark,
     onHelpContainer = WarmOnAmberContainerDark,
@@ -60,7 +60,7 @@ private val AjmeriDarkExtendedColors = AjmeriExtendedColors(
     onCreditContainer = OnCreditContainerDark,
 )
 
-private val AjmeriDarkColorScheme = darkColorScheme(
+internal val AjmeriDarkColorScheme = darkColorScheme(
     primary = EmeraldPrimaryDark,
     onPrimary = EmeraldOnPrimaryDark,
     primaryContainer = EmeraldPrimaryContainerDark,
@@ -92,7 +92,7 @@ private val AjmeriDarkColorScheme = darkColorScheme(
     surfaceContainerHighest = SurfaceContainerHighestDark,
 )
 
-private val AjmeriLightColorScheme = lightColorScheme(
+internal val AjmeriLightColorScheme = lightColorScheme(
     primary = EmeraldPrimaryLight,
     onPrimary = EmeraldOnPrimaryLight,
     primaryContainer = EmeraldPrimaryContainerLight,

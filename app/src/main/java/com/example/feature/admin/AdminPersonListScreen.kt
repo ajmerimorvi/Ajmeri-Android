@@ -267,8 +267,9 @@ private fun ManagedPersonCard(
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("person_card_${person.id}"),
         shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier
@@ -322,7 +323,7 @@ private fun ManagedPersonCard(
                         shape = RoundedCornerShape(8.dp),
                         color = when (person.status?.lowercase()) {
                             "archived" -> colorScheme.surfaceVariant
-                            "deceased" -> colorScheme.errorContainer.copy(alpha = 0.65f)
+                            "deceased" -> colorScheme.errorContainer
                             else -> colorScheme.secondaryContainer
                         },
                     ) {
@@ -430,7 +431,7 @@ fun AdminAddPersonScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -611,7 +612,7 @@ internal fun PersonFormFieldsSection(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            color = colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            color = colorScheme.secondaryContainer,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -659,7 +660,7 @@ internal fun PersonFormFieldsSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Row(
                 modifier = Modifier

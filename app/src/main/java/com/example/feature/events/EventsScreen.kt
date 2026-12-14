@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +90,8 @@ import com.example.core.ui.CollapsibleScrollAwayBox
 import com.example.core.ui.CompactHeaderActionButton
 import com.example.core.ui.CompactSearchField
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.LoadMoreOnScroll
+import com.example.core.ui.PaginationFooter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,7 +106,13 @@ fun EventsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
-    val feedListState = rememberLazyListState()
+    val feedListState = viewModel.feedListState
+
+    LaunchedEffect(uiState.scrollResetToken) {
+        if (uiState.scrollResetToken > 0) {
+            feedListState.scrollToItem(0)
+        }
+    }
 
     var showEventForm by remember { mutableStateOf(false) }
     var historyDialogEventId by remember { mutableStateOf<String?>(null) }
@@ -434,6 +443,13 @@ fun EventsScreen(
                     }
 
                     else -> {
+                        LoadMoreOnScroll(
+                            listState = feedListState,
+                            enabled = uiState.hasMore && !uiState.isLoadingInitial && !uiState.isLoadingMore,
+                            hasError = uiState.errorMessage != null,
+                            onLoadMore = viewModel::loadMoreFeed,
+                        )
+
                         LazyColumn(
                             state = feedListState,
                             modifier = Modifier
@@ -463,38 +479,16 @@ fun EventsScreen(
                                 )
                             }
 
-                            if (uiState.errorMessage != null) {
-                                item(key = "events_load_more_error") {
-                                    CleanErrorBox(
-                                        message = uiState.errorMessage.orEmpty(),
+                            if (uiState.isLoadingMore || uiState.errorMessage != null) {
+                                item(key = "events_pagination_footer") {
+                                    PaginationFooter(
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        errorMessage = uiState.errorMessage,
                                         onRetry = viewModel::retryFeed,
+                                        loadingTestTag = "events_loading_footer",
+                                        errorTestTag = "events_error_footer",
+                                        retryTestTag = "events_retry_button",
                                     )
-                                }
-                            }
-
-                            if (uiState.hasMore) {
-                                item(key = "events_load_more") {
-                                    FilledTonalButton(
-                                        onClick = viewModel::loadMoreFeed,
-                                        enabled = !uiState.isLoadingMore,
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("events_load_more_button"),
-                                    ) {
-                                        if (uiState.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                        }
-                                        Text(
-                                            text = strings.directoryLoadMore,
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -546,16 +540,11 @@ internal fun EventCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (event.isCancelled) {
-                colorScheme.error.copy(alpha = 0.45f)
-            } else {
-                colorScheme.outlineVariant.copy(alpha = 0.45f)
-            },
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
+        border = com.example.core.ui.AjmeriCardDefaults.border(
+            color = if (event.isCancelled) colorScheme.error else colorScheme.outlineVariant,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -593,7 +582,7 @@ internal fun EventCard(
                             ) {
                                 Text(
                                     text = categoryLabel,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -608,7 +597,7 @@ internal fun EventCard(
                             ) {
                                 Text(
                                     text = strings.eventStatusDraft,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -623,7 +612,7 @@ internal fun EventCard(
                             ) {
                                 Text(
                                     text = strings.eventsStatusCancelled,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -711,13 +700,13 @@ internal fun EventsStatusView(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colorScheme.primary,
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                 )
             }

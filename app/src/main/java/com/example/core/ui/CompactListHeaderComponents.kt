@@ -106,13 +106,13 @@ fun CompactSearchField(
             .heightIn(min = 42.dp)
             .fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = colorScheme.surfaceContainerLow,
+        color = colorScheme.surfaceContainerLowest,
         border = BorderStroke(
             width = if (isFocused) 1.5.dp else 1.dp,
             color = if (isFocused) {
                 colorScheme.primary
             } else {
-                colorScheme.outlineVariant.copy(alpha = 0.7f)
+                colorScheme.outlineVariant
             },
         ),
     ) {
@@ -239,7 +239,7 @@ fun CompactHeaderActionButton(
                 color = if (highlighted) {
                     colorScheme.primaryContainer
                 } else {
-                    colorScheme.surfaceContainerLow
+                    colorScheme.surfaceContainerLowest
                 },
                 contentColor = if (highlighted) {
                     colorScheme.onPrimaryContainer
@@ -249,9 +249,9 @@ fun CompactHeaderActionButton(
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (highlighted) {
-                        colorScheme.primary.copy(alpha = 0.4f)
+                        colorScheme.primary
                     } else {
-                        colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        colorScheme.outlineVariant
                     },
                 ),
             ) {

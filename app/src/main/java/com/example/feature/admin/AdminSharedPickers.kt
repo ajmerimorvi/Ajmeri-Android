@@ -125,7 +125,7 @@ internal fun OptionalIsoDateField(
                 .testTag(testTag),
             shape = RoundedCornerShape(14.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.6f)),
+            border = BorderStroke(1.dp, colorScheme.outline),
         ) {
             Row(
                 modifier = Modifier
@@ -312,7 +312,7 @@ internal fun <T> SearchablePickerDialog(
                                 ) {
                                     itemContent(item)
                                 }
-                                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                             }
                         }
                     }

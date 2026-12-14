@@ -415,7 +415,7 @@ fun FamilyTreeScreen(
                                 modifier = Modifier.testTag("tree_export_csv_item"),
                             )
                             if (userRole?.isSuperAdmin == true) {
-                                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                                 DropdownMenuItem(
                                     text = { Text(strings.treeExportCommunity) },
                                     leadingIcon = {
@@ -905,7 +905,7 @@ private fun TreeViewModeDropdown(
             shape = RoundedCornerShape(12.dp),
             color = colorScheme.surfaceContainerLow,
             contentColor = colorScheme.onSurface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -978,7 +978,7 @@ private fun TreeLimitWarningBanner(
         shape = RoundedCornerShape(14.dp),
         color = colorScheme.tertiaryContainer,
         contentColor = colorScheme.onTertiaryContainer,
-        border = BorderStroke(1.dp, colorScheme.tertiary.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1048,7 +1048,7 @@ private fun GenerationSectionHeader(
         }
         HorizontalDivider(
             modifier = Modifier.weight(1f),
-            color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+            color = colorScheme.outlineVariant,
         )
     }
 }
@@ -1073,11 +1073,16 @@ private fun TreePersonCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(
             containerColor = if (isRoot) {
-                colorScheme.primaryContainer.copy(alpha = 0.45f)
+                colorScheme.primaryContainer
             } else {
-                colorScheme.surfaceContainerLow
+                colorScheme.surfaceContainerLowest
+            },
+            contentColor = if (isRoot) {
+                colorScheme.onPrimaryContainer
+            } else {
+                colorScheme.onSurface
             },
         ),
         border = BorderStroke(
@@ -1085,10 +1090,10 @@ private fun TreePersonCard(
             color = if (isRoot) {
                 colorScheme.primary
             } else {
-                colorScheme.outlineVariant.copy(alpha = 0.45f)
+                colorScheme.outlineVariant
             },
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -1332,7 +1337,7 @@ private fun TreePersonDetailSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -1371,7 +1376,7 @@ private fun TreePersonDetailSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier

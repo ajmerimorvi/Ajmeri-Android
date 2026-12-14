@@ -1,5 +1,6 @@
 package com.example.feature.events
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
@@ -22,6 +23,7 @@ data class EventsUiState(
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
+    val scrollResetToken: Int = 0,
     // Calendar state
     val displayedMonth: CalendarYearMonth = CalendarYearMonth.current(),
     val selectedDay: CalendarDayKey = CalendarDayKey.today(),
@@ -75,14 +77,19 @@ class EventsViewModel(
     private val _detailState = MutableStateFlow<EventDetailUiState>(EventDetailUiState.Closed)
     val detailState: StateFlow<EventDetailUiState> = _detailState.asStateFlow()
 
+    val feedListState: LazyListState = LazyListState()
+
     private var searchDebounceJob: Job? = null
+    private var feedLoadJob: Job? = null
+    private var feedLoadMoreJob: Job? = null
     private var feedRequestSeq: Long = 0L
     private var calendarRequestSeq: Long = 0L
     private var detailRequestSeq: Long = 0L
     private var currentFeedOffset: Int = 0
+    private var hasLoadedFeedOnce: Boolean = false
 
     init {
-        loadFirstFeedPage()
+        loadFirstFeedPage(resetScroll = false)
     }
 
     fun onFilterSelected(filter: EventFeedFilter) {
@@ -104,6 +111,7 @@ class EventsViewModel(
     fun onQueryChanged(newQuery: String) {
         if (_uiState.value.query == newQuery) return
         _uiState.update { it.copy(query = newQuery) }
+        feedLoadMoreJob?.cancel()
         searchDebounceJob?.cancel()
         searchDebounceJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
@@ -196,20 +204,24 @@ class EventsViewModel(
         }
     }
 
-    private fun loadFirstFeedPage() {
+    private fun loadFirstFeedPage(resetScroll: Boolean = hasLoadedFeedOnce) {
         val snapshot = _uiState.value
         val filter = snapshot.selectedFilter
         if (filter == EventFeedFilter.CALENDAR) return
 
+        feedLoadJob?.cancel()
+        feedLoadMoreJob?.cancel()
         val requestSeq = ++feedRequestSeq
         currentFeedOffset = 0
+        hasLoadedFeedOnce = true
 
-        viewModelScope.launch {
+        feedLoadJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingInitial = true,
                     isLoadingMore = false,
                     errorMessage = null,
+                    scrollResetToken = if (resetScroll) it.scrollResetToken + 1 else it.scrollResetToken,
                 )
             }
 
@@ -259,7 +271,8 @@ class EventsViewModel(
         val requestSeq = feedRequestSeq
         val offset = currentFeedOffset
 
-        viewModelScope.launch {
+        feedLoadMoreJob?.cancel()
+        feedLoadMoreJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingMore = true,
@@ -281,8 +294,13 @@ class EventsViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.events + page
-                    currentFeedOffset = combined.size
+                    val seen = snapshot.events.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val id = item.id?.takeIf(String::isNotBlank)
+                        id == null || seen.add(id)
+                    }
+                    val combined = snapshot.events + uniqueNew
+                    currentFeedOffset = offset + page.size
                     _uiState.update {
                         it.copy(
                             events = combined,

@@ -1,9 +1,11 @@
 package com.example.feature.admin
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
 import com.example.feature.directory.FamilyDetails
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +30,7 @@ data class AdminCorrectionsUiState(
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
     val hasLoaded: Boolean = false,
+    val scrollResetToken: Int = 0,
     val activeDetail: CorrectionDetailState? = null,
 )
 
@@ -38,34 +41,41 @@ class AdminCorrectionsViewModel(
     private val _uiState = MutableStateFlow(AdminCorrectionsUiState())
     val uiState: StateFlow<AdminCorrectionsUiState> = _uiState.asStateFlow()
 
+    val listState: LazyListState = LazyListState()
+
     private var currentOffset = 0
     private var listSeq = 0L
     private var detailSeq = 0L
+    private var listJob: Job? = null
+    private var loadMoreJob: Job? = null
 
     fun ensureLoaded() {
         val current = _uiState.value
         if (!current.hasLoaded && !current.isLoadingInitial) {
-            loadFirstPage()
+            loadFirstPage(resetScroll = false)
         }
     }
 
     fun onFilterSelected(filter: CorrectionStatusFilter) {
         if (_uiState.value.selectedFilter == filter) return
         _uiState.update { it.copy(selectedFilter = filter) }
-        loadFirstPage()
+        loadFirstPage(resetScroll = true)
     }
 
-    fun loadFirstPage() {
+    fun loadFirstPage(resetScroll: Boolean = false) {
+        listJob?.cancel()
+        loadMoreJob?.cancel()
         val seq = ++listSeq
         val filter = _uiState.value.selectedFilter
         currentOffset = 0
 
-        viewModelScope.launch {
+        listJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingInitial = true,
                     isLoadingMore = false,
                     errorMessage = null,
+                    scrollResetToken = if (resetScroll) it.scrollResetToken + 1 else it.scrollResetToken,
                 )
             }
             val result = repository.listCorrectionRequests(
@@ -106,7 +116,8 @@ class AdminCorrectionsViewModel(
         val seq = listSeq
         val offset = currentOffset
 
-        viewModelScope.launch {
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true, errorMessage = null) }
             val result = repository.listCorrectionRequests(
                 status = snapshot.selectedFilter.rpcValue,
@@ -116,8 +127,13 @@ class AdminCorrectionsViewModel(
 
             result.fold(
                 onSuccess = { page ->
-                    val combined = snapshot.items + page
-                    currentOffset = combined.size
+                    val seen = snapshot.items.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toHashSet()
+                    val uniqueNew = page.filter { item ->
+                        val id = item.id?.takeIf(String::isNotBlank)
+                        id == null || seen.add(id)
+                    }
+                    val combined = snapshot.items + uniqueNew
+                    currentOffset = offset + page.size
                     _uiState.update {
                         it.copy(
                             items = combined,

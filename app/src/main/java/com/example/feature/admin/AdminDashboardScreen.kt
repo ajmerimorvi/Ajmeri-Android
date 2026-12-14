@@ -235,7 +235,7 @@ fun AdminDashboardScreen(
                                 .testTag("admin_dashboard_loading"),
                             shape = RoundedCornerShape(18.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Row(
                                 modifier = Modifier.padding(18.dp),
@@ -270,7 +270,7 @@ fun AdminDashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
                             color = colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         ) {
                             Text(
                                 text = strings.adminDashboardEmptyStats,
@@ -314,8 +314,9 @@ fun AdminDashboardScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    color = colorScheme.surfaceContainerLowest,
+                    shadowElevation = 1.dp,
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (userRole.isSuperAdmin) {
@@ -329,7 +330,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                         }
 
@@ -344,7 +345,7 @@ fun AdminDashboardScreen(
 
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            color = colorScheme.outlineVariant,
                         )
 
                         AdminActionTileRow(
@@ -359,7 +360,7 @@ fun AdminDashboardScreen(
                         if (userRole.isAdmin) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
 
                             AdminActionTileRow(
@@ -373,7 +374,7 @@ fun AdminDashboardScreen(
 
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
 
                             AdminActionTileRow(
@@ -387,7 +388,7 @@ fun AdminDashboardScreen(
 
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
 
                             AdminActionTileRow(
@@ -413,7 +414,7 @@ fun AdminDashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
                         color = colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             AdminActionTileRow(
@@ -426,7 +427,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.AdminPanelSettings,
@@ -438,7 +439,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.Policy,
@@ -450,7 +451,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.Category,
@@ -462,7 +463,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.Spellcheck,
@@ -474,7 +475,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.Settings,
@@ -486,7 +487,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminActionTileRow(
                                 icon = Icons.Outlined.AutoAwesome,
@@ -498,7 +499,7 @@ fun AdminDashboardScreen(
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                color = colorScheme.outlineVariant,
                             )
                             AdminInfoRow(
                                 icon = Icons.Outlined.UploadFile,
@@ -526,7 +527,7 @@ private fun AdminStatTileCard(
         modifier = modifier.testTag("admin_stat_${stat.key}"),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -575,13 +576,13 @@ private fun AdminActionTileRow(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(colorScheme.primaryContainer.copy(alpha = 0.75f)),
+                .background(colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colorScheme.primary,
+                tint = colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(22.dp),
             )
         }

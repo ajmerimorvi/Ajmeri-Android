@@ -257,22 +257,27 @@ private fun NotificationCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
+        colors = com.example.core.ui.AjmeriCardDefaults.colors(
             containerColor = if (isUnread) {
-                colorScheme.primaryContainer.copy(alpha = 0.28f)
+                colorScheme.primaryContainer
             } else {
-                colorScheme.surfaceContainerLow
+                colorScheme.surfaceContainerLowest
+            },
+            contentColor = if (isUnread) {
+                colorScheme.onPrimaryContainer
+            } else {
+                colorScheme.onSurface
             },
         ),
         border = BorderStroke(
             width = 1.dp,
             color = if (isUnread) {
-                colorScheme.primary.copy(alpha = 0.45f)
+                colorScheme.primary
             } else {
-                colorScheme.outlineVariant.copy(alpha = 0.45f)
+                colorScheme.outlineVariant
             },
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
     ) {
         Row(
             modifier = Modifier
@@ -349,7 +354,7 @@ private fun NotificationCard(
                             )
                             Text(
                                 text = strings.notificationsOpenEventHint,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         }
                     }
@@ -385,13 +390,13 @@ internal fun MoreStatusView(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                    .background(colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colorScheme.primary,
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                 )
             }

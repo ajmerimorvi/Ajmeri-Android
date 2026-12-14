@@ -127,7 +127,7 @@ internal fun TrustOfficerDonationsSection(
                         .testTag("officer_pledge_card_$id"),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -400,7 +400,7 @@ private fun OfficerAidApplicationCard(
             .testTag("officer_aid_card_$id"),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -626,7 +626,7 @@ private fun OfficerAidApplicationCard(
             } else {
                 when (app.normalizedStatus) {
                     "submitted" -> {
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        HorizontalDivider(color = colorScheme.outlineVariant)
                         FilledTonalButton(
                             onClick = onStartReview,
                             enabled = !isBusy,
@@ -641,7 +641,7 @@ private fun OfficerAidApplicationCard(
 
                     "under_review" -> {
                         if (state.permissions.canAccessApprovals) {
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = colorScheme.outlineVariant)
                             OutlinedTextField(
                                 value = approvedAmountInput,
                                 onValueChange = {
@@ -731,7 +731,7 @@ private fun OfficerAidApplicationCard(
 
                     "approved" -> {
                         if (state.permissions.canAccessEntries) {
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = colorScheme.outlineVariant)
                             Button(
                                 onClick = onRequestDisburse,
                                 enabled = !isBusy,
