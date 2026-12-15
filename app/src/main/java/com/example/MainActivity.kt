@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -15,9 +16,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.ThemePreferences
 import com.example.core.preferences.ThemeViewModel
+import com.example.core.push.PushNotificationHelper
+import com.example.core.push.PushTapDestination
 import com.example.ui.navigation.AjmeriApp
 import com.example.ui.theme.AjmeriCommunityTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -25,8 +29,14 @@ private val DefaultNavLightScrim = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DefaultNavDarkScrim = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
+
+    private val pendingPushTap = MutableStateFlow<PushTapDestination?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        PushNotificationHelper.ensureNotificationChannel(applicationContext)
+        handlePushIntent(intent)
 
         // Read saved theme mode once before rendering the first frame to avoid a wrong-theme flash.
         val initialThemeMode = runBlocking(Dispatchers.IO) {
@@ -45,6 +55,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeViewModel: ThemeViewModel = viewModel()
             val savedThemeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+            val activePushTap by pendingPushTap.collectAsStateWithLifecycle()
             val resolvedThemeMode = savedThemeMode ?: initialThemeMode
             val isThemeReady = resolvedThemeMode != null
             val effectiveThemeMode = resolvedThemeMode ?: AppThemeMode.SYSTEM
@@ -64,9 +75,23 @@ class MainActivity : ComponentActivity() {
                     isDarkTheme = darkTheme,
                     isThemeReady = isThemeReady,
                     onSelectThemeMode = themeViewModel::setThemeMode,
+                    pendingPushTap = activePushTap,
+                    onConsumePushTap = { pendingPushTap.value = null },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    private fun handlePushIntent(intent: Intent?) {
+        val destination = PushNotificationHelper.parsePushTapIntent(intent) ?: return
+        PushNotificationHelper.clearPushTapExtras(intent)
+        pendingPushTap.value = destination
     }
 
     private fun applyEdgeToEdgeBars(darkTheme: Boolean) {

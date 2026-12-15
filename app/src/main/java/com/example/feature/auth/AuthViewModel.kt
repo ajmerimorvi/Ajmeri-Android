@@ -6,11 +6,14 @@ import com.example.core.config.SupabaseConfig
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.AppStrings
 import com.example.core.model.UserProfile
+import com.example.core.push.PushNotificationHelper
+import com.example.core.push.PushNotificationsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class LoginMode {
     MEMBER,
@@ -47,6 +50,7 @@ data class LoginFormState(
 
 class AuthViewModel(
     private val authRepository: AuthRepository = AuthRepository(),
+    private val pushRepository: PushNotificationsRepository = PushNotificationsRepository(),
 ) : ViewModel() {
 
     private val _sessionState = MutableStateFlow<AuthSessionState>(AuthSessionState.Checking)
@@ -157,6 +161,14 @@ class AuthViewModel(
 
     fun signOut() {
         viewModelScope.launch {
+            val fcmToken = withTimeoutOrNull(3_000L) {
+                PushNotificationHelper.fetchCurrentFcmToken()
+            }
+            if (!fcmToken.isNullOrBlank()) {
+                withTimeoutOrNull(4_000L) {
+                    pushRepository.unregisterDevice(fcmToken)
+                }
+            }
             authRepository.signOut()
             _formState.update {
                 it.copy(

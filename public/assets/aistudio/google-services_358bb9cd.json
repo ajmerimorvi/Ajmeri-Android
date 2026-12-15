@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "80193750582",
+    "project_id": "ajmeri-community",
+    "storage_bucket": "ajmeri-community.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:80193750582:android:de28ae2fa638e814efba97",
+        "android_client_info": {
+          "package_name": "com.aistudio.ajmericommunity.kvrxmp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIJiqsVtm07AMPIom8H_STYmeu05Yb6_E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

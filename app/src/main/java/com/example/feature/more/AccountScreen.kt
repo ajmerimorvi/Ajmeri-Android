@@ -1,5 +1,7 @@
 package com.example.feature.more
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
@@ -47,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -76,6 +80,8 @@ import com.example.core.config.SupabaseConfig
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
+import com.example.core.push.PushNotificationHelper
+import com.example.core.push.PushNotificationTypes
 import com.example.core.ui.CleanErrorBox
 import io.github.jan.supabase.auth.auth
 
@@ -99,6 +105,7 @@ fun AccountScreen(
     currentLanguage: AppLanguage = AppLanguage.ENGLISH,
     onProfilePhotoChanged: () -> Unit = {},
     accountViewModel: AccountProfileViewModel = viewModel(key = "account_profile_${userProfile.id}"),
+    pushPreferencesViewModel: PushPreferencesViewModel = viewModel(key = "account_push_prefs_${userProfile.id}"),
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -106,9 +113,18 @@ fun AccountScreen(
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val profileUiState by accountViewModel.uiState.collectAsStateWithLifecycle()
+    val pushUiState by pushPreferencesViewModel.uiState.collectAsStateWithLifecycle()
 
     var showDeleteInfoDialog by rememberSaveable { mutableStateOf(false) }
     var showRemovePhotoDialog by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            pushPreferencesViewModel.onToggleMaster(true)
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -497,6 +513,22 @@ fun AccountScreen(
                     }
                 }
 
+                // Push Notifications preferences card
+                AccountPushNotificationsCard(
+                    uiState = pushUiState,
+                    onRetry = pushPreferencesViewModel::loadStatus,
+                    onToggleMaster = { enabled ->
+                        if (enabled &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !PushNotificationHelper.hasNotificationPermission(context)
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        pushPreferencesViewModel.onToggleMaster(enabled)
+                    },
+                    onToggleType = pushPreferencesViewModel::onToggleType,
+                )
+
                 // Informational "Delete my account" row (no deletion logic)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -596,6 +628,198 @@ fun AccountScreen(
                     Text(strings.accountDialogOk)
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun AccountPushNotificationsCard(
+    uiState: PushPreferencesUiState,
+    onRetry: () -> Unit,
+    onToggleMaster: (Boolean) -> Unit,
+    onToggleType: (String, Boolean) -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("account_push_notifications_card"),
+        shape = RoundedCornerShape(20.dp),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = strings.pushSectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (uiState.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .testTag("push_prefs_saving_indicator"),
+                        strokeWidth = 2.dp,
+                        color = colorScheme.primary,
+                    )
+                }
+            }
+
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .testTag("push_prefs_loading"),
+                            strokeWidth = 2.dp,
+                            color = colorScheme.primary,
+                        )
+                    }
+                }
+
+                uiState.loadError != null -> {
+                    CleanErrorBox(
+                        message = uiState.loadError,
+                        onRetry = onRetry,
+                        modifier = Modifier.testTag("push_prefs_load_error"),
+                    )
+                }
+
+                else -> {
+                    PushToggleRow(
+                        title = strings.pushMasterToggleTitle,
+                        subtitle = strings.pushMasterToggleSubtitle,
+                        checked = uiState.pushEnabled,
+                        enabled = !uiState.isSaving,
+                        onCheckedChange = onToggleMaster,
+                        testTag = "push_toggle_master",
+                    )
+
+                    HorizontalDivider(color = colorScheme.outlineVariant)
+
+                    val categoryEnabled = uiState.pushEnabled && !uiState.isSaving
+                    val categoryItems = listOf(
+                        Triple(
+                            PushNotificationTypes.EVENT_REMINDER,
+                            strings.pushTypeEventReminder,
+                            "push_toggle_event_reminder",
+                        ),
+                        Triple(
+                            PushNotificationTypes.EVENT_PUBLISHED,
+                            strings.pushTypeEventPublished,
+                            "push_toggle_event_published",
+                        ),
+                        Triple(
+                            PushNotificationTypes.EVENT_UPDATED_CRITICAL,
+                            strings.pushTypeEventUpdatedCritical,
+                            "push_toggle_event_updated_critical",
+                        ),
+                        Triple(
+                            PushNotificationTypes.EVENT_INVITATION,
+                            strings.pushTypeEventInvitation,
+                            "push_toggle_event_invitation",
+                        ),
+                        Triple(
+                            PushNotificationTypes.EVENT_CO_ORGANIZER,
+                            strings.pushTypeEventCoOrganizer,
+                            "push_toggle_event_co_organizer",
+                        ),
+                    )
+
+                    categoryItems.forEach { (typeKey, label, tag) ->
+                        PushToggleRow(
+                            title = label,
+                            subtitle = null,
+                            checked = uiState.isTypeEnabled(typeKey),
+                            enabled = categoryEnabled,
+                            onCheckedChange = { checked -> onToggleType(typeKey, checked) },
+                            testTag = tag,
+                        )
+                    }
+
+                    Text(
+                        text = strings.pushCancelledAlwaysOnNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+
+                    uiState.saveError?.let { err ->
+                        CleanErrorBox(
+                            message = err,
+                            modifier = Modifier.testTag("push_prefs_save_error"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PushToggleRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) colorScheme.onSurface else colorScheme.onSurfaceVariant,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.testTag(testTag),
         )
     }
 }

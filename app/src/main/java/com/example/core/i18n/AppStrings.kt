@@ -1701,6 +1701,21 @@ interface AppStrings {
     val businessDetailSaveCd: String
     val businessDetailUnsaveCd: String
 
+    // Push notifications (FCM)
+    val pushPermissionRationaleTitle: String
+    val pushPermissionRationaleMessage: String
+    val pushPermissionAllowButton: String
+    val pushPermissionNotNowButton: String
+    val pushSectionTitle: String
+    val pushMasterToggleTitle: String
+    val pushMasterToggleSubtitle: String
+    val pushTypeEventReminder: String
+    val pushTypeEventPublished: String
+    val pushTypeEventUpdatedCritical: String
+    val pushTypeEventInvitation: String
+    val pushTypeEventCoOrganizer: String
+    val pushCancelledAlwaysOnNote: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -3384,6 +3399,22 @@ object GujaratiStrings : AppStrings {
     override val cityModeratorsDeletedBanner = "શહેર મોડરેટર સોંપણી દૂર થઈ."
     override val businessDetailSaveCd = "વ્યવસાય સાચવો"
     override val businessDetailUnsaveCd = "સાચવેલ વ્યવસાય દૂર કરો"
+
+    // Push notifications (FCM)
+    override val pushPermissionRationaleTitle = "નોટિફિકેશન ચાલુ કરો"
+    override val pushPermissionRationaleMessage =
+        "નવા કાર્યક્રમો, રિમાઇન્ડર અને મહત્વપૂર્ણ સમાજ અપડેટ્સ સમયસર મેળવવા માટે નોટિફિકેશનની મંજૂરી આપો."
+    override val pushPermissionAllowButton = "મંજૂરી આપો"
+    override val pushPermissionNotNowButton = "અત્યારે નહીં"
+    override val pushSectionTitle = "નોટિફિકેશન"
+    override val pushMasterToggleTitle = "પુશ નોટિફિકેશન"
+    override val pushMasterToggleSubtitle = "આ ઉપકરણ પર સમાજના અપડેટ્સ મેળવો"
+    override val pushTypeEventReminder = "કાર્યક્રમ રિમાઇન્ડર"
+    override val pushTypeEventPublished = "નવા કાર્યક્રમો"
+    override val pushTypeEventUpdatedCritical = "મહત્વપૂર્ણ કાર્યક્રમ ફેરફારો"
+    override val pushTypeEventInvitation = "આમંત્રણો"
+    override val pushTypeEventCoOrganizer = "સહ-આયોજક વિનંતીઓ"
+    override val pushCancelledAlwaysOnNote = "કાર્યક્રમ રદ થવાની સૂચનાઓ હંમેશા ચાલુ રહે છે."
 }
 
 object EnglishStrings : AppStrings {
@@ -5062,6 +5093,22 @@ object EnglishStrings : AppStrings {
     override val cityModeratorsDeletedBanner = "City moderator assignment removed."
     override val businessDetailSaveCd = "Save business"
     override val businessDetailUnsaveCd = "Unsave business"
+
+    // Push notifications (FCM)
+    override val pushPermissionRationaleTitle = "Enable notifications"
+    override val pushPermissionRationaleMessage =
+        "Allow notifications to receive timely event reminders, new community events, and important updates."
+    override val pushPermissionAllowButton = "Allow"
+    override val pushPermissionNotNowButton = "Not now"
+    override val pushSectionTitle = "Notifications"
+    override val pushMasterToggleTitle = "Push notifications"
+    override val pushMasterToggleSubtitle = "Receive community alerts on this device"
+    override val pushTypeEventReminder = "Event reminders"
+    override val pushTypeEventPublished = "New events"
+    override val pushTypeEventUpdatedCritical = "Important event changes"
+    override val pushTypeEventInvitation = "Invitations"
+    override val pushTypeEventCoOrganizer = "Co-organizer requests"
+    override val pushCancelledAlwaysOnNote = "Event cancellation alerts are always delivered and cannot be muted."
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

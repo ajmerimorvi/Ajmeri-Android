@@ -101,6 +101,7 @@ fun MoreScreen(
     onOpenBrandHub: () -> Unit,
     onOpenMyBusinesses: () -> Unit = {},
     notificationsViewModel: NotificationsViewModel?,
+    openNotificationsSignal: Int = 0,
     currentThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     onDirectoryDataChanged: () -> Unit = {},
@@ -124,6 +125,13 @@ fun MoreScreen(
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var canSuggestRelationship by remember(userProfile.id, userProfile.role) { mutableStateOf(false) }
     var suggestFormInstance by rememberSaveable { mutableStateOf(0) }
+
+    LaunchedEffect(openNotificationsSignal) {
+        if (openNotificationsSignal > 0) {
+            notificationsViewModel?.refresh()
+            activeDestination = MoreDestination.NOTIFICATIONS
+        }
+    }
 
     val superAdminRepository = remember { SuperAdminRepository() }
     LaunchedEffect(userProfile.id, userProfile.role) {

@@ -1,5 +1,9 @@
 package com.example.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +36,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -38,12 +45,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -61,6 +70,10 @@ import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
 import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.LanguageViewModel
+import com.example.core.preferences.PushPreferences
+import com.example.core.push.PushNotificationHelper
+import com.example.core.push.PushNotificationsRepository
+import com.example.core.push.PushTapDestination
 import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
@@ -68,11 +81,15 @@ import com.example.feature.business.BusinessScreen
 import com.example.feature.business.BusinessViewModel
 import com.example.feature.business.MyBusinessesScreen
 import com.example.feature.directory.DirectoryScreen
+import com.example.feature.events.EventDetailScreen
+import com.example.feature.events.EventDetailUiState
 import com.example.feature.events.EventsScreen
+import com.example.feature.events.EventsViewModel
 import com.example.feature.more.MoreScreen
 import com.example.feature.more.NotificationsViewModel
 import com.example.feature.synnera.SynneraBrandHubScreen
 import com.example.feature.synnera.SynneraPlacementViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun AjmeriApp(
@@ -81,6 +98,8 @@ fun AjmeriApp(
     isDarkTheme: Boolean = false,
     isThemeReady: Boolean = true,
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
+    pendingPushTap: PushTapDestination? = null,
+    onConsumePushTap: () -> Unit = {},
     languageViewModel: LanguageViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
@@ -88,13 +107,45 @@ fun AjmeriApp(
     val currentLanguage by languageViewModel.language.collectAsStateWithLifecycle()
     val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
     val appStrings = stringsFor(currentLanguage)
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val pushRepository = remember { PushNotificationsRepository() }
+    val pushPreferences = remember(context) { PushPreferences(context.applicationContext) }
 
     var showLoginScreen by rememberSaveable { mutableStateOf(false) }
+    var showPushPermissionRationale by rememberSaveable { mutableStateOf(false) }
 
-    // Whenever login succeeds, close the login overlay so the user lands on Directory as signed-in.
-    LaunchedEffect(sessionState) {
-        if (sessionState is AuthSessionState.Authenticated) {
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            coroutineScope.launch {
+                val token = PushNotificationHelper.fetchCurrentFcmToken()
+                if (!token.isNullOrBlank()) {
+                    pushRepository.registerDevice(token)
+                }
+            }
+        }
+    }
+
+    // Whenever login succeeds, close the login overlay, register FCM token, and on Android 13+
+    // ask for POST_NOTIFICATIONS once with a short explanation (never at first launch / guest).
+    val authenticatedProfileId = (sessionState as? AuthSessionState.Authenticated)?.profile?.id
+    LaunchedEffect(authenticatedProfileId) {
+        if (authenticatedProfileId != null) {
             showLoginScreen = false
+            val token = PushNotificationHelper.fetchCurrentFcmToken()
+            if (!token.isNullOrBlank()) {
+                pushRepository.registerDevice(token)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !PushNotificationHelper.hasNotificationPermission(context) &&
+                !pushPreferences.hasPromptedNotificationPermission()
+            ) {
+                showPushPermissionRationale = true
+            }
+        } else {
+            showPushPermissionRationale = false
         }
     }
 
@@ -129,6 +180,8 @@ fun AjmeriApp(
                                 showLoginScreen = false
                                 authViewModel.signOut()
                             },
+                            pendingPushTap = pendingPushTap,
+                            onConsumePushTap = onConsumePushTap,
                             synneraPlacementViewModel = synneraPlacementViewModel,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -145,6 +198,51 @@ fun AjmeriApp(
                             },
                             onBackClick = { showLoginScreen = false },
                             modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    if (showPushPermissionRationale && userProfile != null) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showPushPermissionRationale = false
+                                coroutineScope.launch {
+                                    pushPreferences.markNotificationPermissionPrompted()
+                                }
+                            },
+                            modifier = Modifier.testTag("push_permission_rationale_dialog"),
+                            title = { Text(appStrings.pushPermissionRationaleTitle) },
+                            text = { Text(appStrings.pushPermissionRationaleMessage) },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        showPushPermissionRationale = false
+                                        coroutineScope.launch {
+                                            pushPreferences.markNotificationPermissionPrompted()
+                                        }
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationPermissionLauncher.launch(
+                                                Manifest.permission.POST_NOTIFICATIONS,
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("push_permission_allow_button"),
+                                ) {
+                                    Text(appStrings.pushPermissionAllowButton)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        showPushPermissionRationale = false
+                                        coroutineScope.launch {
+                                            pushPreferences.markNotificationPermissionPrompted()
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("push_permission_not_now_button"),
+                                ) {
+                                    Text(appStrings.pushPermissionNotNowButton)
+                                }
+                            },
                         )
                     }
                 }
@@ -204,6 +302,8 @@ private fun MainAppShell(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onOpenLogin: () -> Unit,
     onSignOut: () -> Unit,
+    pendingPushTap: PushTapDestination?,
+    onConsumePushTap: () -> Unit,
     synneraPlacementViewModel: SynneraPlacementViewModel,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -237,6 +337,14 @@ private fun MainAppShell(
     var directoryRefreshSignal by remember { mutableIntStateOf(0) }
     var showBrandHub by rememberSaveable { mutableStateOf(false) }
     var pendingMyBusinessesEditBanner by rememberSaveable { mutableStateOf(false) }
+    var openNotificationsSignal by remember { mutableIntStateOf(0) }
+
+    val pushEventViewModel: EventsViewModel? = if (userProfile != null) {
+        viewModel(key = "push_event_detail_${userProfile.id}")
+    } else {
+        null
+    }
+    val pushEventDetailState = pushEventViewModel?.detailState?.collectAsStateWithLifecycle()?.value
 
     val openMyBusinesses: (Boolean) -> Unit = { showEditBanner ->
         if (!isGuest) {
@@ -259,6 +367,21 @@ private fun MainAppShell(
                 restoreState = true
             }
         }
+    }
+
+    // Handle push notification taps (cold start & onNewIntent)
+    LaunchedEffect(pendingPushTap?.tapId, userProfile?.id) {
+        val tap = pendingPushTap ?: return@LaunchedEffect
+        if (userProfile == null) return@LaunchedEffect
+        val targetEventId = tap.eventId?.trim()?.takeIf { it.isNotEmpty() }
+        if (targetEventId != null) {
+            pushEventViewModel?.openEventDetail(targetEventId)
+        } else {
+            notificationsViewModel?.refresh()
+            openNotificationsSignal++
+            onSelectTab(AjmeriTab.MORE)
+        }
+        onConsumePushTap()
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -364,6 +487,7 @@ private fun MainAppShell(
                                 onOpenBrandHub = { showBrandHub = true },
                                 onOpenMyBusinesses = { openMyBusinesses(false) },
                                 notificationsViewModel = notificationsViewModel,
+                                openNotificationsSignal = openNotificationsSignal,
                                 onDirectoryDataChanged = { directoryRefreshSignal++ },
                             )
                         }
@@ -376,6 +500,24 @@ private fun MainAppShell(
             SynneraBrandHubScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = { showBrandHub = false },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        if (pushEventViewModel != null &&
+            pushEventDetailState != null &&
+            pushEventDetailState !is EventDetailUiState.Closed
+        ) {
+            EventDetailScreen(
+                detailState = pushEventDetailState,
+                currentLanguage = currentLanguage,
+                onBackClick = pushEventViewModel::closeEventDetail,
+                onRetryClick = pushEventViewModel::retryEventDetail,
+                onRsvpResponseSelected = pushEventViewModel::onRsvpResponseSelected,
+                onRsvpGuestsDelta = pushEventViewModel::onRsvpGuestsDelta,
+                onRsvpNoteChanged = pushEventViewModel::onRsvpNoteChanged,
+                onSaveRsvp = pushEventViewModel::saveRsvp,
+                onClearRsvp = pushEventViewModel::clearRsvp,
                 modifier = Modifier.fillMaxSize(),
             )
         }
