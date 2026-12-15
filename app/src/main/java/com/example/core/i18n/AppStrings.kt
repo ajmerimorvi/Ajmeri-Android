@@ -1715,6 +1715,7 @@ interface AppStrings {
     val pushTypeEventInvitation: String
     val pushTypeEventCoOrganizer: String
     val pushCancelledAlwaysOnNote: String
+    val errorLoginOriginNotAllowed: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -3415,6 +3416,8 @@ object GujaratiStrings : AppStrings {
     override val pushTypeEventInvitation = "આમંત્રણો"
     override val pushTypeEventCoOrganizer = "સહ-આયોજક વિનંતીઓ"
     override val pushCancelledAlwaysOnNote = "કાર્યક્રમ રદ થવાની સૂચનાઓ હંમેશા ચાલુ રહે છે."
+    override val errorLoginOriginNotAllowed =
+        "આ એપ વર્ઝનમાંથી લૉગિન ઉપલબ્ધ નથી. કૃપા કરીને એપ અપડેટ કરો અથવા એડમિનનો સંપર્ક કરો."
 }
 
 object EnglishStrings : AppStrings {
@@ -5109,6 +5112,8 @@ object EnglishStrings : AppStrings {
     override val pushTypeEventInvitation = "Invitations"
     override val pushTypeEventCoOrganizer = "Co-organizer requests"
     override val pushCancelledAlwaysOnNote = "Event cancellation alerts are always delivered and cannot be muted."
+    override val errorLoginOriginNotAllowed =
+        "Login is not available from this app version. Please update the app or contact the admin."
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

@@ -9,9 +9,12 @@ import com.example.core.model.UserRole
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.from
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -21,6 +24,11 @@ import kotlinx.serialization.json.put
 class SupabaseNotConfiguredException : IllegalStateException("Supabase placeholders are not configured.")
 
 class ProfileRoleVerificationException(message: String) : IllegalStateException(message)
+
+class LoginOriginNotAllowedException : IllegalStateException("Origin not allowed.")
+
+internal fun isOriginNotAllowedError(statusCode: Int, text: String?): Boolean =
+    statusCode == 403 && text?.contains("Origin not allowed", ignoreCase = true) == true
 
 @Serializable
 private data class LoginWithIdentifierResponse(
@@ -43,13 +51,24 @@ class AuthRepository(
         ensureConfigured()
         val supabase = clientProvider()
 
-        val response = supabase.functions.invoke(
-            function = EDGE_FUNCTION_LOGIN_IDENTIFIER,
-            body = buildJsonObject {
-                put("identifier", identifier.trim())
-                put("password", password)
-            },
-        )
+        val response = try {
+            supabase.functions.invoke(
+                function = EDGE_FUNCTION_LOGIN_IDENTIFIER,
+                body = buildJsonObject {
+                    put("identifier", identifier.trim())
+                    put("password", password)
+                },
+                headers = Headers.build {
+                    append(HttpHeaders.Origin, SupabaseConfig.LOGIN_ALLOWED_ORIGIN)
+                },
+            )
+        } catch (rest: RestException) {
+            val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
+            if (isOriginNotAllowedError(rest.statusCode, detail)) {
+                throw LoginOriginNotAllowedException()
+            }
+            throw rest
+        }
 
         val responseBody = response.bodyAsText()
         val payload = runCatching {
@@ -57,6 +76,9 @@ class AuthRepository(
         }.getOrNull()
 
         if (!response.status.isSuccess()) {
+            if (isOriginNotAllowedError(response.status.value, responseBody)) {
+                throw LoginOriginNotAllowedException()
+            }
             val serverMessage = payload?.error ?: payload?.message
             throw IllegalStateException(serverMessage ?: "Login failed (${response.status.value})")
         }

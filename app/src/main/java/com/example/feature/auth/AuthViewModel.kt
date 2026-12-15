@@ -33,6 +33,7 @@ enum class LoginErrorType {
     EMPTY_PASSWORD,
     CONFIG_MISSING,
     PROFILE_ROLE_MISSING,
+    ORIGIN_NOT_ALLOWED,
     GENERIC,
 }
 
@@ -140,6 +141,7 @@ class AuthViewModel(
                     val mappedType = when (error) {
                         is SupabaseNotConfiguredException -> LoginErrorType.CONFIG_MISSING
                         is ProfileRoleVerificationException -> LoginErrorType.PROFILE_ROLE_MISSING
+                        is LoginOriginNotAllowedException -> LoginErrorType.ORIGIN_NOT_ALLOWED
                         else -> LoginErrorType.GENERIC
                     }
                     val detail = if (mappedType == LoginErrorType.GENERIC) {
@@ -210,5 +212,6 @@ fun LoginFormState.resolveErrorMessage(strings: AppStrings): String? = when (err
     LoginErrorType.EMPTY_PASSWORD -> strings.errorEmptyPassword
     LoginErrorType.CONFIG_MISSING -> strings.errorConfigMissing
     LoginErrorType.PROFILE_ROLE_MISSING -> strings.errorProfileRoleMissing
+    LoginErrorType.ORIGIN_NOT_ALLOWED -> strings.errorLoginOriginNotAllowed
     LoginErrorType.GENERIC -> errorDetail?.takeIf { it.isNotBlank() } ?: strings.errorLoginFailed
 }
