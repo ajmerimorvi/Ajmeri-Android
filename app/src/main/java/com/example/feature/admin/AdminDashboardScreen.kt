@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Policy
@@ -147,6 +148,7 @@ fun AdminDashboardScreen(
     onOpenSearchWords: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSynnera: () -> Unit,
+    onOpenCityModerators: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AdminDashboardViewModel = viewModel(),
 ) {
@@ -436,6 +438,18 @@ fun AdminDashboardScreen(
                                 badgeCount = 0,
                                 onClick = onOpenSubAdminAssignments,
                                 testTag = "admin_tile_assignments",
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = colorScheme.outlineVariant,
+                            )
+                            AdminActionTileRow(
+                                icon = Icons.Outlined.LocationCity,
+                                title = strings.adminTileCityModerators,
+                                subtitle = strings.adminTileCityModeratorsSubtitle,
+                                badgeCount = 0,
+                                onClick = onOpenCityModerators,
+                                testTag = "admin_tile_city_moderators",
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),

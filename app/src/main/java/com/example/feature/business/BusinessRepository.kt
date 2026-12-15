@@ -159,6 +159,34 @@ class BusinessRepository(
     }
 
     /**
+     * Calls RPC `save_business` with `p_id`.
+     */
+    suspend fun saveBusiness(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_SAVE_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `unsave_business` with `p_id`.
+     */
+    suspend fun unsaveBusiness(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_UNSAVE_BUSINESS, parameters = rpcParams)
+        Unit
+    }
+
+    /**
      * Calls RPC `create_business_listing` with `p_payload`, returning the created listing ID.
      */
     suspend fun createBusinessListing(payload: JsonObject): Result<String> = runSuspendCatching {
@@ -303,6 +331,84 @@ class BusinessRepository(
         }
 
         clientProvider().postgrest.rpc(function = RPC_SUBMIT_MY_BUSINESS_EDIT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `approve_my_business_edit` with `p_id`.
+     * Applies staged `pending_business_changes` to the public listing (admin / assigned city moderator).
+     */
+    suspend fun approveMyBusinessEdit(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_id", id.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_APPROVE_MY_BUSINESS_EDIT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `list_business_city_assignments` (no params, Super Admin only).
+     */
+    suspend fun listBusinessCityAssignments(): Result<List<BusinessCityAssignment>> = runSuspendCatching {
+        ensureConfigured()
+
+        val response = clientProvider().postgrest.rpc(function = RPC_LIST_CITY_ASSIGNMENTS)
+        val raw = response.data.trim()
+        if (raw.isEmpty() || raw == "null") return@runSuspendCatching emptyList()
+
+        val element = json.parseToJsonElement(raw)
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { json.decodeFromJsonElement<BusinessCityAssignment>(item) }.getOrNull()
+            }
+            is JsonObject -> {
+                val arrayCandidate = element["items"] ?: element["data"] ?: element["rows"]
+                if (arrayCandidate is JsonArray) {
+                    arrayCandidate.mapNotNull { item ->
+                        runCatching { json.decodeFromJsonElement<BusinessCityAssignment>(item) }.getOrNull()
+                    }
+                } else {
+                    emptyList()
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Calls RPC `save_business_city_assignment` with `p_sub_admin_id` and `p_city_key`.
+     */
+    suspend fun saveBusinessCityAssignment(
+        subAdminId: String,
+        cityKey: String,
+    ): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_sub_admin_id", subAdminId.trim())
+            put("p_city_key", cityKey.trim())
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_SAVE_CITY_ASSIGNMENT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Calls RPC `delete_business_city_assignment` with `p_id`.
+     */
+    suspend fun deleteBusinessCityAssignment(id: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val cleanId = id.trim()
+        val rpcParams = buildJsonObject {
+            val asLong = cleanId.toLongOrNull()
+            if (asLong != null) put("p_id", asLong) else put("p_id", cleanId)
+        }
+
+        clientProvider().postgrest.rpc(function = RPC_DELETE_CITY_ASSIGNMENT, parameters = rpcParams)
         Unit
     }
 
@@ -477,9 +583,15 @@ class BusinessRepository(
         private const val RPC_VERIFY_BUSINESS = "verify_business_listing"
         private const val RPC_SET_BUSINESS_STATUS = "set_business_status"
         private const val RPC_SUBMIT_MY_BUSINESS_EDIT = "submit_my_business_edit"
+        private const val RPC_APPROVE_MY_BUSINESS_EDIT = "approve_my_business_edit"
         private const val RPC_LIST_MY_BUSINESSES = "list_my_business_listings"
         private const val RPC_DELETE_MY_BUSINESS = "delete_my_business_listing"
         private const val RPC_LIST_BUSINESS_AUDIT = "list_business_listing_audit"
         private const val RPC_GET_BUSINESS_TAXONOMY = "get_business_taxonomy"
+        private const val RPC_SAVE_BUSINESS = "save_business"
+        private const val RPC_UNSAVE_BUSINESS = "unsave_business"
+        private const val RPC_LIST_CITY_ASSIGNMENTS = "list_business_city_assignments"
+        private const val RPC_SAVE_CITY_ASSIGNMENT = "save_business_city_assignment"
+        private const val RPC_DELETE_CITY_ASSIGNMENT = "delete_business_city_assignment"
     }
 }

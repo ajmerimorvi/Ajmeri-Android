@@ -6,13 +6,16 @@ import com.example.core.preferences.AppLanguage
 import com.example.feature.auth.SupabaseNotConfiguredException
 import com.example.feature.directory.localizedOrNull
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -60,41 +63,45 @@ data class NotificationItem(
 class NotificationsRepository(
     private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
 ) {
+    private val json = SupabaseClientProvider.appJson
 
     /**
-     * Reads notifications from the last 30 days ordered by `created_at` descending.
+     * Reads notifications from the last 30 days via RPC `list_my_notifications`.
      */
     suspend fun fetchRecentNotifications(): Result<List<NotificationItem>> = runSuspendCatching {
         ensureConfigured()
-        val thirtyDaysAgoIso = daysAgoUtcIsoTimestamp(LOOKBACK_DAYS)
-
-        clientProvider().from(TABLE_NOTIFICATIONS)
-            .select(Columns.raw(SELECT_COLUMNS)) {
-                filter {
-                    gte("created_at", thirtyDaysAgoIso)
-                }
-                order(column = "created_at", order = Order.DESCENDING)
+        val params = buildJsonObject {
+            put("p_days", LOOKBACK_DAYS)
+        }
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_LIST_MY_NOTIFICATIONS, parameters = params)
+            .decodeAs<JsonElement>()
+        when (element) {
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { json.decodeFromJsonElement<NotificationItem>(item) }.getOrNull()
             }
-            .decodeList<NotificationItem>()
+            else -> emptyList()
+        }
     }
 
     /**
-     * Marks a single notification as read by setting `read_at` to the current UTC timestamp.
+     * Marks a single notification as read via RPC `mark_notification_read`.
      */
     suspend fun markAsRead(notificationId: String): Result<String> = runSuspendCatching {
         ensureConfigured()
         val nowIso = currentUtcIsoTimestamp()
-        clientProvider().from(TABLE_NOTIFICATIONS)
-            .update(buildJsonObject { put("read_at", nowIso) }) {
-                filter {
-                    eq("id", notificationId.trim())
-                }
-            }
+        val params = buildJsonObject {
+            put("p_id", notificationId.trim())
+        }
+        clientProvider().postgrest.rpc(
+            function = RPC_MARK_NOTIFICATION_READ,
+            parameters = params,
+        )
         nowIso
     }
 
     /**
-     * Marks all given unread notification IDs as read in one update call.
+     * Marks all given unread notification IDs as read via RPC `mark_notifications_read`.
      */
     suspend fun markAllAsRead(unreadIds: List<String>): Result<String> = runSuspendCatching {
         ensureConfigured()
@@ -102,12 +109,18 @@ class NotificationsRepository(
         val nowIso = currentUtcIsoTimestamp()
         if (cleanIds.isEmpty()) return@runSuspendCatching nowIso
 
-        clientProvider().from(TABLE_NOTIFICATIONS)
-            .update(buildJsonObject { put("read_at", nowIso) }) {
-                filter {
-                    isIn("id", cleanIds)
-                }
-            }
+        val params = buildJsonObject {
+            put(
+                "p_ids",
+                buildJsonArray {
+                    cleanIds.forEach { add(JsonPrimitive(it)) }
+                },
+            )
+        }
+        clientProvider().postgrest.rpc(
+            function = RPC_MARK_NOTIFICATIONS_READ,
+            parameters = params,
+        )
         nowIso
     }
 
@@ -126,9 +139,9 @@ class NotificationsRepository(
     }
 
     companion object {
-        private const val TABLE_NOTIFICATIONS = "notifications"
         private const val LOOKBACK_DAYS = 30
-        private const val SELECT_COLUMNS =
-            "id, title_gu, title_en, body_gu, body_en, created_at, read_at, link_type, link_id"
+        private const val RPC_LIST_MY_NOTIFICATIONS = "list_my_notifications"
+        private const val RPC_MARK_NOTIFICATION_READ = "mark_notification_read"
+        private const val RPC_MARK_NOTIFICATIONS_READ = "mark_notifications_read"
     }
 }

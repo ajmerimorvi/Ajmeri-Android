@@ -1672,6 +1672,35 @@ interface AppStrings {
     val synneraUploadImageButton: String
     val synneraPasteImageUrlHint: String
 
+    // Business moderation parity, City moderators & Save bookmark (Prompt 3)
+    val adminBusinessOwnerChangesBanner: String
+    val adminBusinessApproveOwnerChanges: String
+    val adminBusinessApproveOwnerEditDialogTitle: String
+    val adminBusinessApproveOwnerEditDialogMessage: String
+    val adminBusinessOwnerChangesApproved: String
+    val adminBusinessChangedFieldsTitle: String
+    val adminBusinessMediaRemoved: String
+    val adminTileCityModerators: String
+    val adminTileCityModeratorsSubtitle: String
+    val cityModeratorsTitle: String
+    val cityModeratorsAddButton: String
+    val cityModeratorsAddTitle: String
+    val cityModeratorsEmpty: String
+    val cityModeratorsPickSubAdminLabel: String
+    val cityModeratorsSearchSubAdminHint: String
+    val cityModeratorsNoSubAdmins: String
+    val cityModeratorsCityLabel: String
+    val cityModeratorsCityHint: String
+    val cityModeratorsErrSubAdminRequired: String
+    val cityModeratorsErrCityRequired: String
+    val cityModeratorsSavedBanner: String
+    val cityModeratorsDeleteTitle: String
+    fun cityModeratorsDeleteMessage(name: String, city: String): String
+    val cityModeratorsDeleteButton: String
+    val cityModeratorsDeletedBanner: String
+    val businessDetailSaveCd: String
+    val businessDetailUnsaveCd: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -3323,6 +3352,38 @@ object GujaratiStrings : AppStrings {
     override val trustSetupUploadImageButton = "ફોટો અપલોડ કરો"
     override val synneraUploadImageButton = "ફોટો અપલોડ કરો"
     override val synneraPasteImageUrlHint = "અથવા સીધી https:// ઇમેજ URL પેસ્ટ કરો"
+
+    // Business moderation parity, City moderators & Save bookmark (Prompt 3)
+    override val adminBusinessOwnerChangesBanner =
+        "માલિકે મંજૂરી માટે ફેરફારો મોકલ્યા છે. તમે મંજૂર ન કરો ત્યાં સુધી જાહેર લિસ્ટિંગ યથાવત રહેશે."
+    override val adminBusinessApproveOwnerChanges = "માલિકના ફેરફારો મંજૂર કરો"
+    override val adminBusinessApproveOwnerEditDialogTitle = "માલિકના ફેરફારો મંજૂર કરવા?"
+    override val adminBusinessApproveOwnerEditDialogMessage =
+        "મોકલેલા ફેરફારો તરત જ જાહેર વ્યવસાય લિસ્ટિંગ પર લાઇવ થઈ જશે."
+    override val adminBusinessOwnerChangesApproved = "માલિકના ફેરફારો મંજૂર થઈને પ્રકાશિત થયા."
+    override val adminBusinessChangedFieldsTitle = "મોકલેલા ફેરફારો"
+    override val adminBusinessMediaRemoved = "દૂર કરેલ"
+    override val adminTileCityModerators = "શહેર મોડરેટર્સ"
+    override val adminTileCityModeratorsSubtitle = "વ્યવસાય મંજૂરી માટે સબ-એડમિનને શહેર સોંપો"
+    override val cityModeratorsTitle = "શહેર મોડરેટર્સ"
+    override val cityModeratorsAddButton = "મોડરેટર ઉમેરો"
+    override val cityModeratorsAddTitle = "શહેર મોડરેટર સોંપો"
+    override val cityModeratorsEmpty = "હજી કોઈ શહેર મોડરેટર સોંપેલ નથી."
+    override val cityModeratorsPickSubAdminLabel = "સબ-એડમિન પસંદ કરો *"
+    override val cityModeratorsSearchSubAdminHint = "સબ-એડમિન શોધો..."
+    override val cityModeratorsNoSubAdmins = "કોઈ સબ-એડમિન મળ્યો નથી."
+    override val cityModeratorsCityLabel = "શહેર *"
+    override val cityModeratorsCityHint = "દા.ત. અમદાવાદ અથવા ahmedabad"
+    override val cityModeratorsErrSubAdminRequired = "કૃપા કરીને સબ-એડમિન પસંદ કરો."
+    override val cityModeratorsErrCityRequired = "કૃપા કરીને શહેરનું નામ દાખલ કરો."
+    override val cityModeratorsSavedBanner = "શહેર મોડરેટર સોંપણી સાચવાઈ ગઈ."
+    override val cityModeratorsDeleteTitle = "સોંપણી દૂર કરવી?"
+    override fun cityModeratorsDeleteMessage(name: String, city: String) =
+        "\"$name\" માટે \"$city\" શહેરની મોડરેટર સોંપણી દૂર કરવી?"
+    override val cityModeratorsDeleteButton = "દૂર કરો"
+    override val cityModeratorsDeletedBanner = "શહેર મોડરેટર સોંપણી દૂર થઈ."
+    override val businessDetailSaveCd = "વ્યવસાય સાચવો"
+    override val businessDetailUnsaveCd = "સાચવેલ વ્યવસાય દૂર કરો"
 }
 
 object EnglishStrings : AppStrings {
@@ -4969,6 +5030,38 @@ object EnglishStrings : AppStrings {
     override val trustSetupUploadImageButton = "Upload image"
     override val synneraUploadImageButton = "Upload image"
     override val synneraPasteImageUrlHint = "Or paste direct https:// image URL"
+
+    // Business moderation parity, City moderators & Save bookmark (Prompt 3)
+    override val adminBusinessOwnerChangesBanner =
+        "Owner submitted changes for approval. The public listing stays unchanged until you approve."
+    override val adminBusinessApproveOwnerChanges = "Approve owner changes"
+    override val adminBusinessApproveOwnerEditDialogTitle = "Approve owner changes?"
+    override val adminBusinessApproveOwnerEditDialogMessage =
+        "The submitted changes will immediately go live on the public business listing."
+    override val adminBusinessOwnerChangesApproved = "Owner changes approved and published."
+    override val adminBusinessChangedFieldsTitle = "Submitted changes"
+    override val adminBusinessMediaRemoved = "Removed"
+    override val adminTileCityModerators = "City moderators"
+    override val adminTileCityModeratorsSubtitle = "Assign sub-admins to moderate businesses by city"
+    override val cityModeratorsTitle = "City moderators"
+    override val cityModeratorsAddButton = "Add moderator"
+    override val cityModeratorsAddTitle = "Assign city moderator"
+    override val cityModeratorsEmpty = "No city moderators assigned yet."
+    override val cityModeratorsPickSubAdminLabel = "Select sub-admin *"
+    override val cityModeratorsSearchSubAdminHint = "Search sub-admin..."
+    override val cityModeratorsNoSubAdmins = "No sub-admins found."
+    override val cityModeratorsCityLabel = "City *"
+    override val cityModeratorsCityHint = "e.g. ahmedabad"
+    override val cityModeratorsErrSubAdminRequired = "Please select a sub-admin."
+    override val cityModeratorsErrCityRequired = "Please enter a city."
+    override val cityModeratorsSavedBanner = "City moderator assignment saved."
+    override val cityModeratorsDeleteTitle = "Remove assignment?"
+    override fun cityModeratorsDeleteMessage(name: String, city: String) =
+        "Remove city moderator assignment for \"$name\" in \"$city\"?"
+    override val cityModeratorsDeleteButton = "Remove"
+    override val cityModeratorsDeletedBanner = "City moderator assignment removed."
+    override val businessDetailSaveCd = "Save business"
+    override val businessDetailUnsaveCd = "Unsave business"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

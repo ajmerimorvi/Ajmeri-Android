@@ -32,7 +32,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Call
@@ -115,6 +117,7 @@ fun BusinessDetailScreen(
     onTrackCall: (String) -> Unit,
     onTrackWhatsApp: (String) -> Unit,
     onToggleRecommend: () -> Unit,
+    onToggleSave: () -> Unit = {},
     onSubmitReport: (String) -> Unit,
     onResetReportState: () -> Unit,
     modifier: Modifier = Modifier,
@@ -158,6 +161,35 @@ fun BusinessDetailScreen(
                 },
                 actions = {
                     if (loadedState != null) {
+                        if (!isGuest) {
+                            IconButton(
+                                onClick = onToggleSave,
+                                enabled = !loadedState.isTogglingSave,
+                                modifier = Modifier.testTag("business_detail_save_button"),
+                            ) {
+                                if (loadedState.isTogglingSave) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colorScheme.primary,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (loadedState.hasSaved) {
+                                            Icons.Filled.Bookmark
+                                        } else {
+                                            Icons.Outlined.BookmarkBorder
+                                        },
+                                        contentDescription = if (loadedState.hasSaved) {
+                                            strings.businessDetailUnsaveCd
+                                        } else {
+                                            strings.businessDetailSaveCd
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
                         IconButton(
                             onClick = {
                                 shareFamilyText(
@@ -440,6 +472,33 @@ private fun BusinessDetailLoadedContent(
             )
         }
 
+        state.saveError?.let { err ->
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("business_detail_save_error"),
+                shape = RoundedCornerShape(14.dp),
+                color = colorScheme.errorContainer,
+                contentColor = colorScheme.onErrorContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
         // Hero Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -455,7 +514,7 @@ private fun BusinessDetailLoadedContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 BusinessLogoAvatar(
-                    logoUrl = detail.safeLogoUrl,
+                    logoUrl = detail.cardImageUrl,
                     initial = detail.avatarInitial(currentLanguage),
                     contentDescription = name,
                     size = 84.dp,

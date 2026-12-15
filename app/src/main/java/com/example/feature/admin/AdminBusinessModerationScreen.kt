@@ -2,6 +2,7 @@ package com.example.feature.admin
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Verified
@@ -58,11 +61,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
@@ -77,6 +86,12 @@ import com.example.feature.business.BusinessDetailUiState
 import com.example.feature.business.BusinessFormScreen
 import com.example.feature.business.BusinessFormViewModel
 import com.example.feature.business.BusinessViewModel
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +117,7 @@ fun AdminBusinessModerationScreen(
 
     var showEditForm by remember { mutableStateOf(false) }
     var rejectTargetId by remember { mutableStateOf<String?>(null) }
+    var approveOwnerEditTarget by remember { mutableStateOf<AdminBusinessListingItem?>(null) }
 
     if (showEditForm) {
         BusinessFormScreen(
@@ -130,6 +146,7 @@ fun AdminBusinessModerationScreen(
             onTrackCall = detailViewModel::trackCallStat,
             onTrackWhatsApp = detailViewModel::trackWhatsAppStat,
             onToggleRecommend = detailViewModel::toggleRecommend,
+            onToggleSave = detailViewModel::toggleSave,
             onSubmitReport = detailViewModel::submitReport,
             onResetReportState = detailViewModel::resetReportDialogState,
             onEditListing = { id, detail ->
@@ -238,6 +255,49 @@ fun AdminBusinessModerationScreen(
                             .testTag("admin_business_search_input"),
                     )
 
+                    uiState.successBanner?.let { banner ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_business_success_banner"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, colorScheme.primary),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = banner,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(
+                                    onClick = viewModel::clearSuccessBanner,
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = strings.accountDialogOk,
+                                        tint = colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     uiState.actionError?.let { err ->
                         CleanErrorBox(message = err)
                     }
@@ -339,6 +399,7 @@ fun AdminBusinessModerationScreen(
                                     },
                                     onVerify = { viewModel.verifyListing(item.id) },
                                     onApprove = { viewModel.setStatus(item.id, "live", null) },
+                                    onApproveOwnerChanges = { approveOwnerEditTarget = item },
                                     onArchive = { viewModel.setStatus(item.id, "archived", null) },
                                     onReject = { rejectTargetId = item.id },
                                     onMovePending = { viewModel.setStatus(item.id, "pending", null) },
@@ -373,6 +434,39 @@ fun AdminBusinessModerationScreen(
             onDismiss = { rejectTargetId = null },
         )
     }
+
+    approveOwnerEditTarget?.let { targetItem ->
+        AlertDialog(
+            onDismissRequest = { approveOwnerEditTarget = null },
+            title = { Text(strings.adminBusinessApproveOwnerEditDialogTitle) },
+            text = {
+                Text(
+                    text = "${targetItem.displayName(currentLanguage)}\n\n${strings.adminBusinessApproveOwnerEditDialogMessage}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val id = targetItem.id
+                        approveOwnerEditTarget = null
+                        viewModel.approveOwnerChanges(
+                            id = id,
+                            successMessage = strings.adminBusinessOwnerChangesApproved,
+                        )
+                    },
+                    modifier = Modifier.testTag("admin_business_approve_owner_edit_confirm"),
+                ) {
+                    Text(strings.adminBusinessApproveOwnerChanges)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { approveOwnerEditTarget = null }) {
+                    Text(strings.businessReportCancel)
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -385,6 +479,7 @@ private fun AdminBusinessModerationCard(
     onCardClick: () -> Unit,
     onVerify: () -> Unit,
     onApprove: () -> Unit,
+    onApproveOwnerChanges: () -> Unit,
     onArchive: () -> Unit,
     onReject: () -> Unit,
     onMovePending: () -> Unit,
@@ -463,6 +558,20 @@ private fun AdminBusinessModerationCard(
                     )
                 }
 
+                if (item.hasPendingEdit) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.tertiaryContainer,
+                        contentColor = colorScheme.onTertiaryContainer,
+                    ) {
+                        Text(
+                            text = strings.myBusinessesEditAwaitingPill,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+
                 if (item.isVerified == true) {
                     Surface(
                         shape = CircleShape,
@@ -516,6 +625,17 @@ private fun AdminBusinessModerationCard(
                         modifier = Modifier.padding(10.dp),
                     )
                 }
+            }
+
+            // Pending owner changes banner + changed field preview + approve button
+            val pendingChanges = item.pendingBusinessChanges
+            if (pendingChanges != null && pendingChanges.isNotEmpty()) {
+                PendingOwnerChangesSection(
+                    changes = pendingChanges,
+                    enabled = !anyBusy && !isBusy,
+                    onApproveOwnerChanges = onApproveOwnerChanges,
+                    listingId = item.id,
+                )
             }
 
             // Moderation Action Buttons
@@ -582,6 +702,181 @@ private fun AdminBusinessModerationCard(
             }
         }
     }
+}
+
+@Composable
+private fun PendingOwnerChangesSection(
+    changes: JsonObject,
+    enabled: Boolean,
+    onApproveOwnerChanges: () -> Unit,
+    listingId: String,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_business_pending_changes_$listingId"),
+        shape = RoundedCornerShape(12.dp),
+        color = colorScheme.tertiaryContainer,
+        border = BorderStroke(1.dp, colorScheme.tertiary),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PendingActions,
+                    contentDescription = null,
+                    tint = colorScheme.onTertiaryContainer,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(18.dp),
+                )
+                Text(
+                    text = strings.adminBusinessOwnerChangesBanner,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = colorScheme.onTertiaryContainer,
+                )
+            }
+
+            Text(
+                text = strings.adminBusinessChangedFieldsTitle,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colorScheme.onTertiaryContainer,
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                changes.entries.forEach { (key, value) ->
+                    val displayKey = key.replace('_', ' ')
+                    when (key) {
+                        "logo_url" -> {
+                            val url = (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf {
+                                it.startsWith("https://", ignoreCase = true) ||
+                                    it.startsWith("http://", ignoreCase = true)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "$displayKey:",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colorScheme.onTertiaryContainer,
+                                )
+                                if (url != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(url)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = displayKey,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(colorScheme.surfaceContainerLowest),
+                                    )
+                                } else {
+                                    Text(
+                                        text = strings.adminBusinessMediaRemoved,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onTertiaryContainer,
+                                    )
+                                }
+                            }
+                        }
+
+                        "photo_urls" -> {
+                            val urls = (value as? JsonArray)?.mapNotNull { elem ->
+                                (elem as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf {
+                                    it.startsWith("https://", ignoreCase = true) ||
+                                        it.startsWith("http://", ignoreCase = true)
+                                }
+                            }.orEmpty()
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "$displayKey:",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colorScheme.onTertiaryContainer,
+                                )
+                                if (urls.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        urls.forEachIndexed { idx, photoUrl ->
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(photoUrl)
+                                                    .crossfade(true)
+                                                    .build(),
+                                                contentDescription = "$displayKey ${idx + 1}",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(54.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(colorScheme.surfaceContainerLowest),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        text = strings.adminBusinessMediaRemoved,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onTertiaryContainer,
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> {
+                            val formattedValue = formatPendingFieldValue(value, strings.adminBusinessMediaRemoved)
+                            Text(
+                                text = "$displayKey: $formattedValue",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onTertiaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onApproveOwnerChanges,
+                enabled = enabled,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("admin_business_approve_owner_changes_$listingId"),
+            ) {
+                Text(strings.adminBusinessApproveOwnerChanges)
+            }
+        }
+    }
+}
+
+private fun formatPendingFieldValue(element: JsonElement, emptyFallback: String): String = when (element) {
+    is JsonNull -> emptyFallback
+    is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: emptyFallback
+    is JsonArray -> element.mapNotNull { item ->
+        when (item) {
+            is JsonPrimitive -> item.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            is JsonNull -> null
+            else -> item.toString()
+        }
+    }.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: emptyFallback
+    is JsonObject -> element.toString()
 }
 
 @Composable

@@ -45,6 +45,7 @@ private enum class AdminScreenRoute {
     SEARCH_WORDS,
     GLOBAL_SETTINGS,
     SYNNERA_ADMIN,
+    CITY_MODERATORS,
 }
 
 @Composable
@@ -212,6 +213,11 @@ fun AdminFlowScreen(
                 onOpenSynnera = {
                     if (userRole.isSuperAdmin) {
                         route = AdminScreenRoute.SYNNERA_ADMIN
+                    }
+                },
+                onOpenCityModerators = {
+                    if (userRole.isSuperAdmin) {
+                        route = AdminScreenRoute.CITY_MODERATORS
                     }
                 },
                 viewModel = dashboardViewModel,
@@ -539,6 +545,20 @@ fun AdminFlowScreen(
             if (userRole.isSuperAdmin) {
                 SynneraAdminScreen(
                     currentLanguage = currentLanguage,
+                    onBackClick = {
+                        dashboardViewModel.loadSummary()
+                        route = AdminScreenRoute.DASHBOARD
+                    },
+                    modifier = modifier,
+                )
+            } else {
+                route = AdminScreenRoute.DASHBOARD
+            }
+        }
+
+        AdminScreenRoute.CITY_MODERATORS -> {
+            if (userRole.isSuperAdmin) {
+                SuperAdminCityModeratorsScreen(
                     onBackClick = {
                         dashboardViewModel.loadSummary()
                         route = AdminScreenRoute.DASHBOARD

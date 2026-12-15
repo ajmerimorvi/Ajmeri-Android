@@ -69,6 +69,9 @@ sealed interface BusinessDetailUiState {
         val recommendCount: Int = 0,
         val isTogglingRecommend: Boolean = false,
         val recommendError: String? = null,
+        val hasSaved: Boolean = false,
+        val isTogglingSave: Boolean = false,
+        val saveError: String? = null,
         val isSubmittingReport: Boolean = false,
         val reportError: String? = null,
         val reportSubmitted: Boolean = false,
@@ -97,6 +100,7 @@ class BusinessViewModel(
     private var currentOffset: Int = 0
     private var loadedOnce: Boolean = false
     private var lastDetailIsGuest: Boolean = false
+    private val savedBusinessIds = mutableSetOf<String>()
 
     init {
         loadFirstPage()
@@ -390,11 +394,24 @@ class BusinessViewModel(
                     val ownerStats = ownerStatsDeferred?.await()?.getOrNull()
                     if (requestSeq != detailRequestSeq) return@launch
 
+                    val hasSaved = when (detail.isSaved) {
+                        true -> {
+                            savedBusinessIds.add(businessId)
+                            true
+                        }
+                        false -> {
+                            savedBusinessIds.remove(businessId)
+                            false
+                        }
+                        null -> businessId in savedBusinessIds
+                    }
+
                     _detailState.value = BusinessDetailUiState.Loaded(
                         businessId = businessId,
                         detail = detail,
                         hasRecommended = hasRecommended,
                         recommendCount = (detail.recommendCount ?: 0).coerceAtLeast(0),
+                        hasSaved = hasSaved,
                         ownerStats = ownerStats,
                         statusBanner = banner,
                     )
@@ -488,6 +505,68 @@ class BusinessViewModel(
                             current.copy(
                                 isTogglingRecommend = false,
                                 recommendError = error.toDisplayMessage(),
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    fun toggleSave() {
+        if (lastDetailIsGuest) return
+        val loaded = _detailState.value as? BusinessDetailUiState.Loaded ?: return
+        if (loaded.isTogglingSave) return
+
+        val businessId = loaded.businessId
+        val currentlySaved = loaded.hasSaved
+        val requestSeq = detailRequestSeq
+
+        viewModelScope.launch {
+            _detailState.update { current ->
+                if (current is BusinessDetailUiState.Loaded) {
+                    current.copy(isTogglingSave = true, saveError = null)
+                } else {
+                    current
+                }
+            }
+
+            val result = if (currentlySaved) {
+                repository.unsaveBusiness(businessId)
+            } else {
+                repository.saveBusiness(businessId)
+            }
+
+            if (requestSeq != detailRequestSeq) return@launch
+
+            result.fold(
+                onSuccess = {
+                    val newSaved = !currentlySaved
+                    if (newSaved) {
+                        savedBusinessIds.add(businessId)
+                    } else {
+                        savedBusinessIds.remove(businessId)
+                    }
+                    _detailState.update { current ->
+                        if (current is BusinessDetailUiState.Loaded) {
+                            current.copy(
+                                hasSaved = newSaved,
+                                isTogglingSave = false,
+                                saveError = null,
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _detailState.update { current ->
+                        if (current is BusinessDetailUiState.Loaded) {
+                            current.copy(
+                                isTogglingSave = false,
+                                saveError = error.toDisplayMessage(),
                             )
                         } else {
                             current

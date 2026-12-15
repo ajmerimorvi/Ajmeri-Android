@@ -166,6 +166,7 @@ fun BusinessScreen(
             onTrackCall = viewModel::trackCallStat,
             onTrackWhatsApp = viewModel::trackWhatsAppStat,
             onToggleRecommend = viewModel::toggleRecommend,
+            onToggleSave = viewModel::toggleSave,
             onSubmitReport = viewModel::submitReport,
             onResetReportState = viewModel::resetReportDialogState,
             isGuest = isGuest,
@@ -731,7 +732,7 @@ private fun BusinessListingCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BusinessLogoAvatar(
-                logoUrl = item.safeLogoUrl,
+                logoUrl = item.cardImageUrl,
                 initial = item.avatarInitial(currentLanguage),
                 contentDescription = name,
                 size = 40.dp,

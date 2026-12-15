@@ -154,6 +154,8 @@ data class BusinessListingItem(
     val whatsapp: String? = null,
     @SerialName("logo_url")
     val logoUrl: String? = null,
+    @SerialName("photo_urls")
+    val photoUrls: List<String>? = null,
     @SerialName("is_verified")
     val isVerified: Boolean? = null,
     @SerialName("is_emergency_24x7")
@@ -181,6 +183,32 @@ data class BusinessListingItem(
 
     val safeLogoUrl: String?
         get() = logoUrl?.trim()?.takeIf {
+            it.startsWith("https://", ignoreCase = true) ||
+                it.startsWith("http://", ignoreCase = true)
+        }
+
+    val cardImageUrl: String?
+        get() = resolveBusinessCardImageUrl(logoUrl = logoUrl, photoUrls = photoUrls)
+}
+
+/**
+ * Resolves the display image for a business card:
+ * returns `logoUrl` first if non-blank (valid http/https), else the first non-blank
+ * (valid http/https) entry in `photoUrls`, else null.
+ */
+fun resolveBusinessCardImageUrl(
+    logoUrl: String?,
+    photoUrls: List<String>?,
+): String? {
+    val cleanLogo = logoUrl?.trim()?.takeIf {
+        it.startsWith("https://", ignoreCase = true) ||
+            it.startsWith("http://", ignoreCase = true)
+    }
+    if (cleanLogo != null) return cleanLogo
+    return photoUrls.orEmpty()
+        .asSequence()
+        .map { it.trim() }
+        .firstOrNull {
             it.startsWith("https://", ignoreCase = true) ||
                 it.startsWith("http://", ignoreCase = true)
         }
@@ -262,6 +290,8 @@ data class BusinessListingDetail(
     val rejectionReason: String? = null,
     @SerialName("pending_business_changes")
     val pendingBusinessChanges: JsonObject? = null,
+    @SerialName("is_saved")
+    val isSaved: Boolean? = null,
 ) {
     fun displayName(language: AppLanguage): String =
         localizedOrNull(nameGu, nameEn, language) ?: "—"
@@ -301,6 +331,9 @@ data class BusinessListingDetail(
                     it.startsWith("http://", ignoreCase = true)
             }
         }
+
+    val cardImageUrl: String?
+        get() = resolveBusinessCardImageUrl(logoUrl = logoUrl, photoUrls = photoUrls)
 
     /** Only allow https:// map_url; if home-based without map_url, this is null so no map button shows. */
     val safeHttpsMapUrl: String?
@@ -444,7 +477,12 @@ data class AdminBusinessListingItem(
     val recommendCount: Int? = null,
     @SerialName("rejection_reason")
     val rejectionReason: String? = null,
+    @SerialName("pending_business_changes")
+    val pendingBusinessChanges: JsonObject? = null,
 ) {
+    val hasPendingEdit: Boolean
+        get() = pendingBusinessChanges != null && pendingBusinessChanges.isNotEmpty()
+
     fun displayName(language: AppLanguage): String =
         localizedOrNull(nameGu, nameEn, language) ?: "—"
 
@@ -453,6 +491,26 @@ data class AdminBusinessListingItem(
         val city = localizedOrNull(cityGu, cityEn, language)
         return listOfNotNull(area, city).takeIf { it.isNotEmpty() }?.joinToString(", ")
     }
+}
+
+/**
+ * Row returned by RPC `list_business_city_assignments` (Super Admin only).
+ */
+@Serializable
+data class BusinessCityAssignment(
+    @SerialName("id")
+    val id: JsonPrimitive? = null,
+    @SerialName("sub_admin_id")
+    val subAdminId: String? = null,
+    @SerialName("sub_admin_name")
+    val subAdminName: String? = null,
+    @SerialName("city_key")
+    val cityKey: String? = null,
+    @SerialName("created_at")
+    val createdAt: String? = null,
+) {
+    val cleanId: String
+        get() = id?.takeUnless { it is JsonNull }?.contentOrNull?.trim().orEmpty()
 }
 
 data class BusinessFormData(

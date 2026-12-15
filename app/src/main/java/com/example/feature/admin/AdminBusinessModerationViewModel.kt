@@ -25,6 +25,7 @@ data class AdminBusinessModerationUiState(
     val errorMessage: String? = null,
     val busyItemId: String? = null,
     val actionError: String? = null,
+    val successBanner: String? = null,
     val scrollResetToken: Int = 0,
 )
 
@@ -51,6 +52,10 @@ class AdminBusinessModerationViewModel(
         if (_uiState.value.selectedStatus == status) return
         _uiState.update { it.copy(selectedStatus = status, actionError = null) }
         loadFirstPage(resetScroll = true)
+    }
+
+    fun clearSuccessBanner() {
+        _uiState.update { it.copy(successBanner = null) }
     }
 
     fun onQueryChanged(newQuery: String) {
@@ -110,10 +115,27 @@ class AdminBusinessModerationViewModel(
 
             result.fold(
                 onSuccess = { page ->
+                    // Ensure live listings with pending_business_changes always appear under Pending
+                    val combinedPage = if (snapshot.selectedStatus == AdminBusinessStatusFilter.PENDING) {
+                        val livePendingEdits = repository.listBusinessListingsAdmin(
+                            status = AdminBusinessStatusFilter.LIVE.rpcValue,
+                            query = snapshot.query,
+                            offset = 0,
+                            limit = BusinessRepository.ADMIN_PAGE_SIZE,
+                        ).getOrNull().orEmpty().filter { it.hasPendingEdit }
+                        if (seq != requestSeq) return@launch
+                        val seenIds = HashSet<String>()
+                        (page + livePendingEdits).filter { item ->
+                            val id = item.id.takeIf(String::isNotBlank)
+                            id == null || seenIds.add(id)
+                        }
+                    } else {
+                        page
+                    }
                     currentOffset = page.size
                     _uiState.update {
                         it.copy(
-                            listings = page,
+                            listings = combinedPage,
                             isLoadingInitial = false,
                             hasMore = page.size >= BusinessRepository.ADMIN_PAGE_SIZE,
                             errorMessage = null,
@@ -217,6 +239,36 @@ class AdminBusinessModerationViewModel(
             result.fold(
                 onSuccess = {
                     _uiState.update { it.copy(busyItemId = null) }
+                    loadFirstPage()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            busyItemId = null,
+                            actionError = formatCleanSupabaseError(err),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun approveOwnerChanges(
+        id: String,
+        successMessage: String,
+    ) {
+        if (_uiState.value.busyItemId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyItemId = id, actionError = null, successBanner = null) }
+            val result = repository.approveMyBusinessEdit(id)
+            result.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            busyItemId = null,
+                            successBanner = successMessage,
+                        )
+                    }
                     loadFirstPage()
                 },
                 onFailure = { err ->
