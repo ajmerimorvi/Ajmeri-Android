@@ -59,6 +59,14 @@ data class AdminPersonDetailUiState(
     val accountLinks: List<PersonAccountLinkItem> = emptyList(),
     val accountsError: String? = null,
     val accountsActionBusy: Boolean = false,
+    // Delete person dialog (Super Admin only)
+    val showDeleteDialog: Boolean = false,
+    val deleteImpactLoading: Boolean = false,
+    val deleteImpact: PersonDeleteImpact? = null,
+    val deleteImpactError: String? = null,
+    val deleteReason: String = "",
+    val isDeletingPerson: Boolean = false,
+    val deleteSubmitError: String? = null,
 )
 
 class AdminPersonDetailViewModel(
@@ -258,6 +266,118 @@ class AdminPersonDetailViewModel(
                             isPhotoBusy = false,
                             photoBusyMessage = null,
                             photoError = formatPhotoUploadError(error, strings),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // ---- Delete Person (Super Admin only) ----
+
+    fun openDeleteDialog() {
+        val personId = _uiState.value.person.id
+        if (personId.isBlank()) return
+        _uiState.update {
+            it.copy(
+                showDeleteDialog = true,
+                deleteImpactLoading = true,
+                deleteImpact = null,
+                deleteImpactError = null,
+                deleteReason = "",
+                isDeletingPerson = false,
+                deleteSubmitError = null,
+            )
+        }
+        loadDeleteImpact(personId)
+    }
+
+    fun retryDeleteImpact() {
+        val personId = _uiState.value.person.id
+        if (personId.isBlank() || _uiState.value.deleteImpactLoading) return
+        _uiState.update {
+            it.copy(
+                deleteImpactLoading = true,
+                deleteImpactError = null,
+                deleteSubmitError = null,
+            )
+        }
+        loadDeleteImpact(personId)
+    }
+
+    private fun loadDeleteImpact(personId: String) {
+        viewModelScope.launch {
+            repository.getPersonDeleteImpact(personId).fold(
+                onSuccess = { impact ->
+                    _uiState.update {
+                        it.copy(
+                            deleteImpactLoading = false,
+                            deleteImpact = impact,
+                            deleteImpactError = null,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            deleteImpactLoading = false,
+                            deleteImpact = null,
+                            deleteImpactError = formatCleanSupabaseError(error),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun dismissDeleteDialog() {
+        if (_uiState.value.isDeletingPerson) return
+        _uiState.update {
+            it.copy(
+                showDeleteDialog = false,
+                deleteImpactError = null,
+                deleteSubmitError = null,
+            )
+        }
+    }
+
+    fun onDeleteReasonChanged(reason: String) {
+        _uiState.update {
+            it.copy(
+                deleteReason = reason.take(300),
+                deleteSubmitError = null,
+            )
+        }
+    }
+
+    fun confirmDeletePerson(onDeleted: () -> Unit) {
+        val state = _uiState.value
+        if (state.isDeletingPerson || state.deleteImpactLoading) return
+        if (!canConfirmPersonDelete(state.deleteImpact, state.deleteReason)) return
+        val personId = state.person.id
+        if (personId.isBlank()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDeletingPerson = true, deleteSubmitError = null) }
+            repository.deletePerson(
+                personId = personId,
+                reason = state.deleteReason.trim(),
+            ).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isDeletingPerson = false,
+                            showDeleteDialog = false,
+                            deleteSubmitError = null,
+                        )
+                    }
+                    onDeleted()
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isDeletingPerson = false,
+                            deleteSubmitError = formatCleanSupabaseError(error),
                         )
                     }
                 },

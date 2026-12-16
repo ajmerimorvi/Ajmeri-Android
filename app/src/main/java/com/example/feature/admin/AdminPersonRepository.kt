@@ -244,6 +244,64 @@ class AdminPersonRepository(
         clientProvider().postgrest.rpc(function = RPC_MANAGE_PERSON_ACCOUNT_LINK, parameters = params)
     }
 
+    suspend fun getPersonDeleteImpact(personId: String): Result<PersonDeleteImpact> = runSuspendCatching {
+        ensureConfigured()
+        val params = buildJsonObject {
+            put("p_person_id", personId)
+        }
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_PERSON_DELETE_IMPACT, parameters = params)
+            .decodeAs<JsonElement>()
+        parsePersonDeleteImpact(element)
+    }
+
+    suspend fun deletePerson(personId: String, reason: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+        val params = buildJsonObject {
+            put("p_person_id", personId)
+            put("p_reason", reason.trim())
+        }
+        clientProvider().postgrest.rpc(function = RPC_DELETE_PERSON, parameters = params)
+    }
+
+    suspend fun listDeletedPersons(
+        search: String? = null,
+        offset: Int = 0,
+        limit: Int = DELETED_PERSONS_PAGE_SIZE,
+    ): Result<List<DeletedPerson>> = runSuspendCatching {
+        ensureConfigured()
+        val trimmed = search?.trim()?.takeIf { it.isNotEmpty() }
+        val params = buildJsonObject {
+            if (trimmed == null) put("p_search", JsonNull) else put("p_search", trimmed)
+            put("p_limit", limit)
+            put("p_offset", offset)
+        }
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_LIST_DELETED_PERSONS, parameters = params)
+            .decodeAs<JsonElement>()
+        decodeLenientList<DeletedPerson>(element)
+    }
+
+    suspend fun restoreDeletedPerson(personId: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+        val params = buildJsonObject {
+            put("p_person_id", personId)
+        }
+        clientProvider().postgrest.rpc(function = RPC_RESTORE_DELETED_PERSON, parameters = params)
+    }
+
+    suspend fun permanentlyDeletePerson(
+        personId: String,
+        confirm: String = "DELETE",
+    ): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+        val params = buildJsonObject {
+            put("p_person_id", personId)
+            put("p_confirm", confirm)
+        }
+        clientProvider().postgrest.rpc(function = RPC_PERMANENTLY_DELETE_PERSON, parameters = params)
+    }
+
     private fun ensureConfigured() {
         if (!SupabaseConfig.isConfigured) {
             throw SupabaseNotConfiguredException()
@@ -262,6 +320,7 @@ class AdminPersonRepository(
         const val PERSON_LIST_LIMIT = 150
         const val FAMILY_PICKER_LIMIT = 200
         const val PROFILE_PICKER_LIMIT = 150
+        const val DELETED_PERSONS_PAGE_SIZE = 30
 
         private const val RPC_LIST_PERSONS = "list_persons_for_management"
         private const val RPC_LIST_FAMILIES_FOR_PERSON = "list_family_records_for_person_management"
@@ -277,5 +336,10 @@ class AdminPersonRepository(
         private const val RPC_LIST_PERSON_ACCOUNT_LINKS = "list_person_account_links_for_management"
         private const val RPC_LIST_ACTIVE_PROFILES = "list_active_profiles_for_person_link"
         private const val RPC_MANAGE_PERSON_ACCOUNT_LINK = "manage_person_account_link"
+        private const val RPC_PERSON_DELETE_IMPACT = "person_delete_impact"
+        private const val RPC_DELETE_PERSON = "delete_person"
+        private const val RPC_LIST_DELETED_PERSONS = "list_deleted_persons"
+        private const val RPC_RESTORE_DELETED_PERSON = "restore_deleted_person"
+        private const val RPC_PERMANENTLY_DELETE_PERSON = "permanently_delete_person"
     }
 }

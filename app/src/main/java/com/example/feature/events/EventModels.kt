@@ -1,6 +1,7 @@
 package com.example.feature.events
 
 import com.example.core.i18n.AppStrings
+import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.feature.directory.localizedOrNull
 import kotlinx.serialization.SerialName
@@ -302,6 +303,17 @@ enum class EventAudienceScope(val rpcValue: String) {
         fun fromRpcValue(raw: String?): EventAudienceScope =
             entries.firstOrNull { it.rpcValue.equals(raw?.trim(), ignoreCase = true) } ?: FAMILY
     }
+}
+
+/**
+ * Returns the event audience scopes selectable when creating an event for [role].
+ * [EventAudienceScope.COMMUNITY] is restricted to Super Admin only; Sub Admin and Member
+ * receive only [EventAudienceScope.FAMILY] and [EventAudienceScope.SELECTED].
+ */
+fun availableAudienceScopes(role: UserRole): List<EventAudienceScope> = if (role.isSuperAdmin) {
+    listOf(EventAudienceScope.FAMILY, EventAudienceScope.SELECTED, EventAudienceScope.COMMUNITY)
+} else {
+    listOf(EventAudienceScope.FAMILY, EventAudienceScope.SELECTED)
 }
 
 @Serializable

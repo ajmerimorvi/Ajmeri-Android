@@ -24,9 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,12 +55,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.media.isValidHttpsPhotoUrl
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
@@ -84,13 +94,27 @@ fun AdminArchiveBinScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
-    val tabs = ArchiveBinTab.entries
+    val tabs = remember(userRole) {
+        if (userRole.isSuperAdmin) {
+            listOf(ArchiveBinTab.ARCHIVED, ArchiveBinTab.RECYCLE_BIN, ArchiveBinTab.DELETED_PERSONS)
+        } else {
+            listOf(ArchiveBinTab.ARCHIVED, ArchiveBinTab.RECYCLE_BIN)
+        }
+    }
 
     var deleteForeverTarget by remember { mutableStateOf<RecycleBinFamilyItem?>(null) }
     var deleteConfirmInput by remember { mutableStateOf("") }
+    var deletePersonTarget by remember { mutableStateOf<DeletedPerson?>(null) }
+    var deletePersonConfirmInput by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
+    }
+
+    LaunchedEffect(userRole) {
+        if (!userRole.isSuperAdmin && uiState.selectedTab == ArchiveBinTab.DELETED_PERSONS) {
+            viewModel.onTabSelected(ArchiveBinTab.ARCHIVED)
+        }
     }
 
     if (deleteForeverTarget != null) {
@@ -150,6 +174,67 @@ fun AdminArchiveBinScreen(
         )
     }
 
+    if (deletePersonTarget != null) {
+        val target = deletePersonTarget!!
+        val canConfirm = canConfirmPermanentDelete(deletePersonConfirmInput)
+        AlertDialog(
+            onDismissRequest = {
+                deletePersonTarget = null
+                deletePersonConfirmInput = ""
+            },
+            title = { Text(strings.adminDeleteForeverTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(strings.deletedPersonDeleteForeverMessage)
+                    OutlinedTextField(
+                        value = deletePersonConfirmInput,
+                        onValueChange = { deletePersonConfirmInput = it },
+                        placeholder = { Text(strings.adminDeleteForeverPlaceholder) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("deleted_person_forever_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val id = target.id
+                        deletePersonTarget = null
+                        deletePersonConfirmInput = ""
+                        if (!id.isNullOrBlank()) {
+                            viewModel.permanentlyDeletePerson(
+                                personId = id,
+                                deletedBanner = strings.deletedPeoplePermDeletedBanner,
+                                onMutated = onDirectoryMutated,
+                            )
+                        }
+                    },
+                    enabled = canConfirm,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.error,
+                        contentColor = colorScheme.onError,
+                    ),
+                    modifier = Modifier.testTag("deleted_person_forever_confirm"),
+                ) {
+                    Text(strings.adminDeleteForeverButton)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deletePersonTarget = null
+                        deletePersonConfirmInput = ""
+                    },
+                    modifier = Modifier.testTag("deleted_person_forever_cancel"),
+                ) {
+                    Text(strings.trustAidConfirmDialogCancel)
+                }
+            },
+        )
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -188,6 +273,7 @@ fun AdminArchiveBinScreen(
                             title = when (tab) {
                                 ArchiveBinTab.ARCHIVED -> strings.archiveTabArchived
                                 ArchiveBinTab.RECYCLE_BIN -> strings.archiveTabRecycleBin
+                                ArchiveBinTab.DELETED_PERSONS -> strings.archiveTabDeletedPeople
                             },
                             testTag = "archive_tab_${tab.name.lowercase()}",
                         )
@@ -233,6 +319,34 @@ fun AdminArchiveBinScreen(
                         .widthIn(max = 720.dp)
                         .fillMaxSize(),
                 )
+
+                ArchiveBinTab.DELETED_PERSONS -> {
+                    if (userRole.isSuperAdmin) {
+                        DeletedPeopleListTab(
+                            state = uiState.deletedPersons,
+                            listState = viewModel.deletedPersonsListState,
+                            currentLanguage = currentLanguage,
+                            onSearchChanged = viewModel::onDeletedPersonsSearchChanged,
+                            onDismissBanner = viewModel::clearDeletedPersonsBanner,
+                            onRetry = { viewModel.loadDeletedPersonsFirstPage() },
+                            onLoadMore = viewModel::loadMoreDeletedPersons,
+                            onRestore = { id ->
+                                viewModel.restoreDeletedPerson(
+                                    personId = id,
+                                    restoredBanner = strings.deletedPeopleRestoredBanner,
+                                    onMutated = onDirectoryMutated,
+                                )
+                            },
+                            onRequestDeleteForever = { item ->
+                                deletePersonConfirmInput = ""
+                                deletePersonTarget = item
+                            },
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxSize(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -601,6 +715,322 @@ private fun RecycleBinListTab(
                                 loadingTestTag = "bin_loading_footer",
                                 errorTestTag = "bin_error_footer",
                                 retryTestTag = "bin_retry_button",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeletedPeopleListTab(
+    state: DeletedPersonsTabState,
+    listState: LazyListState,
+    currentLanguage: AppLanguage,
+    onSearchChanged: (String) -> Unit,
+    onDismissBanner: () -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onRestore: (String) -> Unit,
+    onRequestDeleteForever: (DeletedPerson) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = state.searchQuery,
+            onValueChange = onSearchChanged,
+            placeholder = {
+                Text(
+                    text = strings.deletedPeopleSearchPlaceholder,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            trailingIcon = {
+                if (state.searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchChanged("") },
+                        modifier = Modifier.testTag("deleted_people_clear_search"),
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = strings.directoryClearSearchCd)
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .testTag("deleted_people_search"),
+        )
+
+        if (!state.bannerMessage.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .testTag("deleted_people_banner"),
+                shape = RoundedCornerShape(14.dp),
+                color = colorScheme.primaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                    )
+                    Text(
+                        text = state.bannerMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = onDismissBanner,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = strings.directoryClearSearchCd,
+                            tint = colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.actionError != null) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                CleanErrorBox(message = state.actionError, onRetry = null)
+            }
+        }
+
+        when {
+            state.isLoadingInitial && state.items.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colorScheme.primary)
+                }
+            }
+
+            state.errorMessage != null && state.items.isEmpty() -> {
+                Box(modifier = Modifier.padding(20.dp)) {
+                    CleanErrorBox(
+                        message = state.errorMessage,
+                        onRetry = onRetry,
+                        modifier = Modifier.testTag("deleted_people_error"),
+                    )
+                }
+            }
+
+            state.items.isEmpty() -> {
+                MoreStatusView(
+                    icon = Icons.Outlined.DeleteOutline,
+                    title = strings.deletedPeopleEmptyMessage,
+                    message = strings.deletedPeopleEmptyMessage,
+                    actionLabel = null,
+                    onAction = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            else -> {
+                LoadMoreOnScroll(
+                    listState = listState,
+                    enabled = state.hasMore && !state.isLoadingInitial && !state.isLoadingMore,
+                    hasError = state.errorMessage != null,
+                    onLoadMore = onLoadMore,
+                )
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .testTag("deleted_people_list"),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    itemsIndexed(
+                        items = state.items,
+                        key = { index, item -> item.id?.takeIf(String::isNotBlank) ?: "deleted_person_$index" },
+                    ) { index, item ->
+                        val isBusy = state.busyPersonId != null && state.busyPersonId == item.id
+                        val deletedText = formatShortDate(item.deletedAt, currentLanguage)
+                        val displayName = item.fullNameFor(currentLanguage)
+                        val initial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                        val safePhotoUrl = item.photoUrl?.trim()?.takeIf { isValidHttpsPhotoUrl(it) }
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("deleted_person_card_$index"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = CircleShape,
+                                        color = colorScheme.primaryContainer,
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (safePhotoUrl != null) {
+                                                AsyncImage(
+                                                    model = ImageRequest.Builder(context)
+                                                        .data(safePhotoUrl)
+                                                        .crossfade(true)
+                                                        .build(),
+                                                    contentDescription = displayName,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clip(CircleShape),
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = initial,
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = colorScheme.onPrimaryContainer,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Text(
+                                        text = displayName,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+
+                                    item.personCode?.trim()?.takeIf { it.isNotEmpty() }?.let { code ->
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = colorScheme.errorContainer,
+                                            contentColor = colorScheme.onErrorContainer,
+                                        ) {
+                                            Text(
+                                                text = code,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (deletedText != null) {
+                                    Text(
+                                        text = String.format(
+                                            Locale.getDefault(),
+                                            strings.binDeletedAtFormat,
+                                            deletedText,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                item.deletionReason?.trim()?.takeIf { it.isNotEmpty() }?.let { reason ->
+                                    Text(
+                                        text = String.format(
+                                            Locale.getDefault(),
+                                            strings.deletedPeopleReasonFormat,
+                                            reason,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = { item.id?.let(onRestore) },
+                                        enabled = state.busyPersonId == null && !item.id.isNullOrBlank(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .testTag("deleted_person_restore_button_$index"),
+                                    ) {
+                                        if (isBusy) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Restore,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
+                                        Text(strings.adminRestoreButton)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { onRequestDeleteForever(item) },
+                                        enabled = state.busyPersonId == null && !item.id.isNullOrBlank(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, colorScheme.error),
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .testTag("deleted_person_forever_button_$index"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteForever,
+                                            contentDescription = null,
+                                            tint = colorScheme.error,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = strings.adminDeleteForeverButton,
+                                            color = colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.isLoadingMore || state.errorMessage != null) {
+                        item(key = "deleted_people_pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = state.isLoadingMore,
+                                errorMessage = state.errorMessage,
+                                onRetry = onLoadMore,
+                                loadingTestTag = "deleted_people_loading_footer",
+                                errorTestTag = "deleted_people_error_footer",
+                                retryTestTag = "deleted_people_retry_button",
                             )
                         }
                     }

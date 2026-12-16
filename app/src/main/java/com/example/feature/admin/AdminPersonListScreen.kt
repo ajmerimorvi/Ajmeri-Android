@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.Info
@@ -79,6 +80,8 @@ fun AdminPersonListScreen(
     onAddPersonClick: () -> Unit,
     onPersonClick: (ManagedPerson) -> Unit,
     modifier: Modifier = Modifier,
+    bannerMessage: String? = null,
+    onDismissBanner: () -> Unit = {},
     viewModel: AdminPersonListViewModel = viewModel(key = "admin_person_list_vm"),
 ) {
     BackHandler(onBack = onBackClick)
@@ -179,6 +182,50 @@ fun AdminPersonListScreen(
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                         .testTag("person_list_search"),
                 )
+
+                if (!bannerMessage.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp)
+                            .testTag("person_list_banner"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = colorScheme.primaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                            )
+                            Text(
+                                text = bannerMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = onDismissBanner,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .testTag("person_list_banner_dismiss"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = strings.directoryClearSearchCd,
+                                    tint = colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 when {
                     uiState.isLoading && uiState.items.isEmpty() -> {

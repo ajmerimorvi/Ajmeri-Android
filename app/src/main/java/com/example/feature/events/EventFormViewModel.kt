@@ -9,6 +9,7 @@ import com.example.core.i18n.AppStrings
 import com.example.core.media.IMAGEKIT_EVENTS_FOLDER
 import com.example.core.media.PhotoUploadService
 import com.example.core.media.formatPhotoUploadError
+import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.feature.directory.DirectoryPerson
 import com.example.feature.directory.DirectoryRepository
@@ -77,9 +78,37 @@ class EventFormViewModel(
 
     private var previewJob: Job? = null
     private var previewSeq: Long = 0L
+    private var currentUserRole: UserRole = UserRole.MEMBER
 
-    fun startCreate() {
+    fun syncUserRole(userRole: UserRole) {
+        currentUserRole = userRole
+        val state = _uiState.value
+        if (!userRole.isSuperAdmin && state.form.audienceScope == EventAudienceScope.COMMUNITY) {
+            previewJob?.cancel()
+            if (!state.isEditMode) {
+                _uiState.update {
+                    it.copy(
+                        form = it.form.copy(audienceScope = EventAudienceScope.FAMILY),
+                        audiencePreview = null,
+                        isLoadingPreview = false,
+                        previewError = null,
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        audiencePreview = null,
+                        isLoadingPreview = false,
+                        previewError = null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun startCreate(userRole: UserRole = currentUserRole) {
         previewJob?.cancel()
+        currentUserRole = userRole
         val initial = EventFormData()
         _uiState.value = EventFormUiState(
             mode = EventFormMode.Create,
@@ -88,8 +117,14 @@ class EventFormViewModel(
         )
     }
 
-    fun startEdit(eventId: String, detail: EventDetail, language: AppLanguage) {
+    fun startEdit(
+        eventId: String,
+        detail: EventDetail,
+        language: AppLanguage,
+        userRole: UserRole = currentUserRole,
+    ) {
         previewJob?.cancel()
+        currentUserRole = userRole
         val mapped = EventFormData.fromDetail(detail, language)
         _uiState.value = EventFormUiState(
             mode = EventFormMode.Edit(eventId = eventId, originalDetail = detail),
@@ -100,8 +135,24 @@ class EventFormViewModel(
     }
 
     fun updateForm(transform: (EventFormData) -> EventFormData) {
-        val prev = _uiState.value.form
-        val next = transform(prev)
+        val state = _uiState.value
+        val prev = state.form
+        val rawNext = transform(prev)
+        val next = if (
+            !state.isEditMode &&
+            rawNext.audienceScope == EventAudienceScope.COMMUNITY &&
+            !currentUserRole.isSuperAdmin
+        ) {
+            rawNext.copy(
+                audienceScope = if (prev.audienceScope != EventAudienceScope.COMMUNITY) {
+                    prev.audienceScope
+                } else {
+                    EventAudienceScope.FAMILY
+                },
+            )
+        } else {
+            rawNext
+        }
         _uiState.update {
             it.copy(
                 form = next,
@@ -207,7 +258,7 @@ class EventFormViewModel(
     private fun scheduleAudiencePreview(form: EventFormData) {
         previewJob?.cancel()
         val ready = when (form.audienceScope) {
-            EventAudienceScope.COMMUNITY -> true
+            EventAudienceScope.COMMUNITY -> currentUserRole.isSuperAdmin
             EventAudienceScope.FAMILY -> !form.familyId.isNullOrBlank()
             EventAudienceScope.SELECTED -> form.targets.isNotEmpty()
         }
@@ -396,7 +447,9 @@ class EventFormViewModel(
                 EventAudienceScope.SELECTED -> {
                     if (form.targets.isEmpty()) return EventFormValidationError.TARGETS_REQUIRED
                 }
-                EventAudienceScope.COMMUNITY -> Unit
+                EventAudienceScope.COMMUNITY -> {
+                    if (!currentUserRole.isSuperAdmin) return EventFormValidationError.FAMILY_REQUIRED
+                }
             }
         } else {
             if (form.audienceScope == EventAudienceScope.SELECTED && form.targets.isEmpty()) {

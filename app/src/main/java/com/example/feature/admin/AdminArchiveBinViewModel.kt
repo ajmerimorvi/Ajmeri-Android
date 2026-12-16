@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 enum class ArchiveBinTab {
     ARCHIVED,
     RECYCLE_BIN,
+    DELETED_PERSONS,
 }
 
 data class ArchivedTabState(
@@ -38,14 +40,29 @@ data class RecycleBinTabState(
     val actionError: String? = null,
 )
 
+data class DeletedPersonsTabState(
+    val items: List<DeletedPerson> = emptyList(),
+    val searchQuery: String = "",
+    val isLoadingInitial: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val errorMessage: String? = null,
+    val hasMore: Boolean = false,
+    val hasLoaded: Boolean = false,
+    val busyPersonId: String? = null,
+    val actionError: String? = null,
+    val bannerMessage: String? = null,
+)
+
 data class AdminArchiveBinUiState(
     val selectedTab: ArchiveBinTab = ArchiveBinTab.ARCHIVED,
     val archived: ArchivedTabState = ArchivedTabState(),
     val recycleBin: RecycleBinTabState = RecycleBinTabState(),
+    val deletedPersons: DeletedPersonsTabState = DeletedPersonsTabState(),
 )
 
 class AdminArchiveBinViewModel(
     private val repository: AdminRepository = AdminRepository(),
+    private val personRepository: AdminPersonRepository = AdminPersonRepository(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminArchiveBinUiState())
@@ -53,15 +70,21 @@ class AdminArchiveBinViewModel(
 
     val archivedListState: LazyListState = LazyListState()
     val binListState: LazyListState = LazyListState()
+    val deletedPersonsListState: LazyListState = LazyListState()
 
     private var archivedOffset = 0
     private var binOffset = 0
+    private var deletedPersonsOffset = 0
     private var archivedSeq = 0L
     private var binSeq = 0L
+    private var deletedPersonsSeq = 0L
     private var archivedLoadJob: Job? = null
     private var archivedLoadMoreJob: Job? = null
     private var binLoadJob: Job? = null
     private var binLoadMoreJob: Job? = null
+    private var deletedSearchJob: Job? = null
+    private var deletedLoadJob: Job? = null
+    private var deletedLoadMoreJob: Job? = null
 
     fun ensureLoaded() {
         val current = _uiState.value
@@ -82,6 +105,11 @@ class AdminArchiveBinViewModel(
             ArchiveBinTab.RECYCLE_BIN -> {
                 if (!_uiState.value.recycleBin.hasLoaded && !_uiState.value.recycleBin.isLoadingInitial) {
                     loadBinFirstPage()
+                }
+            }
+            ArchiveBinTab.DELETED_PERSONS -> {
+                if (!_uiState.value.deletedPersons.hasLoaded && !_uiState.value.deletedPersons.isLoadingInitial) {
+                    loadDeletedPersonsFirstPage()
                 }
             }
         }
@@ -390,5 +418,254 @@ class AdminArchiveBinViewModel(
                 },
             )
         }
+    }
+
+    // ---- Tab 3: Deleted People (Super Admin only) ----
+
+    fun onDeletedPersonsSearchChanged(query: String) {
+        deletedSearchJob?.cancel()
+        deletedLoadJob?.cancel()
+        deletedLoadMoreJob?.cancel()
+        deletedPersonsSeq++
+        deletedPersonsOffset = 0
+
+        _uiState.update { state ->
+            state.copy(
+                deletedPersons = state.deletedPersons.copy(
+                    searchQuery = query,
+                    isLoadingInitial = false,
+                    isLoadingMore = false,
+                    actionError = null,
+                    bannerMessage = null,
+                ),
+            )
+        }
+
+        deletedSearchJob = viewModelScope.launch {
+            delay(300L)
+            loadDeletedPersonsFirstPage(clearBanner = true)
+        }
+    }
+
+    fun clearDeletedPersonsBanner() {
+        _uiState.update { state ->
+            state.copy(
+                deletedPersons = state.deletedPersons.copy(bannerMessage = null),
+            )
+        }
+    }
+
+    fun loadDeletedPersonsFirstPage(clearBanner: Boolean = true) {
+        deletedLoadJob?.cancel()
+        deletedLoadMoreJob?.cancel()
+        val seq = ++deletedPersonsSeq
+        deletedPersonsOffset = 0
+        val query = _uiState.value.deletedPersons.searchQuery
+
+        deletedLoadJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    deletedPersons = state.deletedPersons.copy(
+                        isLoadingInitial = true,
+                        isLoadingMore = false,
+                        errorMessage = null,
+                        actionError = null,
+                        bannerMessage = if (clearBanner) null else state.deletedPersons.bannerMessage,
+                    ),
+                )
+            }
+            val result = personRepository.listDeletedPersons(
+                search = query,
+                offset = 0,
+                limit = AdminPersonRepository.DELETED_PERSONS_PAGE_SIZE,
+            )
+            if (seq != deletedPersonsSeq) return@launch
+
+            result.fold(
+                onSuccess = { page ->
+                    val uniqueItems = deduplicateDeletedPersons(emptyList(), page)
+                    deletedPersonsOffset = page.size
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                items = uniqueItems,
+                                isLoadingInitial = false,
+                                hasMore = page.size >= AdminPersonRepository.DELETED_PERSONS_PAGE_SIZE,
+                                errorMessage = null,
+                                hasLoaded = true,
+                            ),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                isLoadingInitial = false,
+                                errorMessage = formatCleanSupabaseError(error),
+                                hasLoaded = true,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun loadMoreDeletedPersons() {
+        val snapshot = _uiState.value.deletedPersons
+        if (snapshot.isLoadingInitial || snapshot.isLoadingMore || !snapshot.hasMore) return
+        val seq = deletedPersonsSeq
+        val offset = deletedPersonsOffset
+        val query = snapshot.searchQuery
+
+        deletedLoadMoreJob?.cancel()
+        deletedLoadMoreJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    deletedPersons = state.deletedPersons.copy(
+                        isLoadingMore = true,
+                        errorMessage = null,
+                    ),
+                )
+            }
+            val result = personRepository.listDeletedPersons(
+                search = query,
+                offset = offset,
+                limit = AdminPersonRepository.DELETED_PERSONS_PAGE_SIZE,
+            )
+            if (seq != deletedPersonsSeq) return@launch
+
+            result.fold(
+                onSuccess = { page ->
+                    val combined = deduplicateDeletedPersons(snapshot.items, page)
+                    deletedPersonsOffset = offset + page.size
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                items = combined,
+                                isLoadingMore = false,
+                                hasMore = page.size >= AdminPersonRepository.DELETED_PERSONS_PAGE_SIZE,
+                            ),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                isLoadingMore = false,
+                                errorMessage = formatCleanSupabaseError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun restoreDeletedPerson(
+        personId: String,
+        restoredBanner: String,
+        onMutated: () -> Unit,
+    ) {
+        if (_uiState.value.deletedPersons.busyPersonId != null) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    deletedPersons = state.deletedPersons.copy(
+                        busyPersonId = personId,
+                        actionError = null,
+                        bannerMessage = null,
+                    ),
+                )
+            }
+            val result = personRepository.restoreDeletedPerson(personId)
+            result.fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                busyPersonId = null,
+                                items = state.deletedPersons.items.filterNot { it.id == personId },
+                                bannerMessage = restoredBanner,
+                            ),
+                        )
+                    }
+                    onMutated()
+                    loadDeletedPersonsFirstPage(clearBanner = false)
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                busyPersonId = null,
+                                actionError = formatCleanSupabaseError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun permanentlyDeletePerson(
+        personId: String,
+        deletedBanner: String,
+        onMutated: () -> Unit,
+    ) {
+        if (_uiState.value.deletedPersons.busyPersonId != null) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    deletedPersons = state.deletedPersons.copy(
+                        busyPersonId = personId,
+                        actionError = null,
+                        bannerMessage = null,
+                    ),
+                )
+            }
+            val result = personRepository.permanentlyDeletePerson(
+                personId = personId,
+                confirm = "DELETE",
+            )
+            result.fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                busyPersonId = null,
+                                items = state.deletedPersons.items.filterNot { it.id == personId },
+                                bannerMessage = deletedBanner,
+                            ),
+                        )
+                    }
+                    onMutated()
+                    loadDeletedPersonsFirstPage(clearBanner = false)
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            deletedPersons = state.deletedPersons.copy(
+                                busyPersonId = null,
+                                actionError = formatCleanSupabaseError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun deduplicateDeletedPersons(
+        existing: List<DeletedPerson>,
+        incoming: List<DeletedPerson>,
+    ): List<DeletedPerson> {
+        val seen = existing.mapNotNull { it.id?.takeIf(String::isNotBlank) }.toHashSet()
+        val uniqueNew = incoming.filter { item ->
+            val id = item.id?.takeIf(String::isNotBlank)
+            id == null || seen.add(id)
+        }
+        return existing + uniqueNew
     }
 }

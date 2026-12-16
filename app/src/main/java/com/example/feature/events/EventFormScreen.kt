@@ -117,15 +117,15 @@ fun EventFormScreen(
 
     var activePicker by remember { mutableStateOf<EventPickerTarget?>(null) }
 
+    LaunchedEffect(userRole) {
+        formViewModel.syncUserRole(userRole)
+    }
+
     val availableCategories = remember {
         EventCategory.entries.filter { it != EventCategory.ALL }
     }
     val availableScopes = remember(userRole) {
-        if (userRole.isAdmin) {
-            listOf(EventAudienceScope.FAMILY, EventAudienceScope.SELECTED, EventAudienceScope.COMMUNITY)
-        } else {
-            listOf(EventAudienceScope.FAMILY, EventAudienceScope.SELECTED)
-        }
+        availableAudienceScopes(userRole)
     }
 
     Scaffold(

@@ -2,8 +2,10 @@ package com.example.feature.admin
 
 import com.example.core.i18n.AppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.feature.more.FlexibleNullableIdSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -11,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -345,3 +348,122 @@ fun personStatusDisplay(raw: String?, strings: AppStrings): String = when (raw?.
     "deceased" -> strings.personStatusDeceased
     else -> raw?.takeIf { it.isNotBlank() } ?: strings.personStatusActive
 }
+
+// --- Super Admin Person Delete & Recycle Bin Models (v1.7.0) ---
+
+@Serializable
+data class PersonDeleteImpact(
+    @Serializable(with = FlexibleNullableIdSerializer::class)
+    @SerialName("id")
+    val id: String? = null,
+    @SerialName("person_code")
+    val personCode: String? = null,
+    @SerialName("first_name_gu")
+    val firstNameGu: String? = null,
+    @SerialName("first_name_en")
+    val firstNameEn: String? = null,
+    @SerialName("middle_name_gu")
+    val middleNameGu: String? = null,
+    @SerialName("middle_name_en")
+    val middleNameEn: String? = null,
+    @SerialName("last_name_gu")
+    val lastNameGu: String? = null,
+    @SerialName("last_name_en")
+    val lastNameEn: String? = null,
+    @SerialName("status")
+    val status: String? = null,
+    @SerialName("approved_family_links")
+    val approvedFamilyLinks: Int = 0,
+    @SerialName("pending_family_links")
+    val pendingFamilyLinks: Int = 0,
+    @SerialName("approved_relationships")
+    val approvedRelationships: Int = 0,
+    @SerialName("mobile_numbers")
+    val mobileNumbers: Int = 0,
+    @SerialName("verified_accounts")
+    val verifiedAccounts: Int = 0,
+    @SerialName("owned_business_listings")
+    val ownedBusinessListings: Int = 0,
+    @SerialName("owned_active_business_listings")
+    val ownedActiveBusinessListings: Int = 0,
+    @SerialName("blockers")
+    val blockers: List<String> = emptyList(),
+    @SerialName("can_delete")
+    val canDelete: Boolean = false,
+)
+
+@Serializable
+data class DeletedPerson(
+    @Serializable(with = FlexibleNullableIdSerializer::class)
+    @SerialName("id")
+    val id: String? = null,
+    @SerialName("person_code")
+    val personCode: String? = null,
+    @SerialName("first_name_gu")
+    val firstNameGu: String? = null,
+    @SerialName("first_name_en")
+    val firstNameEn: String? = null,
+    @SerialName("middle_name_gu")
+    val middleNameGu: String? = null,
+    @SerialName("middle_name_en")
+    val middleNameEn: String? = null,
+    @SerialName("last_name_gu")
+    val lastNameGu: String? = null,
+    @SerialName("last_name_en")
+    val lastNameEn: String? = null,
+    @SerialName("photo_url")
+    val photoUrl: String? = null,
+    @SerialName("status_before_delete")
+    val statusBeforeDelete: String? = null,
+    @SerialName("deleted_at")
+    val deletedAt: String? = null,
+    @SerialName("deleted_by")
+    val deletedBy: String? = null,
+    @SerialName("deletion_reason")
+    val deletionReason: String? = null,
+) {
+    fun fullNameFor(language: AppLanguage): String {
+        val gu = listOfNotNull(
+            firstNameGu?.trim()?.takeIf { it.isNotEmpty() },
+            middleNameGu?.trim()?.takeIf { it.isNotEmpty() },
+            lastNameGu?.trim()?.takeIf { it.isNotEmpty() },
+        ).joinToString(" ")
+
+        val en = listOfNotNull(
+            firstNameEn?.trim()?.takeIf { it.isNotEmpty() },
+            middleNameEn?.trim()?.takeIf { it.isNotEmpty() },
+            lastNameEn?.trim()?.takeIf { it.isNotEmpty() },
+        ).joinToString(" ")
+
+        return when (language) {
+            AppLanguage.GUJARATI -> gu.ifBlank { en }
+            AppLanguage.ENGLISH -> en.ifBlank { gu }
+        }.ifBlank { personCode?.takeIf { it.isNotBlank() } ?: id?.takeIf { it.isNotBlank() } ?: "—" }
+    }
+}
+
+fun canConfirmPersonDelete(impact: PersonDeleteImpact?, reason: String): Boolean =
+    impact != null && impact.canDelete && reason.trim().length >= 3
+
+fun canConfirmPermanentDelete(text: String): Boolean = text == "DELETE"
+
+private val personDeleteLenientJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    coerceInputValues = true
+}
+
+fun parsePersonDeleteImpact(element: JsonElement): PersonDeleteImpact {
+    val obj = when (element) {
+        is JsonObject -> element
+        is JsonArray -> element.firstOrNull() as? JsonObject
+        else -> null
+    } ?: throw IllegalStateException("Unexpected response from person_delete_impact.")
+    return personDeleteLenientJson.decodeFromJsonElement(obj)
+}
+
+fun parsePersonDeleteImpact(rawJson: String): PersonDeleteImpact =
+    parsePersonDeleteImpact(personDeleteLenientJson.parseToJsonElement(rawJson))
+
+fun parseDeletedPersonRow(rawJson: String): DeletedPerson =
+    personDeleteLenientJson.decodeFromString(rawJson)

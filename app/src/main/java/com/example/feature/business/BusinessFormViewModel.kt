@@ -49,7 +49,6 @@ sealed interface BusinessFormMode {
     data object Create : BusinessFormMode
     data class Edit(
         val businessId: String,
-        val isAdminEdit: Boolean = false,
     ) : BusinessFormMode
 }
 
@@ -97,12 +96,11 @@ class BusinessFormViewModel(
     fun startEdit(
         businessId: String,
         detail: BusinessListingDetail,
-        isAdminEdit: Boolean = false,
     ) {
         val mapped = BusinessFormData.fromDetail(detail)
         val currentTaxonomy = _uiState.value.taxonomy
         _uiState.value = BusinessFormUiState(
-            mode = BusinessFormMode.Edit(businessId = businessId, isAdminEdit = isAdminEdit),
+            mode = BusinessFormMode.Edit(businessId = businessId),
             form = mapped,
             originalForm = mapped,
             taxonomy = currentTaxonomy,
@@ -115,7 +113,7 @@ class BusinessFormViewModel(
         val mapped = BusinessFormData.fromMyListing(item)
         val currentTaxonomy = _uiState.value.taxonomy
         _uiState.value = BusinessFormUiState(
-            mode = BusinessFormMode.Edit(businessId = businessId, isAdminEdit = false),
+            mode = BusinessFormMode.Edit(businessId = businessId),
             form = mapped,
             originalForm = mapped,
             taxonomy = currentTaxonomy,
@@ -377,13 +375,7 @@ class BusinessFormViewModel(
                         }
                         return@launch
                     }
-                    // Member owner edits stage via submit_my_business_edit;
-                    // Admin moderation retains update_business_listing untouched.
-                    val result = if (mode.isAdminEdit) {
-                        repository.updateBusinessListing(id = mode.businessId, payload = diff)
-                    } else {
-                        repository.submitMyBusinessEdit(id = mode.businessId, payload = diff)
-                    }
+                    val result = repository.submitMyBusinessEdit(id = mode.businessId, payload = diff)
                     result.fold(
                         onSuccess = {
                             _uiState.update { it.copy(isSubmitting = false) }

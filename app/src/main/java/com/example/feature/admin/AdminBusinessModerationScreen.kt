@@ -80,11 +80,8 @@ import com.example.core.ui.PaginationFooter
 import com.example.feature.business.AdminBusinessListingItem
 import com.example.feature.business.AdminBusinessStatusFilter
 import com.example.feature.business.BusinessCategoryOption
-import com.example.feature.business.BusinessDetailBanner
 import com.example.feature.business.BusinessDetailScreen
 import com.example.feature.business.BusinessDetailUiState
-import com.example.feature.business.BusinessFormScreen
-import com.example.feature.business.BusinessFormViewModel
 import com.example.feature.business.BusinessViewModel
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -101,7 +98,6 @@ fun AdminBusinessModerationScreen(
     modifier: Modifier = Modifier,
     viewModel: AdminBusinessModerationViewModel = viewModel(),
     detailViewModel: BusinessViewModel = viewModel(key = "admin_business_detail_vm"),
-    editFormViewModel: BusinessFormViewModel = viewModel(key = "admin_business_edit_vm"),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detailState by detailViewModel.detailState.collectAsStateWithLifecycle()
@@ -115,24 +111,8 @@ fun AdminBusinessModerationScreen(
         }
     }
 
-    var showEditForm by remember { mutableStateOf(false) }
     var rejectTargetId by remember { mutableStateOf<String?>(null) }
     var approveOwnerEditTarget by remember { mutableStateOf<AdminBusinessListingItem?>(null) }
-
-    if (showEditForm) {
-        BusinessFormScreen(
-            formViewModel = editFormViewModel,
-            currentLanguage = currentLanguage,
-            onBackClick = { showEditForm = false },
-            onSaved = { businessId, _ ->
-                showEditForm = false
-                viewModel.refresh()
-                detailViewModel.openListingDetail(businessId, banner = BusinessDetailBanner.UPDATED)
-            },
-            modifier = modifier,
-        )
-        return
-    }
 
     if (detailState !is BusinessDetailUiState.Closed) {
         BusinessDetailScreen(
@@ -149,10 +129,7 @@ fun AdminBusinessModerationScreen(
             onToggleSave = detailViewModel::toggleSave,
             onSubmitReport = detailViewModel::submitReport,
             onResetReportState = detailViewModel::resetReportDialogState,
-            onEditListing = { id, detail ->
-                editFormViewModel.startEdit(id, detail, isAdminEdit = true)
-                showEditForm = true
-            },
+            onEditListing = null,
             modifier = modifier,
         )
         return

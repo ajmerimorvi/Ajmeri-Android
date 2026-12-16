@@ -83,6 +83,7 @@ fun AdminFlowScreen(
     var addPersonInstance by rememberSaveable { mutableStateOf(0) }
     var activePerson by remember { mutableStateOf<ManagedPerson?>(null) }
     var activePersonBanner by rememberSaveable { mutableStateOf<String?>(null) }
+    var personListBanner by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun loadCreatedFamilyProfile(familyId: String) {
         scope.launch {
@@ -383,6 +384,7 @@ fun AdminFlowScreen(
                 onDirectoryMutated = {
                     onDirectoryDataChanged()
                     dashboardViewModel.loadSummary()
+                    personListViewModel.loadPersons()
                 },
                 modifier = modifier,
             )
@@ -392,18 +394,23 @@ fun AdminFlowScreen(
             AdminPersonListScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = {
+                    personListBanner = null
                     dashboardViewModel.loadSummary()
                     route = AdminScreenRoute.DASHBOARD
                 },
                 onAddPersonClick = {
+                    personListBanner = null
                     addPersonInstance++
                     route = AdminScreenRoute.PERSON_ADD
                 },
                 onPersonClick = { person ->
+                    personListBanner = null
                     activePerson = person
                     activePersonBanner = null
                     route = AdminScreenRoute.PERSON_DETAIL
                 },
+                bannerMessage = personListBanner,
+                onDismissBanner = { personListBanner = null },
                 viewModel = personListViewModel,
                 modifier = modifier,
             )
@@ -414,6 +421,7 @@ fun AdminFlowScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = { route = AdminScreenRoute.PERSON_LIST },
                 onPersonCreated = { created ->
+                    personListBanner = null
                     personListViewModel.updateCachedPerson(created)
                     personListViewModel.loadPersons()
                     dashboardViewModel.loadSummary()
@@ -445,6 +453,20 @@ fun AdminFlowScreen(
                         activePerson = updated
                         personListViewModel.updateCachedPerson(updated)
                         onDirectoryDataChanged()
+                    },
+                    onPersonDeleted = { deletedName ->
+                        activePerson = null
+                        activePersonBanner = null
+                        personListBanner = String.format(
+                            Locale.getDefault(),
+                            strings.personMovedToRecycleBinBannerFormat,
+                            deletedName,
+                        )
+                        personListViewModel.removeCachedPerson(selectedPerson.id)
+                        personListViewModel.loadPersons()
+                        dashboardViewModel.loadSummary()
+                        onDirectoryDataChanged()
+                        route = AdminScreenRoute.PERSON_LIST
                     },
                     userRole = userRole,
                     modifier = modifier,

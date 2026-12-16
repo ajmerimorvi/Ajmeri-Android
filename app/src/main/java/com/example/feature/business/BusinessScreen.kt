@@ -175,7 +175,7 @@ fun BusinessScreen(
                 null
             } else {
                 { id, detail ->
-                    formViewModel.startEdit(id, detail, isAdminEdit = false)
+                    formViewModel.startEdit(id, detail)
                     showBusinessForm = true
                 }
             },

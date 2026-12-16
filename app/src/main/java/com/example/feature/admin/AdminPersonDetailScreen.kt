@@ -92,6 +92,7 @@ fun AdminPersonDetailScreen(
     currentLanguage: AppLanguage,
     onBackClick: () -> Unit,
     onPersonUpdated: (ManagedPerson) -> Unit,
+    onPersonDeleted: (personName: String) -> Unit = {},
     modifier: Modifier = Modifier,
     userRole: UserRole = UserRole.SUB_ADMIN,
 ) {
@@ -187,6 +188,8 @@ fun AdminPersonDetailScreen(
                         uiState = uiState,
                         currentLanguage = currentLanguage,
                         canManagePhoto = userRole.isAdmin,
+                        canDeletePerson = userRole.isSuperAdmin &&
+                            !uiState.person.status.equals("deleted", ignoreCase = true),
                         onUpdateForm = viewModel::updateForm,
                         onUploadPhoto = { ctx, uri ->
                             viewModel.uploadPersonPhoto(ctx, uri, strings, onPersonUpdated)
@@ -195,6 +198,16 @@ fun AdminPersonDetailScreen(
                             viewModel.removePersonPhoto(strings, onPersonUpdated)
                         },
                         onSave = { viewModel.saveDetails(strings, onPersonUpdated) },
+                        onOpenDeleteDialog = viewModel::openDeleteDialog,
+                        onRetryDeleteImpact = viewModel::retryDeleteImpact,
+                        onDismissDeleteDialog = viewModel::dismissDeleteDialog,
+                        onDeleteReasonChanged = viewModel::onDeleteReasonChanged,
+                        onConfirmDeletePerson = {
+                            val deletedName = uiState.person.fullNameFor(currentLanguage)
+                            viewModel.confirmDeletePerson {
+                                onPersonDeleted(deletedName)
+                            }
+                        },
                     )
 
                     PersonDetailTab.MOBILES -> PersonMobilesTabContent(
@@ -240,10 +253,16 @@ private fun PersonDetailsTabContent(
     uiState: AdminPersonDetailUiState,
     currentLanguage: AppLanguage,
     canManagePhoto: Boolean,
+    canDeletePerson: Boolean,
     onUpdateForm: ((PersonFormData) -> PersonFormData) -> Unit,
     onUploadPhoto: (android.content.Context, android.net.Uri) -> Unit,
     onRemovePhoto: () -> Unit,
     onSave: () -> Unit,
+    onOpenDeleteDialog: () -> Unit,
+    onRetryDeleteImpact: () -> Unit,
+    onDismissDeleteDialog: () -> Unit,
+    onDeleteReasonChanged: (String) -> Unit,
+    onConfirmDeletePerson: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
@@ -286,6 +305,16 @@ private fun PersonDetailsTabContent(
                     Text(strings.trustAidConfirmDialogCancel)
                 }
             },
+        )
+    }
+
+    if (uiState.showDeleteDialog) {
+        PersonDeleteConfirmDialog(
+            uiState = uiState,
+            onRetryImpact = onRetryDeleteImpact,
+            onReasonChanged = onDeleteReasonChanged,
+            onConfirm = onConfirmDeletePerson,
+            onDismiss = onDismissDeleteDialog,
         )
     }
 
@@ -523,7 +552,239 @@ private fun PersonDetailsTabContent(
             }
         }
 
+        if (canDeletePerson) {
+            OutlinedButton(
+                onClick = onOpenDeleteDialog,
+                enabled = !uiState.isSavingDetails && !uiState.isPhotoBusy && !uiState.isDeletingPerson,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = colorScheme.error,
+                ),
+                border = BorderStroke(1.dp, colorScheme.error),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("person_delete_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.deletePersonButton)
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun PersonDeleteConfirmDialog(
+    uiState: AdminPersonDetailUiState,
+    onRetryImpact: () -> Unit,
+    onReasonChanged: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val impact = uiState.deleteImpact
+    val canConfirm = !uiState.deleteImpactLoading &&
+        !uiState.isDeletingPerson &&
+        canConfirmPersonDelete(impact, uiState.deleteReason)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.deletePersonDialogTitle) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when {
+                    uiState.deleteImpactLoading -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.testTag("person_delete_impact_loading"),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Text(
+                                text = strings.deletePersonImpactLoading,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    uiState.deleteImpactError != null -> {
+                        CleanErrorBox(
+                            message = uiState.deleteImpactError,
+                            onRetry = onRetryImpact,
+                            modifier = Modifier.testTag("person_delete_impact_error"),
+                        )
+                    }
+
+                    impact != null -> {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("person_delete_impact_card"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = strings.deletePersonImpactSummaryTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                                PersonImpactRow(strings.deletePersonImpactApprovedFamilyLinks, impact.approvedFamilyLinks)
+                                PersonImpactRow(strings.deletePersonImpactPendingFamilyLinks, impact.pendingFamilyLinks)
+                                PersonImpactRow(strings.deletePersonImpactApprovedRelationships, impact.approvedRelationships)
+                                PersonImpactRow(strings.deletePersonImpactMobileNumbers, impact.mobileNumbers)
+                                PersonImpactRow(strings.deletePersonImpactVerifiedAccounts, impact.verifiedAccounts)
+                                PersonImpactRow(strings.deletePersonImpactOwnedActiveBusinesses, impact.ownedActiveBusinessListings)
+                            }
+                        }
+
+                        if (impact.blockers.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("person_delete_blockers"),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                impact.blockers.forEachIndexed { idx, blocker ->
+                                    if (blocker.isNotBlank()) {
+                                        Text(
+                                            text = "• $blocker",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.error,
+                                            modifier = Modifier.testTag("person_delete_blocker_$idx"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (impact.verifiedAccounts > 0 && impact.canDelete) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("person_delete_linked_account_note"),
+                                shape = RoundedCornerShape(10.dp),
+                                color = colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = strings.deletePersonLinkedAccountNote,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = strings.deletePersonExplanation,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+
+                        OutlinedTextField(
+                            value = uiState.deleteReason,
+                            onValueChange = onReasonChanged,
+                            label = { Text(strings.deletePersonReasonLabel) },
+                            placeholder = { Text(strings.deletePersonReasonPlaceholder) },
+                            supportingText = { Text("${uiState.deleteReason.length}/300") },
+                            minLines = 2,
+                            maxLines = 4,
+                            enabled = !uiState.isDeletingPerson,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("person_delete_reason_input"),
+                        )
+                    }
+                }
+
+                if (uiState.deleteSubmitError != null) {
+                    CleanErrorBox(
+                        message = uiState.deleteSubmitError,
+                        onRetry = null,
+                        modifier = Modifier.testTag("person_delete_submit_error"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = canConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.error,
+                    contentColor = colorScheme.onError,
+                ),
+                modifier = Modifier.testTag("person_delete_confirm_button"),
+            ) {
+                if (uiState.isDeletingPerson) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = colorScheme.onError,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(strings.deletePersonConfirmButton)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !uiState.isDeletingPerson,
+                modifier = Modifier.testTag("person_delete_cancel_button"),
+            ) {
+                Text(strings.trustAidConfirmDialogCancel)
+            }
+        },
+    )
+}
+
+@Composable
+private fun PersonImpactRow(
+    label: String,
+    count: Int,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colorScheme.onSurface,
+        )
     }
 }
 

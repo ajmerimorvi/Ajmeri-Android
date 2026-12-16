@@ -236,21 +236,6 @@ class BusinessRepository(
     }
 
     /**
-     * Calls RPC `update_business_listing` with `p_id` and `p_payload` (only changed fields).
-     */
-    suspend fun updateBusinessListing(id: String, payload: JsonObject): Result<Unit> = runSuspendCatching {
-        ensureConfigured()
-
-        val rpcParams = buildJsonObject {
-            put("p_id", id.trim())
-            put("p_payload", payload)
-        }
-
-        clientProvider().postgrest.rpc(function = RPC_UPDATE_BUSINESS, parameters = rpcParams)
-        Unit
-    }
-
-    /**
      * Calls RPC `list_business_listings_admin` with `p_status`, `p_query`, `p_offset`, `p_limit`.
      */
     suspend fun listBusinessListingsAdmin(
@@ -578,7 +563,6 @@ class BusinessRepository(
         private const val RPC_REPORT_BUSINESS = "report_business"
         private const val RPC_CREATE_BUSINESS = "create_business_listing"
         private const val RPC_GET_OWNER_STATS = "get_business_owner_stats"
-        private const val RPC_UPDATE_BUSINESS = "update_business_listing"
         private const val RPC_LIST_BUSINESS_ADMIN = "list_business_listings_admin"
         private const val RPC_VERIFY_BUSINESS = "verify_business_listing"
         private const val RPC_SET_BUSINESS_STATUS = "set_business_status"

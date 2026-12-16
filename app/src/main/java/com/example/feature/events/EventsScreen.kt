@@ -147,7 +147,7 @@ fun EventsScreen(
             onSaveRsvp = viewModel::saveRsvp,
             onClearRsvp = viewModel::clearRsvp,
             onEditEvent = { eventId, detail ->
-                formViewModel.startEdit(eventId, detail, currentLanguage)
+                formViewModel.startEdit(eventId, detail, currentLanguage, userRole = userRole)
                 showEventForm = true
             },
             onPublishEvent = { viewModel.publishCurrentEvent() },
@@ -499,7 +499,7 @@ fun EventsScreen(
 
         ExtendedFloatingActionButton(
             onClick = {
-                formViewModel.startCreate()
+                formViewModel.startCreate(userRole = userRole)
                 showEventForm = true
             },
             icon = {

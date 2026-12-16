@@ -1008,8 +1008,7 @@ fun buildCreateBusinessPayload(form: BusinessFormData): JsonObject = buildJsonOb
 }
 
 /**
- * Builds p_payload for RPC "submit_my_business_edit" (member owner) or
- * "update_business_listing" (admin moderation) containing ONLY changed fields.
+ * Builds p_payload for RPC "submit_my_business_edit" (member owner) containing ONLY changed fields.
  * For `logo_url`, an empty string `""` denotes none (removed).
  * For `photo_urls`, the full capped array (max 5) is sent whenever changed.
  */

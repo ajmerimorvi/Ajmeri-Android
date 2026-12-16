@@ -624,6 +624,7 @@ interface AppStrings {
     val archiveBinTitle: String
     val archiveTabArchived: String
     val archiveTabRecycleBin: String
+    val archiveTabDeletedPeople: String
     val archiveEmptyTitle: String
     val archiveEmptyMessage: String
     val binEmptyTitle: String
@@ -635,6 +636,12 @@ interface AppStrings {
     val adminDeleteForeverTitle: String
     val adminDeleteForeverMessage: String
     val adminDeleteForeverPlaceholder: String
+    val deletedPeopleSearchPlaceholder: String
+    val deletedPeopleEmptyMessage: String
+    val deletedPeopleReasonFormat: String
+    val deletedPeopleRestoredBanner: String
+    val deletedPeoplePermDeletedBanner: String
+    val deletedPersonDeleteForeverMessage: String
     val suggestCorrectionTitle: String
     val suggestCorrectionNoteLabel: String
     val suggestCorrectionNoteHint: String
@@ -760,6 +767,22 @@ interface AppStrings {
     val personAccountDeleteMessage: String
     val personAccountRejectTitle: String
     val personAccountNoteLabel: String
+    val deletePersonButton: String
+    val deletePersonDialogTitle: String
+    val deletePersonImpactLoading: String
+    val deletePersonImpactSummaryTitle: String
+    val deletePersonImpactApprovedFamilyLinks: String
+    val deletePersonImpactPendingFamilyLinks: String
+    val deletePersonImpactApprovedRelationships: String
+    val deletePersonImpactMobileNumbers: String
+    val deletePersonImpactVerifiedAccounts: String
+    val deletePersonImpactOwnedActiveBusinesses: String
+    val deletePersonLinkedAccountNote: String
+    val deletePersonReasonLabel: String
+    val deletePersonReasonPlaceholder: String
+    val deletePersonExplanation: String
+    val deletePersonConfirmButton: String
+    val personMovedToRecycleBinBannerFormat: String
     val relationshipsTitle: String
     val relationshipsTabRequests: String
     val relationshipsTabList: String
@@ -2319,6 +2342,7 @@ object GujaratiStrings : AppStrings {
     override val archiveBinTitle = "આર્કાઇવ અને રિસાયકલ બિન"
     override val archiveTabArchived = "આર્કાઇવ કરેલા"
     override val archiveTabRecycleBin = "રિસાયકલ બિન"
+    override val archiveTabDeletedPeople = "કાઢેલી વ્યક્તિઓ"
     override val archiveEmptyTitle = "કોઈ આર્કાઇવ કુટુંબ નથી"
     override val archiveEmptyMessage = "આર્કાઇવ કરેલા કુટુંબના રેકોર્ડ અહીં દેખાશે."
     override val binEmptyTitle = "રિસાયકલ બિન ખાલી છે"
@@ -2330,6 +2354,12 @@ object GujaratiStrings : AppStrings {
     override val adminDeleteForeverTitle = "કાયમ માટે કાઢી નાખવું?"
     override val adminDeleteForeverMessage = "આ ક્રિયા ઉલટાવી શકાશે નહીં. પુષ્ટિ કરવા માટે નીચે બરાબર DELETE લખો."
     override val adminDeleteForeverPlaceholder = "DELETE લખો"
+    override val deletedPeopleSearchPlaceholder = "કાઢેલી વ્યક્તિઓ શોધો..."
+    override val deletedPeopleEmptyMessage = "રિસાયકલ બિન ખાલી છે."
+    override val deletedPeopleReasonFormat = "કારણ: %s"
+    override val deletedPeopleRestoredBanner = "વ્યક્તિ પુનઃસ્થાપિત કરવામાં આવી."
+    override val deletedPeoplePermDeletedBanner = "વ્યક્તિ કાયમ માટે કાઢી નાખવામાં આવી."
+    override val deletedPersonDeleteForeverMessage = "આ ક્રિયા ઉલટાવી શકાશે નહીં. વ્યક્તિ અને તેમના કુટુંબ લિંક તેમજ સંબંધો કાયમ માટે ભૂંસાઈ જશે. આગળ વધવા માટે DELETE લખો."
     override val suggestCorrectionTitle = "સુધારો સૂચવો"
     override val suggestCorrectionNoteLabel = "નોંધ (વૈકલ્પિક)"
     override val suggestCorrectionNoteHint = "વધુમાં વધુ 500 અક્ષરો"
@@ -2455,6 +2485,22 @@ object GujaratiStrings : AppStrings {
     override val personAccountDeleteMessage = "આ લિંક કાઢી નાખવાથી આ લૉગિન પાસેથી આ વ્યક્તિના વૃક્ષ અને ગોપનીયતાની જોડાયેલી ઍક્સેસ દૂર થશે."
     override val personAccountRejectTitle = "ખાતાની લિંક નામંજૂર કરવી?"
     override val personAccountNoteLabel = "નોંધ (વૈકલ્પિક)"
+    override val deletePersonButton = "વ્યક્તિને કાઢી નાખો"
+    override val deletePersonDialogTitle = "વ્યક્તિને કાઢી નાખવી?"
+    override val deletePersonImpactLoading = "જોડાયેલા રેકોર્ડ તપાસી રહ્યું છે..."
+    override val deletePersonImpactSummaryTitle = "અસરની વિગત"
+    override val deletePersonImpactApprovedFamilyLinks = "મંજૂર કુટુંબ લિંક"
+    override val deletePersonImpactPendingFamilyLinks = "બાકી કુટુંબ લિંક"
+    override val deletePersonImpactApprovedRelationships = "મંજૂર સંબંધો"
+    override val deletePersonImpactMobileNumbers = "મોબાઇલ નંબરો"
+    override val deletePersonImpactVerifiedAccounts = "ચકાસાયેલા ખાતા"
+    override val deletePersonImpactOwnedActiveBusinesses = "માલિકીના સક્રિય વ્યવસાયો"
+    override val deletePersonLinkedAccountNote = "આ વ્યક્તિ સાથે લૉગિન ખાતું જોડાયેલું છે. ખાતું સક્રિય રહેશે; જરૂર હોય તો ખાતાઓ વિભાગમાંથી તેને અલગથી નિષ્ક્રિય કરો."
+    override val deletePersonReasonLabel = "કાઢી નાખવાનું કારણ *"
+    override val deletePersonReasonPlaceholder = "ઓછામાં ઓછા 3 અક્ષરો (વધુમાં વધુ 300)"
+    override val deletePersonExplanation = "વ્યક્તિ રિસાયકલ બિનમાં જશે અને ડિરેક્ટરી, શોધ અને વંશાવળી વૃક્ષમાંથી અદૃશ્ય થઈ જશે. તમે તેમને પછીથી પુનઃસ્થાપિત કરી શકો છો."
+    override val deletePersonConfirmButton = "રિસાયકલ બિનમાં ખસેડો"
+    override val personMovedToRecycleBinBannerFormat = "%s ને રિસાયકલ બિનમાં ખસેડવામાં આવ્યા (ડેશબોર્ડ > આર્કાઇવ અને રિસાયકલ બિન > કાઢેલી વ્યક્તિઓ)."
     override val relationshipsTitle = "સંબંધો"
     override val relationshipsTabRequests = "વિનંતીઓ"
     override val relationshipsTabList = "યાદી"
@@ -4015,6 +4061,7 @@ object EnglishStrings : AppStrings {
     override val archiveBinTitle = "Archive and recycle bin"
     override val archiveTabArchived = "Archived"
     override val archiveTabRecycleBin = "Recycle bin"
+    override val archiveTabDeletedPeople = "Deleted people"
     override val archiveEmptyTitle = "No archived families"
     override val archiveEmptyMessage = "Archived family records will appear here."
     override val binEmptyTitle = "Recycle bin is empty"
@@ -4026,6 +4073,12 @@ object EnglishStrings : AppStrings {
     override val adminDeleteForeverTitle = "Delete forever?"
     override val adminDeleteForeverMessage = "This cannot be undone. Type DELETE exactly below to permanently delete this family."
     override val adminDeleteForeverPlaceholder = "Type DELETE"
+    override val deletedPeopleSearchPlaceholder = "Search deleted people..."
+    override val deletedPeopleEmptyMessage = "The recycle bin is empty."
+    override val deletedPeopleReasonFormat = "Reason: %s"
+    override val deletedPeopleRestoredBanner = "Person restored."
+    override val deletedPeoplePermDeletedBanner = "Person permanently deleted."
+    override val deletedPersonDeleteForeverMessage = "This cannot be undone. The person and their family links and relationships will be erased for good. Type DELETE to continue."
     override val suggestCorrectionTitle = "Suggest a correction"
     override val suggestCorrectionNoteLabel = "Note (optional)"
     override val suggestCorrectionNoteHint = "Max 500 characters"
@@ -4151,6 +4204,22 @@ object EnglishStrings : AppStrings {
     override val personAccountDeleteMessage = "Deleting this link removes that login's access to this person's own tree and privacy."
     override val personAccountRejectTitle = "Reject account link?"
     override val personAccountNoteLabel = "Note (optional)"
+    override val deletePersonButton = "Delete person"
+    override val deletePersonDialogTitle = "Delete person?"
+    override val deletePersonImpactLoading = "Checking linked records..."
+    override val deletePersonImpactSummaryTitle = "Impact summary"
+    override val deletePersonImpactApprovedFamilyLinks = "Approved family links"
+    override val deletePersonImpactPendingFamilyLinks = "Pending family links"
+    override val deletePersonImpactApprovedRelationships = "Approved relationships"
+    override val deletePersonImpactMobileNumbers = "Mobile numbers"
+    override val deletePersonImpactVerifiedAccounts = "Verified accounts"
+    override val deletePersonImpactOwnedActiveBusinesses = "Owned active businesses"
+    override val deletePersonLinkedAccountNote = "A login account is linked to this person. The account stays active; disable it separately under Accounts if needed."
+    override val deletePersonReasonLabel = "Reason for deletion *"
+    override val deletePersonReasonPlaceholder = "Minimum 3 characters (max 300)"
+    override val deletePersonExplanation = "The person moves to the recycle bin and disappears from the directory, search and family tree. You can restore them later."
+    override val deletePersonConfirmButton = "Move to recycle bin"
+    override val personMovedToRecycleBinBannerFormat = "%s moved to the recycle bin (Dashboard > Archive / Recycle Bin > Deleted people)."
     override val relationshipsTitle = "Relationships"
     override val relationshipsTabRequests = "Requests"
     override val relationshipsTabList = "Relationships"

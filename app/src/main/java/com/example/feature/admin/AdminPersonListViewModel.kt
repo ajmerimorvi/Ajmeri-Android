@@ -88,6 +88,12 @@ class AdminPersonListViewModel(
             state.copy(items = next)
         }
     }
+
+    fun removeCachedPerson(personId: String) {
+        _uiState.update { state ->
+            state.copy(items = state.items.filterNot { it.id == personId })
+        }
+    }
 }
 
 data class AdminAddPersonUiState(
