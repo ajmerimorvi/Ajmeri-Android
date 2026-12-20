@@ -219,9 +219,21 @@ data class EventDetail(
     val isDraft: Boolean
         get() = status?.trim()?.equals("draft", ignoreCase = true) == true
 
+    fun isEnded(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val referenceIso = endAt?.trim()?.takeIf { it.isNotEmpty() }
+            ?: startAt?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return false
+        val refMillis = parseIsoTimestampMillis(referenceIso) ?: return false
+        return refMillis < nowMillis
+    }
+
     val canRsvp: Boolean
-        get() = rsvpEnabled == true && status?.trim()?.equals("published", ignoreCase = true) == true
+        get() = rsvpEnabled == true &&
+            status?.trim()?.equals("published", ignoreCase = true) == true &&
+            !isEnded()
 }
+
+const val MAX_RSVP_NOTE_LENGTH = 200
 
 @Serializable
 data class MyEventRsvp(
@@ -448,12 +460,13 @@ data class EventFormData(
             val startParts = isoTimestampToLocalParts(detail.startAt)
             val endParts = isoTimestampToLocalParts(detail.endAt)
             val mappedTargets = detail.targets.orEmpty().mapNotNull { dto ->
-                val type = dto.targetType?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val type = dto.targetType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                if (type != "family") return@mapNotNull null
                 val id = dto.targetId?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val lbl = localizedOrNull(dto.labelGu, dto.labelEn, language)
                     ?: dto.label?.trim()?.takeIf { it.isNotEmpty() }
                     ?: id
-                EventTargetSelection(targetType = type, targetId = id, displayLabel = lbl)
+                EventTargetSelection(targetType = "family", targetId = id, displayLabel = lbl)
             }
             val parsedCategory = EventCategory.fromRpcValue(detail.category)
                 ?.takeUnless { it == EventCategory.ALL }
@@ -485,11 +498,28 @@ data class EventFormData(
     }
 }
 
+/**
+ * Keeps only family targets and enforces target_type = "family" with unique IDs.
+ */
+fun filterFamilyEventTargets(targets: List<EventTargetSelection>): List<EventTargetSelection> {
+    val seen = LinkedHashMap<String, EventTargetSelection>()
+    targets.forEach { target ->
+        val cleanId = target.targetId.trim()
+        if (cleanId.isNotEmpty() && target.targetType.trim().equals("family", ignoreCase = true)) {
+            seen.putIfAbsent(
+                cleanId,
+                target.copy(targetType = "family", targetId = cleanId),
+            )
+        }
+    }
+    return seen.values.toList()
+}
+
 fun buildTargetsJsonArray(targets: List<EventTargetSelection>): JsonArray = buildJsonArray {
-    targets.forEach { t ->
+    filterFamilyEventTargets(targets).forEach { t ->
         add(
             buildJsonObject {
-                put("target_type", t.targetType)
+                put("target_type", "family")
                 put("target_id", t.targetId)
             },
         )

@@ -1806,6 +1806,32 @@ interface AppStrings {
     val synneraEducationManufacturingFallback: String
     val synneraEducationCapabilitiesFallback: String
 
+    // Step 4: Events family picker & digital invitation card
+    val eventFamilyPickerSearchHint: String
+    val eventFamilyPickerAllSubCastes: String
+    val eventFamilyPickerAllVillages: String
+    val eventFamilyPickerShowMore: String
+    val eventFamilyPickerSelectedCountFormat: String
+    val eventFamilyPickerDone: String
+    val eventRsvpNoteCounterFormat: String
+    val eventInvitationAction: String
+    val eventInvitationTitle: String
+    val eventInvitationLanguageLabel: String
+    val eventInvitationTemplateLabel: String
+    val eventInvitationSuggestedBadge: String
+    val eventInvitationHostLabel: String
+    val eventInvitationHostHint: String
+    val eventInvitationGreetingLabel: String
+    val eventInvitationHijriToggle: String
+    val eventInvitationHijriLabel: String
+    val eventInvitationShareButton: String
+    val eventInvitationSaveButton: String
+    val eventInvitationSavedFeedback: String
+    val eventInvitationErrorFeedback: String
+    val eventInvitationRenderingLabel: String
+    val eventInvitationPreviewCd: String
+    val eventInvitationNoUploadHint: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -2008,7 +2034,7 @@ object GujaratiStrings : AppStrings {
     override val eventsCategoryEngagement = "સગાઈ"
     override val eventsCategoryBirth = "જન્મ પ્રસંગ"
     override val eventsCategoryDeathAnnouncement = "શોક સમાચાર"
-    override val eventsCategoryBesanu = "બેસણું"
+    override val eventsCategoryBesanu = "ફાતેહા / મજલિસ"
     override val eventsCategoryReligious = "ધાર્મિક પ્રસંગ"
     override val eventsCategoryOther = "અન્ય પ્રસંગ"
     override val eventsStatusCancelled = "રદ"
@@ -2651,10 +2677,10 @@ object GujaratiStrings : AppStrings {
     override val eventFieldEnableRsvp = "RSVP સક્રિય કરો"
     override val eventAudienceTitle = "આ કાર્યક્રમ કોણ જોઈ શકે?"
     override val eventAudienceFamily = "મારું કુટુંબ"
-    override val eventAudienceSelected = "પસંદ કરેલ લોકો અને કુટુંબો"
+    override val eventAudienceSelected = "પસંદગીના પરિવારો"
     override val eventAudienceCommunity = "આખો સમાજ"
     override val eventAudienceReadOnlyHint = "કાર્યક્રમ બનાવ્યા પછી પ્રેક્ષક પ્રકાર અને કુટુંબ બદલી શકાતા નથી."
-    override val eventAudienceAddFamily = "કુટુંબ ઉમેરો"
+    override val eventAudienceAddFamily = "પરિવારો પસંદ કરો"
     override val eventAudienceAddPerson = "વ્યક્તિ ઉમેરો"
     override val eventAudiencePreviewFormat = "આશરે %d લોકો આ જોઈ શકશે"
     override val eventAudiencePreviewLoading = "પ્રેક્ષકોની ગણતરી થઈ રહી છે..."
@@ -2666,7 +2692,7 @@ object GujaratiStrings : AppStrings {
     override val eventErrStartRequired = "કૃપા કરીને શરૂઆતની તારીખ અને સમય પસંદ કરો."
     override val eventErrEndBeforeStart = "અંતિમ સમય શરૂઆતના સમય પછીનો હોવો જોઈએ."
     override val eventErrFamilyRequired = "કૃપા કરીને એક કુટુંબ પસંદ કરો."
-    override val eventErrTargetsRequired = "કૃપા કરીને ઓછામાં ઓછી એક વ્યક્તિ અથવા કુટુંબ પસંદ કરો."
+    override val eventErrTargetsRequired = "ઓછામાં ઓછો એક પરિવાર પસંદ કરો."
     override val eventErrNoChanges = "કોઈ ફેરફાર કરવામાં આવ્યો નથી."
     override val eventSimilarTitle = "સમાન કાર્યક્રમો મળ્યા"
     override val eventSimilarSubtitle = "આના જેવા કાર્યક્રમો પહેલાથી અસ્તિત્વમાં છે. શું તમે આગળ વધવા માંગો છો?"
@@ -3596,6 +3622,32 @@ object GujaratiStrings : AppStrings {
     override val synneraProductFeaturesTitle = "મુખ્ય વિશેષતાઓ"
     override val synneraEducationManufacturingFallback = "ઉત્પાદન પ્રક્રિયા"
     override val synneraEducationCapabilitiesFallback = "અમારી ક્ષમતાઓ"
+
+    // Step 4: Events family picker & digital invitation card
+    override val eventFamilyPickerSearchHint = "નામ અથવા પરિવાર કોડથી શોધો..."
+    override val eventFamilyPickerAllSubCastes = "બધી પેટા-જ્ઞાતિ"
+    override val eventFamilyPickerAllVillages = "બધા ગામ/શહેર"
+    override val eventFamilyPickerShowMore = "વધુ બતાવો"
+    override val eventFamilyPickerSelectedCountFormat = "%d પરિવાર પસંદ"
+    override val eventFamilyPickerDone = "પૂર્ણ"
+    override val eventRsvpNoteCounterFormat = "%d/200"
+    override val eventInvitationAction = "આમંત્રણ કાર્ડ"
+    override val eventInvitationTitle = "ડિજિટલ આમંત્રણ કાર્ડ"
+    override val eventInvitationLanguageLabel = "કાર્ડની ભાષા"
+    override val eventInvitationTemplateLabel = "ડિઝાઇન પસંદ કરો"
+    override val eventInvitationSuggestedBadge = "સૂચવેલ"
+    override val eventInvitationHostLabel = "આમંત્રક / પરિવારનું નામ"
+    override val eventInvitationHostHint = "આમંત્રકનું નામ લખો"
+    override val eventInvitationGreetingLabel = "અભિવાદન સંદેશ"
+    override val eventInvitationHijriToggle = "આશરે હિજરી તારીખ બતાવો"
+    override val eventInvitationHijriLabel = "હિજરી તારીખ (આશરે)"
+    override val eventInvitationShareButton = "કાર્ડ શેર કરો"
+    override val eventInvitationSaveButton = "ફોનમાં સાચવો"
+    override val eventInvitationSavedFeedback = "આમંત્રણ કાર્ડ ફોનમાં સાચવાયું છે."
+    override val eventInvitationErrorFeedback = "કાર્ડ સાચવી અથવા શેર કરી શકાયું નથી."
+    override val eventInvitationRenderingLabel = "કાર્ડ તૈયાર થઈ રહ્યું છે..."
+    override val eventInvitationPreviewCd = "આમંત્રણ કાર્ડ પૂર્વાવલોકન"
+    override val eventInvitationNoUploadHint = "આ કાર્ડ ફક્ત તમારા ફોનમાં જ બને છે અને ક્યાંય અપલોડ થતું નથી."
 }
 
 object EnglishStrings : AppStrings {
@@ -3793,7 +3845,7 @@ object EnglishStrings : AppStrings {
     override val eventsCategoryEngagement = "Engagement"
     override val eventsCategoryBirth = "Birth"
     override val eventsCategoryDeathAnnouncement = "Death announcement"
-    override val eventsCategoryBesanu = "Besanu"
+    override val eventsCategoryBesanu = "Fateha / Majlis"
     override val eventsCategoryReligious = "Religious"
     override val eventsCategoryOther = "Other"
     override val eventsStatusCancelled = "Cancelled"
@@ -4436,10 +4488,10 @@ object EnglishStrings : AppStrings {
     override val eventFieldEnableRsvp = "Enable RSVP"
     override val eventAudienceTitle = "Audience"
     override val eventAudienceFamily = "My family"
-    override val eventAudienceSelected = "Selected people and families"
+    override val eventAudienceSelected = "Selected families"
     override val eventAudienceCommunity = "Whole community"
     override val eventAudienceReadOnlyHint = "Audience scope and family cannot be changed after creation."
-    override val eventAudienceAddFamily = "Add family"
+    override val eventAudienceAddFamily = "Select families"
     override val eventAudienceAddPerson = "Add person"
     override val eventAudiencePreviewFormat = "About %d people will see this"
     override val eventAudiencePreviewLoading = "Estimating audience..."
@@ -4451,7 +4503,7 @@ object EnglishStrings : AppStrings {
     override val eventErrStartRequired = "Please choose a start date and time."
     override val eventErrEndBeforeStart = "End date and time must be after start date and time."
     override val eventErrFamilyRequired = "Please select a family."
-    override val eventErrTargetsRequired = "Please add at least one person or family."
+    override val eventErrTargetsRequired = "Select at least one family."
     override val eventErrNoChanges = "No changes to save."
     override val eventSimilarTitle = "Similar events found"
     override val eventSimilarSubtitle = "Events like this already exist. Review them before continuing:"
@@ -5381,6 +5433,32 @@ object EnglishStrings : AppStrings {
     override val synneraProductFeaturesTitle = "Features"
     override val synneraEducationManufacturingFallback = "Manufacturing"
     override val synneraEducationCapabilitiesFallback = "Capabilities"
+
+    // Step 4: Events family picker & digital invitation card
+    override val eventFamilyPickerSearchHint = "Search by name or family code..."
+    override val eventFamilyPickerAllSubCastes = "All sub-castes"
+    override val eventFamilyPickerAllVillages = "All villages/cities"
+    override val eventFamilyPickerShowMore = "Show more"
+    override val eventFamilyPickerSelectedCountFormat = "%d selected"
+    override val eventFamilyPickerDone = "Done"
+    override val eventRsvpNoteCounterFormat = "%d/200"
+    override val eventInvitationAction = "Invitation card"
+    override val eventInvitationTitle = "Digital Invitation Card"
+    override val eventInvitationLanguageLabel = "Card language"
+    override val eventInvitationTemplateLabel = "Template"
+    override val eventInvitationSuggestedBadge = "Suggested"
+    override val eventInvitationHostLabel = "Host name"
+    override val eventInvitationHostHint = "Enter host or family name"
+    override val eventInvitationGreetingLabel = "Greeting"
+    override val eventInvitationHijriToggle = "Show approximate Hijri date"
+    override val eventInvitationHijriLabel = "Hijri date (approx.)"
+    override val eventInvitationShareButton = "Share card"
+    override val eventInvitationSaveButton = "Save to device"
+    override val eventInvitationSavedFeedback = "Invitation card saved to device."
+    override val eventInvitationErrorFeedback = "Could not save or share invitation card."
+    override val eventInvitationRenderingLabel = "Rendering card..."
+    override val eventInvitationPreviewCd = "Invitation card preview"
+    override val eventInvitationNoUploadHint = "Generated on your device only — never uploaded anywhere."
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

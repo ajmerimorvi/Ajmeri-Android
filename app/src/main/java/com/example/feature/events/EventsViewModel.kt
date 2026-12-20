@@ -565,9 +565,10 @@ class EventsViewModel(
     }
 
     fun onRsvpNoteChanged(note: String) {
+        val clamped = note.take(MAX_RSVP_NOTE_LENGTH)
         updateLoadedRsvp {
             it.copy(
-                note = note,
+                note = clamped,
                 actionError = null,
                 feedback = null,
             )

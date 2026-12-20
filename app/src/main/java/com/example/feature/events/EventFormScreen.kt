@@ -31,10 +31,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -67,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,12 +85,12 @@ import coil.compose.AsyncImage
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.media.isValidHttpsPhotoUrl
+import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
-import com.example.core.model.UserRole
-import com.example.feature.directory.DirectoryPerson
 import com.example.feature.directory.Family
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,7 +99,6 @@ import java.util.TimeZone
 private enum class EventPickerTarget {
     FAMILY_SCOPE,
     TARGET_FAMILY,
-    TARGET_PERSON,
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -505,44 +508,38 @@ fun EventFormScreen(
                             }
                         }
 
-                        // Selected targets picker (editable in both Create and Edit)
+                        // Selected families picker (families only; editable in both Create and Edit)
                         if (form.audienceScope == EventAudienceScope.SELECTED) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            OutlinedButton(
+                                onClick = { activePicker = EventPickerTarget.TARGET_FAMILY },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("event_form_add_target_family"),
                             ) {
-                                OutlinedButton(
-                                    onClick = { activePicker = EventPickerTarget.TARGET_FAMILY },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("event_form_add_target_family"),
-                                ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(strings.eventAudienceAddFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                OutlinedButton(
-                                    onClick = { activePicker = EventPickerTarget.TARGET_PERSON },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("event_form_add_target_person"),
-                                ) {
-                                    Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(strings.eventAudienceAddPerson, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                Icon(Icons.Outlined.Group, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                val count = form.targets.size
+                                Text(
+                                    text = if (count > 0) {
+                                        "${strings.eventAudienceAddFamily} ($count)"
+                                    } else {
+                                        strings.eventAudienceAddFamily
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
 
                             if (form.targets.isNotEmpty()) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.testTag("event_form_selected_families_chips"),
                                 ) {
                                     form.targets.forEach { target ->
                                         InputChip(
-                                            selected = false,
+                                            selected = true,
                                             onClick = { formViewModel.removeTarget(target.uniqueKey) },
                                             label = {
                                                 Text(
@@ -771,67 +768,39 @@ fun EventFormScreen(
         )
     }
 
-    // Family / Person Search Picker Dialog
+    // Family Picker Dialog (browse whole directory, search, sub-caste/village filters, Show more)
     when (activePicker) {
-        EventPickerTarget.FAMILY_SCOPE, EventPickerTarget.TARGET_FAMILY -> {
-            EventSearchPickerDialog(
-                title = strings.personPickerFamilyTitle,
-                searchHint = strings.personPickerFamilySearchHint,
-                emptyText = strings.personPickerFamilyEmpty,
-                onSearch = { q -> formViewModel.searchFamilies(q) },
-                itemKey = { it.id.ifBlank { it.hashCode().toString() } },
-                itemTitle = { fam -> fam.displayHeadName(currentLanguage) },
-                itemSubtitle = { fam ->
-                    listOfNotNull(
-                        fam.displayLocationLine(currentLanguage),
-                        fam.familyCode?.takeIf { it.isNotBlank() },
-                    ).joinToString(" • ").takeIf { it.isNotBlank() }
-                },
-                onSelect = { fam ->
-                    val id = fam.id.trim().takeIf { it.isNotEmpty() } ?: return@EventSearchPickerDialog
-                    val lbl = fam.displayHeadName(currentLanguage)
-                    if (activePicker == EventPickerTarget.FAMILY_SCOPE) {
-                        formViewModel.updateForm { it.copy(familyId = id, familyLabel = lbl) }
-                    } else {
-                        formViewModel.addTarget(
-                            EventTargetSelection(
-                                targetType = "family",
-                                targetId = id,
-                                displayLabel = lbl,
-                            ),
-                        )
+        EventPickerTarget.FAMILY_SCOPE -> {
+            EventFamilyPickerDialog(
+                formViewModel = formViewModel,
+                currentLanguage = currentLanguage,
+                multiSelect = false,
+                selectedTargets = emptyList(),
+                onSingleSelect = { fam ->
+                    val id = fam.id.trim().takeIf { it.isNotEmpty() } ?: return@EventFamilyPickerDialog
+                    formViewModel.updateForm {
+                        it.copy(familyId = id, familyLabel = fam.displayHeadName(currentLanguage))
                     }
                     activePicker = null
                 },
+                onToggleTarget = { _, _ -> },
+                onRemoveTarget = {},
                 onDismiss = { activePicker = null },
             )
         }
 
-        EventPickerTarget.TARGET_PERSON -> {
-            EventSearchPickerDialog(
-                title = strings.relPersonPickerTitle,
-                searchHint = strings.relPersonPickerSearchHint,
-                emptyText = strings.relPersonPickerEmpty,
-                onSearch = { q -> formViewModel.searchPersons(q) },
-                itemKey = { it.id ?: it.hashCode().toString() },
-                itemTitle = { p -> p.displayFullName(currentLanguage) },
-                itemSubtitle = { p ->
-                    listOfNotNull(
-                        p.personCode?.takeIf { it.isNotBlank() },
-                        p.displaySubCasteAndVillageLine(currentLanguage),
-                    ).joinToString(" • ").takeIf { it.isNotBlank() }
+        EventPickerTarget.TARGET_FAMILY -> {
+            EventFamilyPickerDialog(
+                formViewModel = formViewModel,
+                currentLanguage = currentLanguage,
+                multiSelect = true,
+                selectedTargets = form.targets.filter { it.targetType.equals("family", ignoreCase = true) },
+                onSingleSelect = {},
+                onToggleTarget = { familyId, label ->
+                    formViewModel.toggleFamilyTarget(familyId, label)
                 },
-                onSelect = { person ->
-                    val id = person.id?.trim()?.takeIf { it.isNotEmpty() } ?: return@EventSearchPickerDialog
-                    val lbl = person.displayFullName(currentLanguage)
-                    formViewModel.addTarget(
-                        EventTargetSelection(
-                            targetType = "person",
-                            targetId = id,
-                            displayLabel = lbl,
-                        ),
-                    )
-                    activePicker = null
+                onRemoveTarget = { uniqueKey ->
+                    formViewModel.removeTarget(uniqueKey)
                 },
                 onDismiss = { activePicker = null },
             )
@@ -991,111 +960,374 @@ private fun EventDateTimePickerRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> EventSearchPickerDialog(
-    title: String,
-    searchHint: String,
-    emptyText: String,
-    onSearch: suspend (String) -> Result<List<T>>,
-    itemKey: (T) -> String,
-    itemTitle: (T) -> String,
-    itemSubtitle: (T) -> String?,
-    onSelect: (T) -> Unit,
+private fun EventFamilyPickerDialog(
+    formViewModel: EventFormViewModel,
+    currentLanguage: AppLanguage,
+    multiSelect: Boolean,
+    selectedTargets: List<EventTargetSelection>,
+    onSingleSelect: (Family) -> Unit,
+    onToggleTarget: (familyId: String, label: String) -> Unit,
+    onRemoveTarget: (uniqueKey: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+
     var query by remember { mutableStateOf("") }
-    var isLoading by remember { mutableStateOf(false) }
+    var selectedSubCaste by remember { mutableStateOf<String?>(null) }
+    var selectedVillage by remember { mutableStateOf<String?>(null) }
+    var subCasteOptions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var villageOptions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showSubCasteMenu by remember { mutableStateOf(false) }
+    var showVillageMenu by remember { mutableStateOf(false) }
+
+    var families by remember { mutableStateOf<List<Family>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isLoadingMore by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var results by remember { mutableStateOf<List<T>>(emptyList()) }
     var reloadNonce by remember { mutableStateOf(0) }
 
-    LaunchedEffect(query, reloadNonce) {
-        delay(250L)
+    val selectedIds = remember(selectedTargets) {
+        selectedTargets.map { it.targetId }.toHashSet()
+    }
+
+    // Load filter options once from get_directory_filter_options
+    LaunchedEffect(currentLanguage) {
+        subCasteOptions = formViewModel.getSubCasteFilterOptions(currentLanguage).getOrDefault(emptyList())
+        villageOptions = formViewModel.getVillageFilterOptions(currentLanguage).getOrDefault(emptyList())
+    }
+
+    // Browse directory immediately without requiring typing; re-query on search/filter change
+    LaunchedEffect(query, selectedSubCaste, selectedVillage, reloadNonce) {
+        if (query.isNotEmpty()) {
+            delay(250L)
+        }
         isLoading = true
         errorMessage = null
-        val res = onSearch(query)
-        res.fold(
+        formViewModel.searchFamilies(
+            query = query,
+            subCaste = selectedSubCaste,
+            village = selectedVillage,
+            offset = 0,
+            limit = EventFormViewModel.FAMILY_PICKER_PAGE_SIZE,
+        ).fold(
             onSuccess = { items ->
-                results = items
+                families = items
+                hasMore = items.size >= EventFormViewModel.FAMILY_PICKER_PAGE_SIZE
                 isLoading = false
             },
             onFailure = { err ->
-                results = emptyList()
+                families = emptyList()
+                hasMore = false
                 errorMessage = formatCleanSupabaseError(err)
                 isLoading = false
             },
         )
     }
 
+    fun loadMore() {
+        if (isLoading || isLoadingMore || !hasMore) return
+        val nextOffset = families.size
+        scope.launch {
+            isLoadingMore = true
+            formViewModel.searchFamilies(
+                query = query,
+                subCaste = selectedSubCaste,
+                village = selectedVillage,
+                offset = nextOffset,
+                limit = EventFormViewModel.FAMILY_PICKER_PAGE_SIZE,
+            ).fold(
+                onSuccess = { page ->
+                    val seen = families.map { it.id }.toHashSet()
+                    val unique = page.filter { seen.add(it.id) }
+                    families = families + unique
+                    hasMore = page.size >= EventFormViewModel.FAMILY_PICKER_PAGE_SIZE
+                },
+                onFailure = { err ->
+                    errorMessage = formatCleanSupabaseError(err)
+                },
+            )
+            isLoadingMore = false
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (multiSelect) strings.eventAudienceSelected else strings.personPickerFamilyTitle,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (multiSelect && selectedTargets.isNotEmpty()) {
+                    Text(
+                        text = String.format(strings.eventFamilyPickerSelectedCountFormat, selectedTargets.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.primary,
+                    )
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Search by name or family code
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = {
+                        Text(
+                            text = strings.eventFamilyPickerSearchHint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = strings.directoryClearSearchCd,
+                                )
+                            }
+                        }
+                    },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("event_family_picker_search"),
                 )
+
+                // Sub-caste & Village/City filters (from get_directory_filter_options)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box {
+                        FilterChip(
+                            selected = selectedSubCaste != null,
+                            onClick = { showSubCasteMenu = true },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = {
+                                Text(
+                                    text = selectedSubCaste ?: strings.eventFamilyPickerAllSubCastes,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.testTag("event_family_picker_subcaste_filter"),
+                        )
+                        DropdownMenu(
+                            expanded = showSubCasteMenu,
+                            onDismissRequest = { showSubCasteMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(strings.eventFamilyPickerAllSubCastes) },
+                                onClick = {
+                                    selectedSubCaste = null
+                                    showSubCasteMenu = false
+                                },
+                            )
+                            subCasteOptions.forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(opt) },
+                                    onClick = {
+                                        selectedSubCaste = opt
+                                        showSubCasteMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Box {
+                        FilterChip(
+                            selected = selectedVillage != null,
+                            onClick = { showVillageMenu = true },
+                            label = {
+                                Text(
+                                    text = selectedVillage ?: strings.eventFamilyPickerAllVillages,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            modifier = Modifier.testTag("event_family_picker_village_filter"),
+                        )
+                        DropdownMenu(
+                            expanded = showVillageMenu,
+                            onDismissRequest = { showVillageMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(strings.eventFamilyPickerAllVillages) },
+                                onClick = {
+                                    selectedVillage = null
+                                    showVillageMenu = false
+                                },
+                            )
+                            villageOptions.forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(opt) },
+                                    onClick = {
+                                        selectedVillage = opt
+                                        showVillageMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Multi-select chips inside the picker
+                if (multiSelect && selectedTargets.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 84.dp)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        selectedTargets.forEach { target ->
+                            InputChip(
+                                selected = true,
+                                onClick = { onRemoveTarget(target.uniqueKey) },
+                                label = {
+                                    Text(
+                                        text = target.displayLabel,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = strings.directoryClearSearchCd,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // Family list with Show more pagination
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 160.dp, max = 300.dp),
+                        .heightIn(min = 180.dp, max = 300.dp),
                 ) {
                     when {
-                        isLoading -> {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                        }
-                        errorMessage != null -> {
-                            CleanErrorBox(
-                                message = errorMessage.orEmpty(),
-                                onRetry = { reloadNonce++ },
-                            )
-                        }
-                        results.isEmpty() -> {
-                            Text(
-                                text = emptyText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.align(Alignment.Center),
-                            )
-                        }
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                items(results, key = itemKey) { item ->
-                                    Surface(
-                                        onClick = { onSelect(item) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colorScheme.surfaceContainerLow,
-                                        modifier = Modifier.fillMaxWidth(),
+                        isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        errorMessage != null && families.isEmpty() -> CleanErrorBox(
+                            message = errorMessage.orEmpty(),
+                            onRetry = { reloadNonce++ },
+                        )
+                        families.isEmpty() -> Text(
+                            text = strings.personPickerFamilyEmpty,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                        else -> LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("event_family_picker_list"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(
+                                items = families,
+                                key = { it.id.ifBlank { it.hashCode().toString() } },
+                            ) { fam ->
+                                val isSelected = multiSelect && fam.id in selectedIds
+                                val title = fam.displayHeadName(currentLanguage)
+                                val sub = listOfNotNull(
+                                    fam.familyCode?.takeIf { it.isNotBlank() },
+                                    fam.displayLocationLine(currentLanguage),
+                                ).joinToString(" • ").takeIf { it.isNotBlank() }
+
+                                Surface(
+                                    onClick = {
+                                        val cleanId = fam.id.trim()
+                                        if (cleanId.isEmpty()) return@Surface
+                                        if (multiSelect) {
+                                            onToggleTarget(cleanId, title)
+                                        } else {
+                                            onSingleSelect(fam)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
+                                    border = if (isSelected) BorderStroke(1.dp, colorScheme.primary) else null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Column(modifier = Modifier.padding(10.dp)) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = itemTitle(item),
+                                                text = title,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                color = colorScheme.onSurface,
+                                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                                             )
-                                            itemSubtitle(item)?.let { sub ->
+                                            if (sub != null) {
                                                 Text(
                                                     text = sub,
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = colorScheme.onSurfaceVariant,
+                                                    color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                                                 )
                                             }
                                         }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                tint = colorScheme.primary,
+                                            )
+                                        }
                                     }
-                                    HorizontalDivider(color = colorScheme.outlineVariant)
+                                }
+                                HorizontalDivider(color = colorScheme.outlineVariant)
+                            }
+
+                            if (hasMore) {
+                                item(key = "show_more") {
+                                    TextButton(
+                                        onClick = ::loadMore,
+                                        enabled = !isLoadingMore,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("event_family_picker_show_more"),
+                                    ) {
+                                        if (isLoadingMore) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
+                                        Text(strings.eventFamilyPickerShowMore)
+                                    }
                                 }
                             }
                         }
@@ -1104,8 +1336,17 @@ private fun <T> EventSearchPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.businessReportCancel)
+            if (multiSelect) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("event_family_picker_done"),
+                ) {
+                    Text(strings.eventFamilyPickerDone)
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(strings.businessReportCancel)
+                }
             }
         },
     )

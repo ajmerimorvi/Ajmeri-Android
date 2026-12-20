@@ -189,6 +189,7 @@ fun MoreScreen(
             onRsvpNoteChanged = linkedEventViewModel::onRsvpNoteChanged,
             onSaveRsvp = linkedEventViewModel::saveRsvp,
             onClearRsvp = linkedEventViewModel::clearRsvp,
+            userDisplayName = userProfile.fullName,
             modifier = modifier,
         )
         return
@@ -201,6 +202,7 @@ fun MoreScreen(
                 onSelectLanguage = onSelectLanguage,
                 onSignOut = onSignOut,
                 userRole = userProfile.role,
+                userDisplayName = userProfile.fullName,
                 onBackClick = { activeDestination = MoreDestination.MENU },
                 viewModel = viewModel(key = "more_events_${userProfile.id}"),
                 formViewModel = viewModel(key = "more_events_form_${userProfile.id}"),

@@ -11,11 +11,9 @@ import com.example.core.media.PhotoUploadService
 import com.example.core.media.formatPhotoUploadError
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
-import com.example.feature.directory.DirectoryPerson
 import com.example.feature.directory.DirectoryRepository
 import com.example.feature.directory.Family
 import com.example.feature.directory.SearchFamiliesParams
-import com.example.feature.directory.SearchPersonsParams
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,11 +167,34 @@ class EventFormViewModel(
     }
 
     fun addTarget(selection: EventTargetSelection) {
+        if (!selection.targetType.equals("family", ignoreCase = true)) return
+        val cleanId = selection.targetId.trim()
+        if (cleanId.isEmpty()) return
+        val familyTarget = selection.copy(targetType = "family", targetId = cleanId)
         updateForm { current ->
-            if (current.targets.any { it.uniqueKey == selection.uniqueKey }) {
+            if (current.targets.any { it.uniqueKey == familyTarget.uniqueKey }) {
                 current
             } else {
-                current.copy(targets = current.targets + selection)
+                current.copy(targets = current.targets + familyTarget)
+            }
+        }
+    }
+
+    fun toggleFamilyTarget(familyId: String, displayLabel: String) {
+        val cleanId = familyId.trim()
+        if (cleanId.isEmpty()) return
+        val key = "family:$cleanId"
+        updateForm { current ->
+            if (current.targets.any { it.uniqueKey == key }) {
+                current.copy(targets = current.targets.filterNot { it.uniqueKey == key })
+            } else {
+                current.copy(
+                    targets = current.targets + EventTargetSelection(
+                        targetType = "family",
+                        targetId = cleanId,
+                        displayLabel = displayLabel,
+                    ),
+                )
             }
         }
     }
@@ -237,23 +258,28 @@ class EventFormViewModel(
         }
     }
 
-    suspend fun searchFamilies(query: String): Result<List<Family>> =
+    suspend fun searchFamilies(
+        query: String,
+        subCaste: String? = null,
+        village: String? = null,
+        offset: Int = 0,
+        limit: Int = FAMILY_PICKER_PAGE_SIZE,
+    ): Result<List<Family>> =
         directoryRepository.searchFamilies(
             SearchFamiliesParams(
                 query = query.trim().takeIf { it.isNotEmpty() },
-                limit = 25,
-                offset = 0,
+                subCaste = subCaste?.trim()?.takeIf { it.isNotEmpty() },
+                village = village?.trim()?.takeIf { it.isNotEmpty() },
+                limit = limit,
+                offset = offset,
             ),
         )
 
-    suspend fun searchPersons(query: String): Result<List<DirectoryPerson>> =
-        directoryRepository.searchPersons(
-            SearchPersonsParams(
-                search = query.trim().takeIf { it.isNotEmpty() },
-                limit = 25,
-                offset = 0,
-            ),
-        )
+    suspend fun getSubCasteFilterOptions(language: AppLanguage): Result<List<String>> =
+        directoryRepository.getFilterOptions(DirectoryRepository.FIELD_SUB_CASTE, language)
+
+    suspend fun getVillageFilterOptions(language: AppLanguage): Result<List<String>> =
+        directoryRepository.getFilterOptions(DirectoryRepository.FIELD_VILLAGE_CITY, language)
 
     private fun scheduleAudiencePreview(form: EventFormData) {
         previewJob?.cancel()
@@ -461,5 +487,9 @@ class EventFormViewModel(
             }
         }
         return null
+    }
+
+    companion object {
+        const val FAMILY_PICKER_PAGE_SIZE = 25
     }
 }

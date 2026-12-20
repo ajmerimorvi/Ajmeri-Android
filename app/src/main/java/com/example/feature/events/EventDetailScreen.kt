@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -76,6 +77,7 @@ import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.feature.events.invitation.InvitationCardDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +92,7 @@ fun EventDetailScreen(
     onSaveRsvp: () -> Unit,
     onClearRsvp: () -> Unit,
     modifier: Modifier = Modifier,
+    userDisplayName: String? = null,
     onEditEvent: ((String, EventDetail) -> Unit)? = null,
     onPublishEvent: (() -> Unit)? = null,
     onCancelEvent: ((String?) -> Unit)? = null,
@@ -111,6 +114,7 @@ fun EventDetailScreen(
     var manageMenuExpanded by remember { mutableStateOf(false) }
     var showPublishDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showInvitationCard by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier
@@ -300,6 +304,7 @@ fun EventDetailScreen(
                     EventDetailLoadedContent(
                         state = detailState,
                         currentLanguage = currentLanguage,
+                        onOpenInvitationCard = { showInvitationCard = true },
                         onRsvpResponseSelected = onRsvpResponseSelected,
                         onRsvpGuestsDelta = onRsvpGuestsDelta,
                         onRsvpNoteChanged = onRsvpNoteChanged,
@@ -335,6 +340,14 @@ fun EventDetailScreen(
             onDismiss = { showCancelDialog = false },
         )
     }
+    if (showInvitationCard && loadedDetail != null && !loadedDetail.isCancelled) {
+        InvitationCardDialog(
+            detail = loadedDetail,
+            appLanguage = currentLanguage,
+            defaultHostName = userDisplayName,
+            onDismiss = { showInvitationCard = false },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -342,6 +355,7 @@ fun EventDetailScreen(
 private fun EventDetailLoadedContent(
     state: EventDetailUiState.Loaded,
     currentLanguage: AppLanguage,
+    onOpenInvitationCard: () -> Unit,
     onRsvpResponseSelected: (RsvpResponseOption) -> Unit,
     onRsvpGuestsDelta: (Int) -> Unit,
     onRsvpNoteChanged: (String) -> Unit,
@@ -542,6 +556,26 @@ private fun EventDetailLoadedContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(strings.eventActionShare)
+                    }
+                }
+
+                // Digital Invitation Card button — shown on every non-cancelled event
+                if (!detail.isCancelled) {
+                    FilledTonalButton(
+                        onClick = onOpenInvitationCard,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("event_detail_invitation_card_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CardGiftcard,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.eventInvitationAction)
                     }
                 }
             }

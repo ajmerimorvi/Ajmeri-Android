@@ -135,7 +135,7 @@ class EventsRepository(
             put("p_event_id", eventId.trim())
             put("p_response", response.rpcValue)
             put("p_guests", guests.coerceIn(0, 10))
-            putNullable("p_note", note?.trim()?.takeIf { it.isNotEmpty() })
+            putNullable("p_note", note?.trim()?.take(MAX_RSVP_NOTE_LENGTH)?.takeIf { it.isNotEmpty() })
         }
 
         clientProvider().postgrest.rpc(function = RPC_SET_RSVP, parameters = rpcParams)

@@ -104,6 +104,7 @@ fun EventsScreen(
     @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     userRole: UserRole = UserRole.MEMBER,
+    userDisplayName: String? = null,
     onBackClick: (() -> Unit)? = null,
     viewModel: EventsViewModel = viewModel(),
     formViewModel: EventFormViewModel = viewModel(),
@@ -158,6 +159,7 @@ fun EventsScreen(
             onCancelEvent = { reason -> viewModel.cancelCurrentEvent(reason) },
             onOpenHistory = { currentEventId?.let { historyDialogEventId = it } },
             onOpenCoOrganizers = { currentEventId?.let { coOrganizersDialogEventId = it } },
+            userDisplayName = userDisplayName,
             modifier = modifier,
         )
 

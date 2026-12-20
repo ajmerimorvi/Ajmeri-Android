@@ -216,13 +216,19 @@ internal fun EventRsvpSection(
                 // Optional note
                 OutlinedTextField(
                     value = rsvp.note,
-                    onValueChange = onNoteChanged,
+                    onValueChange = { onNoteChanged(it.take(MAX_RSVP_NOTE_LENGTH)) },
                     enabled = !isBusy,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("event_rsvp_note_input"),
                     label = { Text(strings.eventRsvpNoteLabel) },
                     placeholder = { Text(strings.eventRsvpNotePlaceholder) },
+                    supportingText = {
+                        Text(
+                            text = String.format(strings.eventRsvpNoteCounterFormat, rsvp.note.length),
+                            modifier = Modifier.testTag("event_rsvp_note_counter"),
+                        )
+                    },
                     minLines = 2,
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),

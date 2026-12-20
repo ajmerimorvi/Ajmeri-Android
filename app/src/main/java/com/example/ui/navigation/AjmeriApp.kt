@@ -723,6 +723,7 @@ private fun MainAppShell(
                 onRsvpNoteChanged = pushEventViewModel::onRsvpNoteChanged,
                 onSaveRsvp = pushEventViewModel::saveRsvp,
                 onClearRsvp = pushEventViewModel::clearRsvp,
+                userDisplayName = userProfile?.fullName,
                 modifier = Modifier.fillMaxSize(),
             )
         }
