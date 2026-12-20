@@ -96,6 +96,8 @@ import com.example.feature.auth.SetNewPasswordScreen
 import com.example.feature.business.BusinessScreen
 import com.example.feature.business.BusinessViewModel
 import com.example.feature.business.MyBusinessesScreen
+import com.example.feature.chat.ChatScreen
+import com.example.feature.chat.ChatViewModel
 import com.example.feature.directory.DirectoryScreen
 import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
@@ -217,10 +219,8 @@ fun AjmeriApp(
             }
             is AppDeepLink.Family,
             is AppDeepLink.Business,
+            is AppDeepLink.ChatReserved,
             -> pendingShellDeepLink = event
-            is AppDeepLink.ChatReserved -> {
-                // Reserved for Step 8 (Chat); safely ignored for now.
-            }
         }
         onConsumeDeepLink()
     }
@@ -475,6 +475,29 @@ private fun MainAppShell(
         0
     }
 
+    // NEVER instantiate ChatViewModel or subscribe to Realtime for guests
+    val chatViewModel: ChatViewModel? = if (userProfile != null) {
+        viewModel(
+            key = "chat_${userProfile.id}",
+            factory = remember(userProfile.id) {
+                object : androidx.lifecycle.ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
+                        ChatViewModel(userProfile = userProfile) as T
+                }
+            },
+        )
+    } else {
+        null
+    }
+    val chatUnreadCount = if (chatViewModel != null) {
+        val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
+        chatState.totalUnreadCount
+    } else {
+        0
+    }
+    val shellStrings = LocalAppStrings.current
+
     var directoryRefreshSignal by remember { mutableIntStateOf(0) }
     var showBrandHub by rememberSaveable { mutableStateOf(false) }
     var pendingMyBusinessesEditBanner by rememberSaveable { mutableStateOf(false) }
@@ -549,8 +572,18 @@ private fun MainAppShell(
                 // Handled once signed in by the effect below
                 onConsumeShellDeepLink()
             }
+            is AppDeepLink.ChatReserved -> {
+                if (chatViewModel != null && AjmeriTab.CHAT in visibleTabs) {
+                    chatViewModel.openFromDeepLink(
+                        channelId = link.channel,
+                        messageId = link.messageId,
+                        strings = shellStrings,
+                    )
+                    onSelectTab(AjmeriTab.CHAT)
+                }
+                onConsumeShellDeepLink()
+            }
             is AppDeepLink.Recovery,
-            is AppDeepLink.ChatReserved,
             -> onConsumeShellDeepLink()
         }
     }
@@ -577,6 +610,7 @@ private fun MainAppShell(
                             tabs = visibleTabs,
                             currentRoute = currentRoute,
                             moreUnreadCount = moreUnreadCount,
+                            chatUnreadCount = chatUnreadCount,
                             onSelectTab = onSelectTab,
                         )
                     }
@@ -592,6 +626,7 @@ private fun MainAppShell(
                             tabs = visibleTabs,
                             currentRoute = currentRoute,
                             moreUnreadCount = moreUnreadCount,
+                            chatUnreadCount = chatUnreadCount,
                             onSelectTab = onSelectTab,
                         )
                     }
@@ -641,6 +676,18 @@ private fun MainAppShell(
                                 synneraPlacementViewModel = synneraPlacementViewModel,
                                 viewModel = sharedBusinessVm,
                             )
+                        }
+                        if (userProfile != null && chatViewModel != null && AjmeriTab.CHAT in visibleTabs) {
+                            composable(route = ROUTE_CHAT) {
+                                ChatScreen(
+                                    userProfile = userProfile,
+                                    currentLanguage = currentLanguage,
+                                    onSelectLanguage = onSelectLanguage,
+                                    viewModel = chatViewModel,
+                                    onLeaveChat = { onSelectTab(AjmeriTab.DIRECTORY) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                         if (AjmeriTab.SYNNERA in visibleTabs) {
                             composable(route = ROUTE_SYNNERA) {
@@ -735,6 +782,7 @@ private fun AjmeriBottomBar(
     tabs: List<AjmeriTab>,
     currentRoute: String,
     moreUnreadCount: Int,
+    chatUnreadCount: Int,
     onSelectTab: (AjmeriTab) -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -749,7 +797,11 @@ private fun AjmeriBottomBar(
         tabs.forEach { tab ->
             val selected = currentRoute == tab.route
             val label = tab.label(strings)
-            val showBadge = tab == AjmeriTab.MORE && moreUnreadCount > 0
+            val badgeCount = when (tab) {
+                AjmeriTab.MORE -> moreUnreadCount
+                AjmeriTab.CHAT -> chatUnreadCount
+                else -> 0
+            }
 
             NavigationBarItem(
                 selected = selected,
@@ -760,7 +812,7 @@ private fun AjmeriBottomBar(
                         tab = tab,
                         selected = selected,
                         label = label,
-                        badgeCount = if (showBadge) moreUnreadCount else 0,
+                        badgeCount = badgeCount,
                     )
                 },
                 label = {
@@ -786,6 +838,7 @@ private fun AjmeriNavigationRail(
     tabs: List<AjmeriTab>,
     currentRoute: String,
     moreUnreadCount: Int,
+    chatUnreadCount: Int,
     onSelectTab: (AjmeriTab) -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -799,7 +852,11 @@ private fun AjmeriNavigationRail(
         tabs.forEach { tab ->
             val selected = currentRoute == tab.route
             val label = tab.label(strings)
-            val showBadge = tab == AjmeriTab.MORE && moreUnreadCount > 0
+            val badgeCount = when (tab) {
+                AjmeriTab.MORE -> moreUnreadCount
+                AjmeriTab.CHAT -> chatUnreadCount
+                else -> 0
+            }
 
             NavigationRailItem(
                 selected = selected,
@@ -810,7 +867,7 @@ private fun AjmeriNavigationRail(
                         tab = tab,
                         selected = selected,
                         label = label,
-                        badgeCount = if (showBadge) moreUnreadCount else 0,
+                        badgeCount = badgeCount,
                     )
                 },
                 label = {
@@ -839,13 +896,14 @@ private fun TabIconWithOptionalBadge(
     badgeCount: Int,
 ) {
     val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+    val badgeTag = if (tab == AjmeriTab.CHAT) "nav_chat_unread_badge" else "nav_more_unread_badge"
     if (badgeCount > 0) {
         BadgedBox(
             badge = {
                 Badge(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.testTag("nav_more_unread_badge"),
+                    modifier = Modifier.testTag(badgeTag),
                 ) {
                     Text(if (badgeCount > 99) "99+" else badgeCount.toString())
                 }

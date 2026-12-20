@@ -105,6 +105,9 @@ const val IMAGEKIT_EVENTS_FOLDER = "ajmeri/events"
 const val IMAGEKIT_TRUST_QR_FOLDER = "ajmeri/trust/qr"
 const val IMAGEKIT_TRUST_TRUSTEES_FOLDER = "ajmeri/trust/trustees"
 const val IMAGEKIT_SYNNERA_ADS_FOLDER = "ajmeri/ads"
+const val IMAGEKIT_CHAT_MEDIA_FOLDER = "ajmeri/chat-media"
+const val IMAGEKIT_CHAT_VOICE_FOLDER = "ajmeri/chat-voice"
+const val CHAT_VOICE_MAX_BYTES = 1L * 1024L * 1024L
 private const val IMAGEKIT_UPLOAD_ENDPOINT = "https://upload.imagekit.io/api/v1/files/upload"
 private const val IMAGEKIT_AUTH_FUNCTION = "imagekit-auth"
 private const val DEFAULT_FAMILY_PHOTO_VISIBILITY = "members"
@@ -277,6 +280,55 @@ class PhotoUploadService(
         )
     }
 
+    /**
+     * Reusable audio upload helper for Community Chat voice notes.
+     * Validates max size (<=1 MB), fetches `imagekit-auth`, uploads to ImageKit under [folder],
+     * and returns only the https CDN URL.
+     */
+    suspend fun uploadAudioToFolder(
+        audioFile: File,
+        folder: String = IMAGEKIT_CHAT_VOICE_FOLDER,
+        mimeType: String = "audio/mp4",
+        maxBytes: Long = CHAT_VOICE_MAX_BYTES,
+    ): Result<String> = runIoCatching {
+        if (!SupabaseConfig.isConfigured) {
+            throw SupabaseNotConfiguredException()
+        }
+        val accessToken = clientProvider().auth.currentAccessTokenOrNull()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw PhotoUploadException(PhotoUploadErrorKind.SIGN_IN_REQUIRED)
+
+        if (!audioFile.exists() || audioFile.length() <= 0L) {
+            throw PhotoUploadException(PhotoUploadErrorKind.UPLOAD_FAILED)
+        }
+        if (audioFile.length() > maxBytes) {
+            throw PhotoUploadException(PhotoUploadErrorKind.TOO_LARGE)
+        }
+
+        val cleanFolder = folder.trim().trim('/')
+        val ext = when {
+            mimeType.contains("mp3", ignoreCase = true) || mimeType.contains("mpeg", ignoreCase = true) -> "mp3"
+            mimeType.contains("webm", ignoreCase = true) -> "webm"
+            mimeType.contains("ogg", ignoreCase = true) -> "ogg"
+            else -> "m4a"
+        }
+        val fileName = "voice_${System.currentTimeMillis()}.$ext"
+        val audioBytes = audioFile.readBytes()
+
+        HttpClient(OkHttp).use { httpClient ->
+            val auth = fetchImageKitAuth(httpClient = httpClient, accessToken = accessToken)
+            postToImageKit(
+                httpClient = httpClient,
+                fileBytes = audioBytes,
+                contentType = mimeType,
+                fileName = fileName,
+                folder = cleanFolder,
+                auth = auth,
+            )
+        }
+    }
+
     private suspend fun uploadImageToImageKit(
         context: Context,
         imageUri: Uri,
@@ -301,7 +353,8 @@ class PhotoUploadService(
                 val auth = fetchImageKitAuth(httpClient = httpClient, accessToken = accessToken)
                 return postToImageKit(
                     httpClient = httpClient,
-                    jpegBytes = jpegBytes,
+                    fileBytes = jpegBytes,
+                    contentType = ContentType.Image.JPEG.toString(),
                     fileName = fileName,
                     folder = folder,
                     auth = auth,
@@ -434,7 +487,8 @@ class PhotoUploadService(
 
     private suspend fun postToImageKit(
         httpClient: HttpClient,
-        jpegBytes: ByteArray,
+        fileBytes: ByteArray,
+        contentType: String,
         fileName: String,
         folder: String,
         auth: ValidatedImageKitAuth,
@@ -445,9 +499,9 @@ class PhotoUploadService(
                 formData = formData {
                     append(
                         key = "file",
-                        value = jpegBytes,
+                        value = fileBytes,
                         headers = Headers.build {
-                            append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
+                            append(HttpHeaders.ContentType, contentType)
                             append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
                         },
                     )

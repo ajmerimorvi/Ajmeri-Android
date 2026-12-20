@@ -31,15 +31,15 @@ class Step2NavigationDeepLinkTest {
             visibleTabsFor(null),
         )
         assertEquals(
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.SYNNERA, AjmeriTab.MORE),
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.CHAT, AjmeriTab.SYNNERA, AjmeriTab.MORE),
             visibleTabsFor(UserRole.MEMBER),
         )
         assertEquals(
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.CHAT, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
             visibleTabsFor(UserRole.SUB_ADMIN),
         )
         assertEquals(
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.CHAT, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
             visibleTabsFor(UserRole.SUPER_ADMIN),
         )
     }

@@ -2024,6 +2024,157 @@ interface AppStrings {
     val rulesHistoryEntitySection: String
     val rulesHistoryEntityClause: String
 
+    // Step 8: Community Group Chat
+    val tabChat: String
+    val chatScreenTitle: String
+    val chatChannelAnnouncements: String
+    val chatChannelGeneral: String
+    val chatAnnouncementsReadOnlyNote: String
+    val chatComposerHint: String
+    val chatComposerHintEdit: String
+    val chatSendCd: String
+    val chatAttachImageCd: String
+    val chatPickGallery: String
+    val chatTakePhoto: String
+    val chatRecordVoiceCd: String
+    val chatStopRecordingCd: String
+    val chatCancelRecordingCd: String
+    val chatVoiceRecordingLabel: String
+    val chatVoiceMaxReached: String
+    val chatVoicePlayCd: String
+    val chatVoicePauseCd: String
+    val chatVoiceNoteLabel: String
+    val chatImageMessageLabel: String
+    val chatUrgentNoticeLabel: String
+    val chatUrgentNoticeButton: String
+    val chatPinnedStripTitle: String
+    val chatLoadOlderAction: String
+    val chatEmptyMessages: String
+    val chatLoadingMessages: String
+    val chatUploadingMedia: String
+    val chatConnectionLost: String
+    val chatReconnectAction: String
+    val chatAdminBadge: String
+    val chatEditedLabel: String
+    val chatDeletedPlaceholder: String
+    val chatReplyingToLabel: String
+    val chatEditingLabel: String
+    val chatCancelAction: String
+    val chatSaveAction: String
+    val chatCopyTextAction: String
+    val chatCopiedToast: String
+    val chatReplyAction: String
+    val chatEditAction: String
+    val chatDeleteAction: String
+    val chatDeleteEveryoneAction: String
+    val chatReportAction: String
+    val chatPinAction: String
+    val chatUnpinAction: String
+    val chatMute24hAction: String
+    val chatMute7dAction: String
+    val chatUnmuteAction: String
+    val chatMuteReasonHint: String
+    val chatMuteConfirmTitle: String
+    val chatMutedBannerFormat: String
+    val chatSlowModeCountdownFormat: String
+    val chatSlowModeLabel: String
+    val chatSlowModeOff: String
+    val chatSlowModeSecondsFormat: String
+    val chatReportDialogTitle: String
+    val chatReportReasonHint: String
+    val chatReportSubmitAction: String
+    val chatReportSubmittedToast: String
+    val chatDeleteConfirmTitle: String
+    val chatDeleteConfirmMessage: String
+    val chatModerationTitle: String
+    val chatModerationOpenCd: String
+    val chatModerationTabReports: String
+    val chatModerationTabMutes: String
+    val chatModerationTabSlowMode: String
+    val chatModerationNoReports: String
+    val chatModerationNoMutes: String
+    val chatModerationDismissAction: String
+    val chatModerationReviewedAction: String
+    val chatModerationDeleteMsgAction: String
+    val chatModerationReportReasonPrefix: String
+    val chatModerationMutedUntilFormat: String
+    val chatNoticeCreateTitle: String
+    val chatNoticeEditTitle: String
+    val chatNoticeCorrectedBadge: String
+    val chatNoticeResolvedBadge: String
+    val chatNoticeExpiredBadge: String
+    val chatNoticeResolveAction: String
+    val chatNoticeEditAction: String
+    val chatNoticeCallAction: String
+    val chatNoticeOpenMapAction: String
+    val chatNoticePublishAction: String
+    val chatNoticeCatMayyat: String
+    val chatNoticeCatZiyarat: String
+    val chatNoticeCatMeeting: String
+    val chatNoticeCatBlood: String
+    val chatNoticeSubtypeZiyarat: String
+    val chatNoticeSubtypeChehlum: String
+    val chatNoticeDeceasedName: String
+    val chatNoticeMarhumName: String
+    val chatNoticeAge: String
+    val chatNoticeFatherHusbandName: String
+    val chatNoticeAreaVillage: String
+    val chatNoticeJanazaTime: String
+    val chatNoticeNamazPreset: String
+    val chatNoticeNamazZohar: String
+    val chatNoticeNamazAsar: String
+    val chatNoticeNamazMaghrib: String
+    val chatNoticeNamazCustom: String
+    val chatNoticeKabrastan: String
+    val chatNoticeHomeAddress: String
+    val chatNoticeEventDate: String
+    val chatNoticeTimeWindow: String
+    val chatNoticeVenue: String
+    val chatNoticeMeetingTitle: String
+    val chatNoticeAgenda: String
+    val chatNoticeTargetAudience: String
+    val chatNoticeAudienceAll: String
+    val chatNoticeAudienceKarobari: String
+    val chatNoticeAudienceYouth: String
+    val chatNoticeMeetingDate: String
+    val chatNoticeMeetingTime: String
+    val chatNoticePatientName: String
+    val chatNoticeBloodGroup: String
+    val chatNoticeHospitalName: String
+    val chatNoticeHospitalCity: String
+    val chatNoticeUnitsRequired: String
+    val chatNoticeNoteGu: String
+    val chatNoticeNoteEn: String
+    val chatNoticeMapUrl: String
+    val chatNoticeContactPhone: String
+    val chatNoticeContactLabel: String
+    val chatNoticeShowPhoneConsent: String
+    val chatNoticeConsentHelper: String
+    val chatMicRationaleTitle: String
+    val chatMicRationaleMessage: String
+    val chatMicPermissionDenied: String
+    val chatErrActiveMemberRequired: String
+    val chatErrAccountSuspended: String
+    val chatErrMuted: String
+    val chatErrSlowMode: String
+    val chatErrEditWindowExpired: String
+    val chatErrAdminOnly: String
+    val chatErrOnlyOwnMessages: String
+    val chatErrTextOnlyEdit: String
+    val chatErrImageType: String
+    val chatErrImageTooLarge: String
+    val chatErrVoiceTooLarge: String
+    val chatErrVoiceDuration: String
+    val chatErrImageKitUnavailable: String
+    val chatErrMessageTooLong: String
+    val chatErrNoticeRequiredFields: String
+    val chatErrGeneric: String
+    val chatDefaultMemberName: String
+    val chatMessageActionsTitle: String
+    val chatDeleteOwnDone: String
+    val chatActionSuccess: String
+    val chatReactionPickerLabel: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -4033,6 +4184,157 @@ object GujaratiStrings : AppStrings {
     override val rulesHistoryChangedByFormat = "ફેરફાર કરનાર: %s"
     override val rulesHistoryEntitySection = "વિભાગ"
     override val rulesHistoryEntityClause = "કલમ"
+
+    // Step 8: Community Group Chat (Gujarati default)
+    override val tabChat = "ચર્ચા"
+    override val chatScreenTitle = "સમાજ ચર્ચા"
+    override val chatChannelAnnouncements = "જાહેરાત"
+    override val chatChannelGeneral = "સામાન્ય ચર્ચા"
+    override val chatAnnouncementsReadOnlyNote = "આ ચેનલમાં ફક્ત એડમિન જ સંદેશ મોકલી શકે છે."
+    override val chatComposerHint = "સંદેશ લખો..."
+    override val chatComposerHintEdit = "સંદેશ સુધારો..."
+    override val chatSendCd = "સંદેશ મોકલો"
+    override val chatAttachImageCd = "ફોટો જોડો"
+    override val chatPickGallery = "ગેલેરીમાંથી પસંદ કરો"
+    override val chatTakePhoto = "કેમેરાથી ફોટો લો"
+    override val chatRecordVoiceCd = "વૉઇસ નોટ રેકોર્ડ કરો"
+    override val chatStopRecordingCd = "રેકોર્ડિંગ બંધ કરી મોકલો"
+    override val chatCancelRecordingCd = "રેકોર્ડિંગ રદ કરો"
+    override val chatVoiceRecordingLabel = "રેકોર્ડિંગ ચાલુ છે"
+    override val chatVoiceMaxReached = "વૉઇસ નોટ વધુમાં વધુ 60 સેકન્ડની હોઈ શકે છે."
+    override val chatVoicePlayCd = "વૉઇસ નોટ ચલાવો"
+    override val chatVoicePauseCd = "વૉઇસ નોટ થોભાવો"
+    override val chatVoiceNoteLabel = "વૉઇસ નોટ"
+    override val chatImageMessageLabel = "ફોટો"
+    override val chatUrgentNoticeLabel = "તાત્કાલિક સૂચના"
+    override val chatUrgentNoticeButton = "તાત્કાલિક સૂચના"
+    override val chatPinnedStripTitle = "પિન કરેલા સંદેશા"
+    override val chatLoadOlderAction = "જૂના સંદેશા જુઓ"
+    override val chatEmptyMessages = "હજી કોઈ સંદેશ નથી. વાતચીત શરૂ કરો!"
+    override val chatLoadingMessages = "સંદેશા લોડ થઈ રહ્યા છે..."
+    override val chatUploadingMedia = "મીડિયા અપલોડ થઈ રહ્યું છે..."
+    override val chatConnectionLost = "લાઇવ કનેક્શન તૂટી ગયું છે."
+    override val chatReconnectAction = "ફરી જોડાઓ"
+    override val chatAdminBadge = "એડમિન"
+    override val chatEditedLabel = "સુધારેલ"
+    override val chatDeletedPlaceholder = "આ સંદેશ કાઢી નાખવામાં આવ્યો છે."
+    override val chatReplyingToLabel = "જવાબ:"
+    override val chatEditingLabel = "સંદેશ સુધારી રહ્યા છો"
+    override val chatCancelAction = "રદ કરો"
+    override val chatSaveAction = "સાચવો"
+    override val chatCopyTextAction = "ટેક્સ્ટ કૉપિ કરો"
+    override val chatCopiedToast = "કૉપિ થઈ ગયું."
+    override val chatReplyAction = "જવાબ આપો"
+    override val chatEditAction = "સુધારો"
+    override val chatDeleteAction = "કાઢી નાખો"
+    override val chatDeleteEveryoneAction = "બધા માટે કાઢી નાખો"
+    override val chatReportAction = "ફરિયાદ કરો"
+    override val chatPinAction = "પિન કરો"
+    override val chatUnpinAction = "અનપિન કરો"
+    override val chatMute24hAction = "24 કલાક મ્યૂટ કરો"
+    override val chatMute7dAction = "7 દિવસ મ્યૂટ કરો"
+    override val chatUnmuteAction = "અનમ્યૂટ કરો"
+    override val chatMuteReasonHint = "કારણ (વૈકલ્પિક)"
+    override val chatMuteConfirmTitle = "સભ્યને મ્યૂટ કરવું છે?"
+    override val chatMutedBannerFormat = "તમે %s સુધી મ્યૂટ છો અને સંદેશ મોકલી શકતા નથી."
+    override val chatSlowModeCountdownFormat = "આગળનો સંદેશ %d સેકન્ડ પછી મોકલી શકશો."
+    override val chatSlowModeLabel = "સ્લો મોડ"
+    override val chatSlowModeOff = "બંધ"
+    override val chatSlowModeSecondsFormat = "%d સે."
+    override val chatReportDialogTitle = "સંદેશની ફરિયાદ કરો"
+    override val chatReportReasonHint = "ફરિયાદનું કારણ લખો"
+    override val chatReportSubmitAction = "ફરિયાદ મોકલો"
+    override val chatReportSubmittedToast = "ફરિયાદ એડમિનને મોકલવામાં આવી છે."
+    override val chatDeleteConfirmTitle = "સંદેશ કાઢી નાખવો છે?"
+    override val chatDeleteConfirmMessage = "આ સંદેશ બધા સભ્યો માટે કાઢી નાખેલ દેખાશે અને મીડિયા હટી જશે."
+    override val chatModerationTitle = "મોડરેશન"
+    override val chatModerationOpenCd = "મોડરેશન પેનલ ખોલો"
+    override val chatModerationTabReports = "ફરિયાદો"
+    override val chatModerationTabMutes = "મ્યૂટ યાદી"
+    override val chatModerationTabSlowMode = "સ્લો મોડ"
+    override val chatModerationNoReports = "કોઈ બાકી ફરિયાદ નથી."
+    override val chatModerationNoMutes = "હાલમાં કોઈ સભ્ય મ્યૂટ નથી."
+    override val chatModerationDismissAction = "રદ કરો"
+    override val chatModerationReviewedAction = "તપાસેલ"
+    override val chatModerationDeleteMsgAction = "સંદેશ કાઢો"
+    override val chatModerationReportReasonPrefix = "કારણ:"
+    override val chatModerationMutedUntilFormat = "%s સુધી મ્યૂટ"
+    override val chatNoticeCreateTitle = "નવી તાત્કાલિક સૂચના"
+    override val chatNoticeEditTitle = "તાત્કાલિક સૂચના સુધારો"
+    override val chatNoticeCorrectedBadge = "સુધારેલ"
+    override val chatNoticeResolvedBadge = "પૂર્ણ"
+    override val chatNoticeExpiredBadge = "સમય સમાપ્ત"
+    override val chatNoticeResolveAction = "પૂર્ણ જાહેર કરો"
+    override val chatNoticeEditAction = "સૂચના સુધારો"
+    override val chatNoticeCallAction = "કૉલ કરો"
+    override val chatNoticeOpenMapAction = "નકશો ખોલો"
+    override val chatNoticePublishAction = "સૂચના પ્રકાશિત કરો"
+    override val chatNoticeCatMayyat = "મૈયત / જનાઝા"
+    override val chatNoticeCatZiyarat = "ઝિયારત / ચહેલુમ"
+    override val chatNoticeCatMeeting = "સમાજ મીટિંગ"
+    override val chatNoticeCatBlood = "તાત્કાલિક રક્તદાન"
+    override val chatNoticeSubtypeZiyarat = "ઝિયારત"
+    override val chatNoticeSubtypeChehlum = "ચહેલુમ"
+    override val chatNoticeDeceasedName = "મરહૂમનું નામ *"
+    override val chatNoticeMarhumName = "મરહૂમનું નામ *"
+    override val chatNoticeAge = "ઉંમર"
+    override val chatNoticeFatherHusbandName = "પિતા / પતિનું નામ"
+    override val chatNoticeAreaVillage = "વિસ્તાર / ગામ"
+    override val chatNoticeJanazaTime = "જનાઝાનો સમય"
+    override val chatNoticeNamazPreset = "નમાઝ સમય"
+    override val chatNoticeNamazZohar = "ઝોહર"
+    override val chatNoticeNamazAsar = "અસર"
+    override val chatNoticeNamazMaghrib = "મગરિબ"
+    override val chatNoticeNamazCustom = "અન્ય"
+    override val chatNoticeKabrastan = "કબ્રસ્તાન"
+    override val chatNoticeHomeAddress = "ઘરનું સરનામું"
+    override val chatNoticeEventDate = "તારીખ"
+    override val chatNoticeTimeWindow = "સમય"
+    override val chatNoticeVenue = "સ્થળ"
+    override val chatNoticeMeetingTitle = "મીટિંગનું શીર્ષક *"
+    override val chatNoticeAgenda = "એજન્ડા / વિષય"
+    override val chatNoticeTargetAudience = "કોના માટે"
+    override val chatNoticeAudienceAll = "બધા સભ્યો"
+    override val chatNoticeAudienceKarobari = "કારોબારી"
+    override val chatNoticeAudienceYouth = "યુવા"
+    override val chatNoticeMeetingDate = "મીટિંગની તારીખ"
+    override val chatNoticeMeetingTime = "મીટિંગનો સમય"
+    override val chatNoticePatientName = "દર્દીનું નામ *"
+    override val chatNoticeBloodGroup = "બ્લડ ગ્રુપ *"
+    override val chatNoticeHospitalName = "હોસ્પિટલનું નામ"
+    override val chatNoticeHospitalCity = "શહેર"
+    override val chatNoticeUnitsRequired = "જરૂરી યુનિટ"
+    override val chatNoticeNoteGu = "નોંધ (ગુજરાતી)"
+    override val chatNoticeNoteEn = "નોંધ (અંગ્રેજી)"
+    override val chatNoticeMapUrl = "Google Maps લિંક (https://)"
+    override val chatNoticeContactPhone = "સંપર્ક નંબર (હાથથી દાખલ કરો)"
+    override val chatNoticeContactLabel = "સંપર્ક વ્યક્તિ / લેબલ"
+    override val chatNoticeShowPhoneConsent = "સંપર્ક નંબર જાહેર બતાવવાની સંમતિ છે"
+    override val chatNoticeConsentHelper = "ફોન નંબર ક્યારેય ડિરેક્ટરીમાંથી આપમેળે ભરાતો નથી. ફક્ત સંમતિ આપેલ હોય અને સૂચના સક્રિય હોય ત્યારે જ કૉલ બટન દેખાશે."
+    override val chatMicRationaleTitle = "માઇક્રોફોન પરવાનગી"
+    override val chatMicRationaleMessage = "વૉઇસ નોટ રેકોર્ડ કરવા માટે માઇક્રોફોનની પરવાનગી જરૂરી છે."
+    override val chatMicPermissionDenied = "માઇક્રોફોન પરવાનગી નકારાઈ છે. વૉઇસ નોટ રેકોર્ડ કરવા સેટિંગ્સમાંથી પરવાનગી આપો."
+    override val chatErrActiveMemberRequired = "ચર્ચા માટે સક્રિય સભ્યપદ જરૂરી છે."
+    override val chatErrAccountSuspended = "તમારું ખાતું સ્થગિત છે. તમે સંદેશ મોકલી શકતા નથી."
+    override val chatErrMuted = "તમને મ્યૂટ કરવામાં આવ્યા છે અને હાલમાં સંદેશ મોકલી શકતા નથી."
+    override val chatErrSlowMode = "સ્લો મોડ ચાલુ છે. કૃપા કરીને થોડી સેકન્ડ રાહ જુઓ."
+    override val chatErrEditWindowExpired = "15 મિનિટની સુધારણા મર્યાદા પૂરી થઈ ગઈ છે."
+    override val chatErrAdminOnly = "આ ફેરફાર અથવા ચેનલ ફક્ત એડમિન માટે છે."
+    override val chatErrOnlyOwnMessages = "તમે ફક્ત તમારા પોતાના સંદેશા સુધારી શકો છો."
+    override val chatErrTextOnlyEdit = "ફક્ત ટેક્સ્ટ સંદેશા જ સુધારી શકાય છે."
+    override val chatErrImageType = "ફક્ત JPEG, PNG અથવા WebP ફોટો જ પસંદ કરો."
+    override val chatErrImageTooLarge = "ફોટો 5 MB કરતાં નાનો હોવો જોઈએ."
+    override val chatErrVoiceTooLarge = "વૉઇસ નોટ 1 MB કરતાં નાની હોવી જોઈએ."
+    override val chatErrVoiceDuration = "વૉઇસ નોટ 1 થી 60 સેકન્ડની હોવી જોઈએ."
+    override val chatErrImageKitUnavailable = "મીડિયા અપલોડ સેવા (ImageKit) હાલમાં ઉપલબ્ધ નથી. થોડી વાર પછી ફરી પ્રયાસ કરો."
+    override val chatErrMessageTooLong = "સંદેશ વધુ લાંબો છે (મહત્તમ 2000 અક્ષર)."
+    override val chatErrNoticeRequiredFields = "કૃપા કરીને જરૂરી માહિતી ભરો."
+    override val chatErrGeneric = "સંદેશ પ્રક્રિયા થઈ શકી નથી. ફરી પ્રયાસ કરો."
+    override val chatDefaultMemberName = "સભ્ય"
+    override val chatMessageActionsTitle = "સંદેશ વિકલ્પો"
+    override val chatDeleteOwnDone = "સંદેશ કાઢી નાખ્યો."
+    override val chatActionSuccess = "ફેરફાર સાચવાયો."
+    override val chatReactionPickerLabel = "પ્રતિક્રિયા આપો"
 }
 
 object EnglishStrings : AppStrings {
@@ -6037,6 +6339,157 @@ object EnglishStrings : AppStrings {
     override val rulesHistoryChangedByFormat = "Changed by: %s"
     override val rulesHistoryEntitySection = "Section"
     override val rulesHistoryEntityClause = "Clause"
+
+    // Step 8: Community Group Chat (English)
+    override val tabChat = "Chat"
+    override val chatScreenTitle = "Community Chat"
+    override val chatChannelAnnouncements = "Announcements"
+    override val chatChannelGeneral = "General Chat"
+    override val chatAnnouncementsReadOnlyNote = "Only admins can post in this channel."
+    override val chatComposerHint = "Write a message..."
+    override val chatComposerHintEdit = "Edit message..."
+    override val chatSendCd = "Send message"
+    override val chatAttachImageCd = "Attach image"
+    override val chatPickGallery = "Choose from gallery"
+    override val chatTakePhoto = "Take photo"
+    override val chatRecordVoiceCd = "Record voice note"
+    override val chatStopRecordingCd = "Stop recording and send"
+    override val chatCancelRecordingCd = "Cancel recording"
+    override val chatVoiceRecordingLabel = "Recording"
+    override val chatVoiceMaxReached = "Voice note must be 60 seconds or less."
+    override val chatVoicePlayCd = "Play voice note"
+    override val chatVoicePauseCd = "Pause voice note"
+    override val chatVoiceNoteLabel = "Voice note"
+    override val chatImageMessageLabel = "Photo"
+    override val chatUrgentNoticeLabel = "Urgent Notice"
+    override val chatUrgentNoticeButton = "Urgent Notice"
+    override val chatPinnedStripTitle = "Pinned messages"
+    override val chatLoadOlderAction = "Load older messages"
+    override val chatEmptyMessages = "No messages yet. Start the conversation!"
+    override val chatLoadingMessages = "Loading messages..."
+    override val chatUploadingMedia = "Uploading media..."
+    override val chatConnectionLost = "Live connection lost."
+    override val chatReconnectAction = "Reconnect"
+    override val chatAdminBadge = "Admin"
+    override val chatEditedLabel = "edited"
+    override val chatDeletedPlaceholder = "This message was deleted."
+    override val chatReplyingToLabel = "Replying to:"
+    override val chatEditingLabel = "Editing message"
+    override val chatCancelAction = "Cancel"
+    override val chatSaveAction = "Save"
+    override val chatCopyTextAction = "Copy text"
+    override val chatCopiedToast = "Copied."
+    override val chatReplyAction = "Reply"
+    override val chatEditAction = "Edit"
+    override val chatDeleteAction = "Delete"
+    override val chatDeleteEveryoneAction = "Delete for everyone"
+    override val chatReportAction = "Report"
+    override val chatPinAction = "Pin"
+    override val chatUnpinAction = "Unpin"
+    override val chatMute24hAction = "Mute 24h"
+    override val chatMute7dAction = "Mute 7d"
+    override val chatUnmuteAction = "Unmute"
+    override val chatMuteReasonHint = "Reason (optional)"
+    override val chatMuteConfirmTitle = "Mute this member?"
+    override val chatMutedBannerFormat = "You are muted until %s and cannot post."
+    override val chatSlowModeCountdownFormat = "Slow mode: wait %d s before sending again."
+    override val chatSlowModeLabel = "Slow mode"
+    override val chatSlowModeOff = "Off"
+    override val chatSlowModeSecondsFormat = "%ds"
+    override val chatReportDialogTitle = "Report message"
+    override val chatReportReasonHint = "Describe why you are reporting this message"
+    override val chatReportSubmitAction = "Submit report"
+    override val chatReportSubmittedToast = "Report sent to admins."
+    override val chatDeleteConfirmTitle = "Delete message?"
+    override val chatDeleteConfirmMessage = "This message will be replaced with a deleted placeholder and its media will be removed."
+    override val chatModerationTitle = "Moderation"
+    override val chatModerationOpenCd = "Open moderation sheet"
+    override val chatModerationTabReports = "Reports"
+    override val chatModerationTabMutes = "Mutes"
+    override val chatModerationTabSlowMode = "Slow mode"
+    override val chatModerationNoReports = "No pending reports."
+    override val chatModerationNoMutes = "No members are currently muted."
+    override val chatModerationDismissAction = "Dismiss"
+    override val chatModerationReviewedAction = "Mark reviewed"
+    override val chatModerationDeleteMsgAction = "Delete message"
+    override val chatModerationReportReasonPrefix = "Reason:"
+    override val chatModerationMutedUntilFormat = "Muted until %s"
+    override val chatNoticeCreateTitle = "New Urgent Notice"
+    override val chatNoticeEditTitle = "Edit Urgent Notice"
+    override val chatNoticeCorrectedBadge = "Corrected"
+    override val chatNoticeResolvedBadge = "Resolved"
+    override val chatNoticeExpiredBadge = "Expired"
+    override val chatNoticeResolveAction = "Mark Resolved"
+    override val chatNoticeEditAction = "Edit Notice"
+    override val chatNoticeCallAction = "Call"
+    override val chatNoticeOpenMapAction = "Open Map"
+    override val chatNoticePublishAction = "Publish Notice"
+    override val chatNoticeCatMayyat = "Mayyat / Janaza"
+    override val chatNoticeCatZiyarat = "Ziyarat / Chehlum"
+    override val chatNoticeCatMeeting = "Samaj Meeting"
+    override val chatNoticeCatBlood = "Urgent Blood"
+    override val chatNoticeSubtypeZiyarat = "Ziyarat"
+    override val chatNoticeSubtypeChehlum = "Chehlum"
+    override val chatNoticeDeceasedName = "Deceased Name *"
+    override val chatNoticeMarhumName = "Marhum Name *"
+    override val chatNoticeAge = "Age"
+    override val chatNoticeFatherHusbandName = "Father / Husband Name"
+    override val chatNoticeAreaVillage = "Area / Village"
+    override val chatNoticeJanazaTime = "Janaza Time"
+    override val chatNoticeNamazPreset = "Namaz Preset"
+    override val chatNoticeNamazZohar = "Zohar"
+    override val chatNoticeNamazAsar = "Asar"
+    override val chatNoticeNamazMaghrib = "Maghrib"
+    override val chatNoticeNamazCustom = "Custom"
+    override val chatNoticeKabrastan = "Kabrastan"
+    override val chatNoticeHomeAddress = "Home Address"
+    override val chatNoticeEventDate = "Event Date"
+    override val chatNoticeTimeWindow = "Time Window"
+    override val chatNoticeVenue = "Venue"
+    override val chatNoticeMeetingTitle = "Meeting Title *"
+    override val chatNoticeAgenda = "Agenda"
+    override val chatNoticeTargetAudience = "Target Audience"
+    override val chatNoticeAudienceAll = "All members"
+    override val chatNoticeAudienceKarobari = "Karobari"
+    override val chatNoticeAudienceYouth = "Youth"
+    override val chatNoticeMeetingDate = "Meeting Date"
+    override val chatNoticeMeetingTime = "Meeting Time"
+    override val chatNoticePatientName = "Patient Name *"
+    override val chatNoticeBloodGroup = "Blood Group *"
+    override val chatNoticeHospitalName = "Hospital Name"
+    override val chatNoticeHospitalCity = "Hospital City"
+    override val chatNoticeUnitsRequired = "Units Required"
+    override val chatNoticeNoteGu = "Note (Gujarati)"
+    override val chatNoticeNoteEn = "Note (English)"
+    override val chatNoticeMapUrl = "Google Maps Link (https://)"
+    override val chatNoticeContactPhone = "Contact Phone (enter manually)"
+    override val chatNoticeContactLabel = "Contact Label / Name"
+    override val chatNoticeShowPhoneConsent = "Consent granted to display contact phone"
+    override val chatNoticeConsentHelper = "Phone numbers are never auto-filled from the directory. Call is shown only with explicit consent while the notice is active."
+    override val chatMicRationaleTitle = "Microphone Permission"
+    override val chatMicRationaleMessage = "Microphone access is required to record a voice note."
+    override val chatMicPermissionDenied = "Microphone permission was denied. Enable it in Settings to record voice notes."
+    override val chatErrActiveMemberRequired = "Active membership is required to use chat."
+    override val chatErrAccountSuspended = "Your account is suspended and cannot post messages."
+    override val chatErrMuted = "You are muted and cannot post right now."
+    override val chatErrSlowMode = "Slow mode is active. Please wait a few seconds before sending again."
+    override val chatErrEditWindowExpired = "The 15-minute edit window has expired."
+    override val chatErrAdminOnly = "Only admins can perform this action or post in this channel."
+    override val chatErrOnlyOwnMessages = "You can only edit your own messages."
+    override val chatErrTextOnlyEdit = "Only text messages can be edited."
+    override val chatErrImageType = "Only JPEG, PNG, or WebP images are supported."
+    override val chatErrImageTooLarge = "Image must be 5 MB or smaller."
+    override val chatErrVoiceTooLarge = "Voice note must be 1 MB or smaller."
+    override val chatErrVoiceDuration = "Voice note must be between 1 and 60 seconds."
+    override val chatErrImageKitUnavailable = "Media upload service (ImageKit) is unavailable right now. Please try again shortly."
+    override val chatErrMessageTooLong = "Message is too long (max 2000 characters)."
+    override val chatErrNoticeRequiredFields = "Please fill in all required fields."
+    override val chatErrGeneric = "Could not complete chat action. Please try again."
+    override val chatDefaultMemberName = "Member"
+    override val chatMessageActionsTitle = "Message options"
+    override val chatDeleteOwnDone = "Message deleted."
+    override val chatActionSuccess = "Saved."
+    override val chatReactionPickerLabel = "React"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

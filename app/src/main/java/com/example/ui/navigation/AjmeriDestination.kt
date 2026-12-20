@@ -2,11 +2,13 @@ package com.example.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -17,6 +19,7 @@ import com.example.core.model.UserRole
 
 const val ROUTE_DIRECTORY = "directory"
 const val ROUTE_BUSINESS = "business"
+const val ROUTE_CHAT = "chat"
 const val ROUTE_SYNNERA = "synnera"
 const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_MY_BUSINESSES = "my_businesses"
@@ -24,7 +27,6 @@ const val ROUTE_MORE = "more"
 
 /**
  * Top-level navigation tabs matching PWA V1.10.2.
- * Step 8 slot: add CHAT tab here and insert it inside [visibleTabsFor].
  */
 enum class AjmeriTab(
     val route: String,
@@ -43,6 +45,12 @@ enum class AjmeriTab(
         selectedIcon = Icons.Filled.Storefront,
         unselectedIcon = Icons.Outlined.Storefront,
         testTag = "nav_tab_business",
+    ),
+    CHAT(
+        route = ROUTE_CHAT,
+        selectedIcon = Icons.Filled.ChatBubble,
+        unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+        testTag = "nav_tab_chat",
     ),
     SYNNERA(
         route = ROUTE_SYNNERA,
@@ -67,6 +75,7 @@ enum class AjmeriTab(
     fun label(strings: AppStrings): String = when (this) {
         DIRECTORY -> strings.tabDirectory
         BUSINESS -> strings.tabBusiness
+        CHAT -> strings.tabChat
         SYNNERA -> strings.tabSynnera
         DASHBOARD -> strings.tabDashboard
         MORE -> strings.tabMore
@@ -77,11 +86,9 @@ enum class AjmeriTab(
  * Single source of truth for role-based bottom navigation / navigation rail tabs.
  *
  * - Visitor (`role == null`): Directory, Business, Synnera, More
- * - Member (`UserRole.MEMBER`): Directory, Business, Synnera, More
- * - Sub-Admin (`UserRole.SUB_ADMIN`): Directory, Business, Dashboard, More
- * - Super Admin (`UserRole.SUPER_ADMIN`): Directory, Business, Dashboard, More
- *
- * Step 8 slot: insert `AjmeriTab.CHAT` here in one place.
+ * - Member (`UserRole.MEMBER`): Directory, Business, Chat, Synnera, More
+ * - Sub-Admin (`UserRole.SUB_ADMIN`): Directory, Business, Chat, Dashboard, More
+ * - Super Admin (`UserRole.SUPER_ADMIN`): Directory, Business, Chat, Dashboard, More
  */
 fun visibleTabsFor(role: UserRole?): List<AjmeriTab> = when (role) {
     UserRole.SUB_ADMIN,
@@ -89,17 +96,22 @@ fun visibleTabsFor(role: UserRole?): List<AjmeriTab> = when (role) {
     -> listOf(
         AjmeriTab.DIRECTORY,
         AjmeriTab.BUSINESS,
-        // Step 8 slot: AjmeriTab.CHAT
+        AjmeriTab.CHAT,
         AjmeriTab.DASHBOARD,
         AjmeriTab.MORE,
     )
 
-    UserRole.MEMBER,
-    null,
-    -> listOf(
+    UserRole.MEMBER -> listOf(
         AjmeriTab.DIRECTORY,
         AjmeriTab.BUSINESS,
-        // Step 8 slot: AjmeriTab.CHAT (signed-in members)
+        AjmeriTab.CHAT,
+        AjmeriTab.SYNNERA,
+        AjmeriTab.MORE,
+    )
+
+    null -> listOf(
+        AjmeriTab.DIRECTORY,
+        AjmeriTab.BUSINESS,
         AjmeriTab.SYNNERA,
         AjmeriTab.MORE,
     )
