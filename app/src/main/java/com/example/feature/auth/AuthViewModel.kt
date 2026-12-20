@@ -3,7 +3,6 @@ package com.example.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.config.SupabaseConfig
-import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.AppStrings
 import com.example.core.model.UserProfile
 import com.example.core.push.PushNotificationHelper
@@ -13,7 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+
+const val SESSION_REVERIFY_INTERVAL_MS = 5L * 60L * 1000L
 
 enum class LoginMode {
     MEMBER,
@@ -32,7 +35,6 @@ enum class LoginErrorType {
     INVALID_EMAIL,
     EMPTY_PASSWORD,
     CONFIG_MISSING,
-    PROFILE_ROLE_MISSING,
     ORIGIN_NOT_ALLOWED,
     GENERIC,
 }
@@ -45,8 +47,28 @@ data class LoginFormState(
     val passwordVisible: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorType: LoginErrorType? = null,
-    val errorDetail: String? = null,
     val isSupabaseConfigured: Boolean = SupabaseConfig.isConfigured,
+)
+
+data class ForgotPasswordUiState(
+    val isDialogVisible: Boolean = false,
+    val email: String = "",
+    val isSubmitting: Boolean = false,
+    val validationError: LoginErrorType? = null,
+    val showNeutralSuccess: Boolean = false,
+)
+
+data class PasswordRecoveryUiState(
+    val isActive: Boolean = false,
+    val isEstablishingSession: Boolean = false,
+    val isLinkInvalid: Boolean = false,
+    val newPassword: String = "",
+    val confirmPassword: String = "",
+    val passwordVisible: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val validationError: PasswordValidationError? = null,
+    val submitFailed: Boolean = false,
+    val isSuccess: Boolean = false,
 )
 
 class AuthViewModel(
@@ -59,6 +81,17 @@ class AuthViewModel(
 
     private val _formState = MutableStateFlow(LoginFormState())
     val formState: StateFlow<LoginFormState> = _formState.asStateFlow()
+
+    private val _sessionEndedBanner = MutableStateFlow(false)
+    val sessionEndedBanner: StateFlow<Boolean> = _sessionEndedBanner.asStateFlow()
+
+    private val _forgotPasswordState = MutableStateFlow(ForgotPasswordUiState())
+    val forgotPasswordState: StateFlow<ForgotPasswordUiState> = _forgotPasswordState.asStateFlow()
+
+    private val _recoveryState = MutableStateFlow(PasswordRecoveryUiState())
+    val recoveryState: StateFlow<PasswordRecoveryUiState> = _recoveryState.asStateFlow()
+
+    private val reverifyMutex = Mutex()
 
     init {
         restoreSession()
@@ -75,26 +108,58 @@ class AuthViewModel(
         }
     }
 
+    /**
+     * Re-verifies the active session against `get_my_profile` / `profiles`.
+     * Transient/network errors never sign the user out.
+     * If a previously valid session becomes invalid, signs out locally and raises the banner.
+     */
+    fun reverifyCurrentSession() {
+        val current = _sessionState.value as? AuthSessionState.Authenticated ?: return
+        viewModelScope.launch {
+            reverifyMutex.withLock {
+                if (_sessionState.value !is AuthSessionState.Authenticated) return@withLock
+                when (val result = authRepository.verifyActiveSession()) {
+                    is ProfileVerificationResult.Valid -> {
+                        if (result.profile != current.profile) {
+                            _sessionState.value = AuthSessionState.Authenticated(result.profile)
+                        }
+                    }
+                    is ProfileVerificationResult.TransientError -> {
+                        // Never sign the user out on network or transient errors.
+                    }
+                    is ProfileVerificationResult.Invalid -> {
+                        authRepository.signOutLocally()
+                        _sessionEndedBanner.value = true
+                        _sessionState.value = AuthSessionState.Unauthenticated
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissSessionEndedBanner() {
+        _sessionEndedBanner.value = false
+    }
+
     fun onModeSelected(mode: LoginMode) {
         _formState.update {
             it.copy(
                 mode = mode,
                 errorType = null,
-                errorDetail = null,
             )
         }
     }
 
     fun onIdentifierChanged(value: String) {
-        _formState.update { it.copy(identifier = value, errorType = null, errorDetail = null) }
+        _formState.update { it.copy(identifier = value, errorType = null) }
     }
 
     fun onEmailChanged(value: String) {
-        _formState.update { it.copy(email = value, errorType = null, errorDetail = null) }
+        _formState.update { it.copy(email = value, errorType = null) }
     }
 
     fun onPasswordChanged(value: String) {
-        _formState.update { it.copy(password = value, errorType = null, errorDetail = null) }
+        _formState.update { it.copy(password = value, errorType = null) }
     }
 
     fun onTogglePasswordVisibility() {
@@ -107,12 +172,12 @@ class AuthViewModel(
 
         val validationError = validate(state)
         if (validationError != null) {
-            _formState.update { it.copy(errorType = validationError, errorDetail = null) }
+            _formState.update { it.copy(errorType = validationError) }
             return
         }
 
         viewModelScope.launch {
-            _formState.update { it.copy(isSubmitting = true, errorType = null, errorDetail = null) }
+            _formState.update { it.copy(isSubmitting = true, errorType = null) }
 
             val result = when (state.mode) {
                 LoginMode.MEMBER -> authRepository.signInMember(
@@ -127,12 +192,12 @@ class AuthViewModel(
 
             result.fold(
                 onSuccess = { profile ->
+                    _sessionEndedBanner.value = false
                     _formState.update {
                         it.copy(
                             isSubmitting = false,
                             password = "",
                             errorType = null,
-                            errorDetail = null,
                         )
                     }
                     _sessionState.value = AuthSessionState.Authenticated(profile)
@@ -140,24 +205,161 @@ class AuthViewModel(
                 onFailure = { error ->
                     val mappedType = when (error) {
                         is SupabaseNotConfiguredException -> LoginErrorType.CONFIG_MISSING
-                        is ProfileRoleVerificationException -> LoginErrorType.PROFILE_ROLE_MISSING
                         is LoginOriginNotAllowedException -> LoginErrorType.ORIGIN_NOT_ALLOWED
+                        // Always generic — never reveal whether an account exists.
                         else -> LoginErrorType.GENERIC
-                    }
-                    val detail = if (mappedType == LoginErrorType.GENERIC) {
-                        formatCleanSupabaseError(error)
-                    } else {
-                        null
                     }
                     _formState.update {
                         it.copy(
                             isSubmitting = false,
                             errorType = mappedType,
-                            errorDetail = detail,
                         )
                     }
                 },
             )
+        }
+    }
+
+    // ---- Forgot password (Admin/Super Admin email only) ----
+
+    fun openForgotPasswordDialog() {
+        _forgotPasswordState.value = ForgotPasswordUiState(
+            isDialogVisible = true,
+            email = _formState.value.email.trim(),
+        )
+    }
+
+    fun dismissForgotPasswordDialog() {
+        _forgotPasswordState.value = ForgotPasswordUiState()
+    }
+
+    fun onForgotPasswordEmailChanged(value: String) {
+        _forgotPasswordState.update {
+            it.copy(email = value, validationError = null, showNeutralSuccess = false)
+        }
+    }
+
+    fun submitForgotPassword() {
+        val state = _forgotPasswordState.value
+        if (state.isSubmitting) return
+        val trimmed = state.email.trim()
+        val error = when {
+            trimmed.isEmpty() -> LoginErrorType.EMPTY_EMAIL
+            !EMAIL_REGEX.matches(trimmed) -> LoginErrorType.INVALID_EMAIL
+            !SupabaseConfig.isConfigured -> LoginErrorType.CONFIG_MISSING
+            else -> null
+        }
+        if (error != null) {
+            _forgotPasswordState.update { it.copy(validationError = error) }
+            return
+        }
+
+        viewModelScope.launch {
+            _forgotPasswordState.update { it.copy(isSubmitting = true, validationError = null) }
+            authRepository.sendPasswordResetEmail(trimmed)
+            // Always show the exact same neutral success message.
+            _forgotPasswordState.update {
+                it.copy(
+                    isSubmitting = false,
+                    showNeutralSuccess = true,
+                    validationError = null,
+                )
+            }
+        }
+    }
+
+    // ---- Password recovery link -> Set new password ----
+
+    fun handleRecoveryLink(rawUrl: String) {
+        val parsed = parsePasswordRecoveryUrl(rawUrl)
+        if (parsed == null) {
+            _recoveryState.value = PasswordRecoveryUiState(
+                isActive = true,
+                isLinkInvalid = true,
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _recoveryState.value = PasswordRecoveryUiState(
+                isActive = true,
+                isEstablishingSession = true,
+            )
+            val result = authRepository.establishRecoverySession(parsed)
+            _recoveryState.value = if (result.isSuccess) {
+                PasswordRecoveryUiState(isActive = true)
+            } else {
+                PasswordRecoveryUiState(
+                    isActive = true,
+                    isLinkInvalid = true,
+                )
+            }
+        }
+    }
+
+    fun onRecoveryNewPasswordChanged(value: String) {
+        _recoveryState.update {
+            it.copy(newPassword = value, validationError = null, submitFailed = false)
+        }
+    }
+
+    fun onRecoveryConfirmPasswordChanged(value: String) {
+        _recoveryState.update {
+            it.copy(confirmPassword = value, validationError = null, submitFailed = false)
+        }
+    }
+
+    fun onToggleRecoveryPasswordVisibility() {
+        _recoveryState.update { it.copy(passwordVisible = !it.passwordVisible) }
+    }
+
+    fun submitRecoveredPassword() {
+        val state = _recoveryState.value
+        if (state.isSubmitting || state.isEstablishingSession || state.isLinkInvalid) return
+
+        val validationError = validateNewPassword(state.newPassword, state.confirmPassword)
+        if (validationError != null) {
+            _recoveryState.update { it.copy(validationError = validationError) }
+            return
+        }
+
+        viewModelScope.launch {
+            _recoveryState.update { it.copy(isSubmitting = true, validationError = null, submitFailed = false) }
+            val result = authRepository.updateRecoveredPassword(state.newPassword)
+            if (result.isSuccess) {
+                _recoveryState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        newPassword = "",
+                        confirmPassword = "",
+                        isSuccess = true,
+                    )
+                }
+            } else {
+                _recoveryState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        submitFailed = true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeRecoveryFlow(signOutIfIncomplete: Boolean = true) {
+        val wasSuccess = _recoveryState.value.isSuccess
+        _recoveryState.value = PasswordRecoveryUiState()
+        viewModelScope.launch {
+            if (wasSuccess) {
+                val profile = authRepository.restoreSession()
+                _sessionState.value = if (profile != null) {
+                    AuthSessionState.Authenticated(profile)
+                } else {
+                    AuthSessionState.Unauthenticated
+                }
+            } else if (signOutIfIncomplete && _sessionState.value !is AuthSessionState.Authenticated) {
+                authRepository.signOutLocally()
+            }
         }
     }
 
@@ -172,12 +374,12 @@ class AuthViewModel(
                 }
             }
             authRepository.signOut()
+            _sessionEndedBanner.value = false
             _formState.update {
                 it.copy(
                     password = "",
                     isSubmitting = false,
                     errorType = null,
-                    errorDetail = null,
                 )
             }
             _sessionState.value = AuthSessionState.Unauthenticated
@@ -211,7 +413,12 @@ fun LoginFormState.resolveErrorMessage(strings: AppStrings): String? = when (err
     LoginErrorType.INVALID_EMAIL -> strings.errorInvalidEmail
     LoginErrorType.EMPTY_PASSWORD -> strings.errorEmptyPassword
     LoginErrorType.CONFIG_MISSING -> strings.errorConfigMissing
-    LoginErrorType.PROFILE_ROLE_MISSING -> strings.errorProfileRoleMissing
     LoginErrorType.ORIGIN_NOT_ALLOWED -> strings.errorLoginOriginNotAllowed
-    LoginErrorType.GENERIC -> errorDetail?.takeIf { it.isNotBlank() } ?: strings.errorLoginFailed
+    LoginErrorType.GENERIC -> strings.errorLoginGeneric
+}
+
+fun PasswordValidationError.resolveMessage(strings: AppStrings): String = when (this) {
+    PasswordValidationError.CURRENT_REQUIRED -> strings.errorCurrentPasswordRequired
+    PasswordValidationError.LENGTH_OUT_OF_RANGE -> strings.errorPasswordLengthRange
+    PasswordValidationError.MISMATCH -> strings.errorPasswordMismatch
 }

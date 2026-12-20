@@ -1739,6 +1739,40 @@ interface AppStrings {
     val pushTypeEventCoOrganizer: String
     val pushCancelledAlwaysOnNote: String
     val errorLoginOriginNotAllowed: String
+    // Step 1 V1.9.1 auth & password management
+    val sessionEndedBannerMessage: String
+    val sessionEndedSignInAction: String
+    val dismissCd: String
+    val errorLoginGeneric: String
+    val memberForgotPasswordHint: String
+    val forgotPasswordButton: String
+    val forgotPasswordDialogTitle: String
+    val forgotPasswordDialogSubtitle: String
+    val forgotPasswordSendButton: String
+    val forgotPasswordSendingLabel: String
+    val forgotPasswordNeutralSuccess: String
+    val setNewPasswordTitle: String
+    val setNewPasswordSubtitle: String
+    val currentPasswordLabel: String
+    val newPasswordLabel: String
+    val confirmNewPasswordLabel: String
+    val passwordPolicyHint: String
+    val setNewPasswordSubmit: String
+    val setNewPasswordSaving: String
+    val setNewPasswordSuccess: String
+    val setNewPasswordErrorGeneric: String
+    val errorPasswordLengthRange: String
+    val errorPasswordMismatch: String
+    val errorCurrentPasswordRequired: String
+    val moreMenuChangePassword: String
+    val moreMenuChangePasswordSubtitle: String
+    val changePasswordTitle: String
+    val changePasswordSubtitle: String
+    val changePasswordSubmit: String
+    val changePasswordSaving: String
+    val changePasswordSuccess: String
+    val changePasswordErrorGeneric: String
+    val recoveryLinkInvalidError: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -3464,6 +3498,40 @@ object GujaratiStrings : AppStrings {
     override val pushCancelledAlwaysOnNote = "કાર્યક્રમ રદ થવાની સૂચનાઓ હંમેશા ચાલુ રહે છે."
     override val errorLoginOriginNotAllowed =
         "આ એપ વર્ઝનમાંથી લૉગિન ઉપલબ્ધ નથી. કૃપા કરીને એપ અપડેટ કરો અથવા એડમિનનો સંપર્ક કરો."
+    // Step 1 V1.9.1 auth & password management
+    override val sessionEndedBannerMessage = "તમારું સત્ર સમાપ્ત થઈ ગયું છે."
+    override val sessionEndedSignInAction = "લૉગિન કરો"
+    override val dismissCd = "બંધ કરો"
+    override val errorLoginGeneric = "લૉગિન માહિતી ખોટી છે અથવા લૉગિન થઈ શક્યું નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
+    override val memberForgotPasswordHint = "પાસવર્ડ ભૂલી ગયા છો? તમારો પાસવર્ડ રીસેટ કરવા માટે તમારા એડમિનને પૂછો."
+    override val forgotPasswordButton = "પાસવર્ડ ભૂલી ગયા છો?"
+    override val forgotPasswordDialogTitle = "પાસવર્ડ રીસેટ કરો"
+    override val forgotPasswordDialogSubtitle = "તમારું એડમિન ઇમેઇલ દાખલ કરો. જો ખાતું ઉપલબ્ધ હશે તો રીસેટ લિંક મોકલવામાં આવશે."
+    override val forgotPasswordSendButton = "રીસેટ લિંક મોકલો"
+    override val forgotPasswordSendingLabel = "મોકલી રહ્યા છીએ..."
+    override val forgotPasswordNeutralSuccess = "જો તે ઇમેઇલ માટે એડમિન ખાતું અસ્તિત્વમાં હશે, તો પાસવર્ડ રીસેટ લિંક મોકલવામાં આવી છે."
+    override val setNewPasswordTitle = "નવો પાસવર્ડ સેટ કરો"
+    override val setNewPasswordSubtitle = "તમારા ખાતા માટે મજબૂત નવો પાસવર્ડ પસંદ કરો."
+    override val currentPasswordLabel = "વર્તમાન પાસવર્ડ"
+    override val newPasswordLabel = "નવો પાસવર્ડ"
+    override val confirmNewPasswordLabel = "નવો પાસવર્ડ ફરી દાખલ કરો"
+    override val passwordPolicyHint = "પાસવર્ડ ૧૦ થી ૧૨૮ અક્ષરોનો હોવો જોઈએ."
+    override val setNewPasswordSubmit = "નવો પાસવર્ડ સાચવો"
+    override val setNewPasswordSaving = "સાચવી રહ્યા છીએ..."
+    override val setNewPasswordSuccess = "તમારો પાસવર્ડ સફળતાપૂર્વક અપડેટ થઈ ગયો છે."
+    override val setNewPasswordErrorGeneric = "પાસવર્ડ અપડેટ થઈ શક્યો નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
+    override val errorPasswordLengthRange = "પાસવર્ડ ૧૦ થી ૧૨૮ અક્ષરોની વચ્ચે હોવો જોઈએ."
+    override val errorPasswordMismatch = "નવો પાસવર્ડ અને પુષ્ટિ પાસવર્ડ મેળ ખાતા નથી."
+    override val errorCurrentPasswordRequired = "કૃપા કરીને તમારો વર્તમાન પાસવર્ડ દાખલ કરો."
+    override val moreMenuChangePassword = "પાસવર્ડ બદલો"
+    override val moreMenuChangePasswordSubtitle = "તમારા ખાતાનો પાસવર્ડ અપડેટ કરો"
+    override val changePasswordTitle = "પાસવર્ડ બદલો"
+    override val changePasswordSubtitle = "પહેલા તમારો વર્તમાન પાસવર્ડ દાખલ કરો અને પછી નવો પાસવર્ડ પસંદ કરો."
+    override val changePasswordSubmit = "પાસવર્ડ અપડેટ કરો"
+    override val changePasswordSaving = "અપડેટ થઈ રહ્યું છે..."
+    override val changePasswordSuccess = "પાસવર્ડ સફળતાપૂર્વક બદલાઈ ગયો છે."
+    override val changePasswordErrorGeneric = "પાસવર્ડ બદલી શકાયો નથી. કૃપા કરીને તમારો વર્તમાન પાસવર્ડ ચકાસો અને ફરી પ્રયાસ કરો."
+    override val recoveryLinkInvalidError = "આ પાસવર્ડ રીસેટ લિંક અમાન્ય છે અથવા સમાપ્ત થઈ ગઈ છે."
 }
 
 object EnglishStrings : AppStrings {
@@ -5183,6 +5251,40 @@ object EnglishStrings : AppStrings {
     override val pushCancelledAlwaysOnNote = "Event cancellation alerts are always delivered and cannot be muted."
     override val errorLoginOriginNotAllowed =
         "Login is not available from this app version. Please update the app or contact the admin."
+    // Step 1 V1.9.1 auth & password management
+    override val sessionEndedBannerMessage = "Your session has ended."
+    override val sessionEndedSignInAction = "Sign in"
+    override val dismissCd = "Dismiss"
+    override val errorLoginGeneric = "Invalid credentials or unable to sign in. Please try again."
+    override val memberForgotPasswordHint = "Forgot password? Ask your admin to reset your password."
+    override val forgotPasswordButton = "Forgot password?"
+    override val forgotPasswordDialogTitle = "Reset password"
+    override val forgotPasswordDialogSubtitle = "Enter your admin email. If an account exists, a password reset link will be sent."
+    override val forgotPasswordSendButton = "Send reset link"
+    override val forgotPasswordSendingLabel = "Sending..."
+    override val forgotPasswordNeutralSuccess = "If an admin account exists for that email, a password reset link has been sent."
+    override val setNewPasswordTitle = "Set new password"
+    override val setNewPasswordSubtitle = "Choose a strong new password for your account."
+    override val currentPasswordLabel = "Current password"
+    override val newPasswordLabel = "New password"
+    override val confirmNewPasswordLabel = "Confirm new password"
+    override val passwordPolicyHint = "Password must be 10–128 characters."
+    override val setNewPasswordSubmit = "Save new password"
+    override val setNewPasswordSaving = "Saving..."
+    override val setNewPasswordSuccess = "Your password has been updated successfully."
+    override val setNewPasswordErrorGeneric = "Could not update password. Please try again."
+    override val errorPasswordLengthRange = "Password must be between 10 and 128 characters."
+    override val errorPasswordMismatch = "New password and confirmation do not match."
+    override val errorCurrentPasswordRequired = "Please enter your current password."
+    override val moreMenuChangePassword = "Change password"
+    override val moreMenuChangePasswordSubtitle = "Update your account password"
+    override val changePasswordTitle = "Change password"
+    override val changePasswordSubtitle = "Confirm your current password, then choose a new password."
+    override val changePasswordSubmit = "Update password"
+    override val changePasswordSaving = "Updating..."
+    override val changePasswordSuccess = "Password changed successfully."
+    override val changePasswordErrorGeneric = "Could not change password. Please check your current password and try again."
+    override val recoveryLinkInvalidError = "This password reset link is invalid or has expired."
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

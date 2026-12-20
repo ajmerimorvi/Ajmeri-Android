@@ -33,6 +33,7 @@ data class ProfileRow(
     val role: String? = null,
     @SerialName("full_name") val fullName: String? = null,
     @SerialName("member_id") val memberId: String? = null,
+    @SerialName("is_active") val isActive: Boolean? = null,
 )
 
 data class UserProfile(

@@ -20,7 +20,12 @@ import kotlinx.serialization.json.Json
 object SupabaseConfig {
     const val PLACEHOLDER_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
     const val PLACEHOLDER_SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"
-    const val LOGIN_ALLOWED_ORIGIN = "https://resplendent-pony-50f294.netlify.app"
+    const val DEFAULT_LOGIN_ALLOWED_ORIGIN = "https://resplendent-pony-50f294.netlify.app"
+
+    val LOGIN_ALLOWED_ORIGIN: String = BuildConfig.LOGIN_ALLOWED_ORIGIN
+        .trim()
+        .ifBlank { DEFAULT_LOGIN_ALLOWED_ORIGIN }
+        .trimEnd('/')
 
     val supabaseUrl: String = BuildConfig.SUPABASE_URL.ifBlank { PLACEHOLDER_SUPABASE_URL }
     val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank { PLACEHOLDER_SUPABASE_ANON_KEY }

@@ -17,16 +17,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -35,10 +41,12 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +64,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -77,6 +88,8 @@ import com.example.core.push.PushTapDestination
 import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
+import com.example.feature.auth.SESSION_REVERIFY_INTERVAL_MS
+import com.example.feature.auth.SetNewPasswordScreen
 import com.example.feature.business.BusinessScreen
 import com.example.feature.business.BusinessViewModel
 import com.example.feature.business.MyBusinessesScreen
@@ -89,6 +102,8 @@ import com.example.feature.more.MoreScreen
 import com.example.feature.more.NotificationsViewModel
 import com.example.feature.synnera.SynneraBrandHubScreen
 import com.example.feature.synnera.SynneraPlacementViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,14 +115,19 @@ fun AjmeriApp(
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     pendingPushTap: PushTapDestination? = null,
     onConsumePushTap: () -> Unit = {},
+    pendingRecoveryUrl: String? = null,
+    onConsumeRecoveryUrl: () -> Unit = {},
     languageViewModel: LanguageViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
 ) {
     val currentLanguage by languageViewModel.language.collectAsStateWithLifecycle()
     val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
+    val sessionEndedBanner by authViewModel.sessionEndedBanner.collectAsStateWithLifecycle()
+    val recoveryState by authViewModel.recoveryState.collectAsStateWithLifecycle()
     val appStrings = stringsFor(currentLanguage)
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val pushRepository = remember { PushNotificationsRepository() }
     val pushPreferences = remember(context) { PushPreferences(context.applicationContext) }
@@ -147,6 +167,44 @@ fun AjmeriApp(
         } else {
             showPushPermissionRationale = false
         }
+    }
+
+    // Re-verify active session every 5 minutes while signed in
+    LaunchedEffect(authenticatedProfileId) {
+        if (authenticatedProfileId == null) return@LaunchedEffect
+        while (isActive) {
+            delay(SESSION_REVERIFY_INTERVAL_MS)
+            authViewModel.reverifyCurrentSession()
+        }
+    }
+
+    // Re-verify active session every time the app returns to foreground (ON_RESUME)
+    DisposableEffect(lifecycleOwner, authenticatedProfileId) {
+        if (authenticatedProfileId == null) {
+            onDispose {}
+        } else {
+            var isFirstResume = true
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    if (isFirstResume) {
+                        isFirstResume = false
+                    } else {
+                        authViewModel.reverifyCurrentSession()
+                    }
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+    }
+
+    // Handle incoming Supabase password-recovery callback URL
+    LaunchedEffect(pendingRecoveryUrl) {
+        val url = pendingRecoveryUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        authViewModel.handleRecoveryLink(url)
+        onConsumeRecoveryUrl()
     }
 
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
@@ -197,6 +255,67 @@ fun AjmeriApp(
                                 onSelectThemeMode(if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK)
                             },
                             onBackClick = { showLoginScreen = false },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    if (sessionEndedBanner && userProfile == null && !recoveryState.isActive) {
+                        val bannerColors = MaterialTheme.colorScheme
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .testTag("session_ended_banner"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = bannerColors.errorContainer,
+                            contentColor = bannerColors.onErrorContainer,
+                            shadowElevation = 3.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WarningAmber,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = appStrings.sessionEndedBannerMessage,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = {
+                                        authViewModel.dismissSessionEndedBanner()
+                                        showLoginScreen = true
+                                    },
+                                    modifier = Modifier.testTag("session_ended_sign_in_button"),
+                                ) {
+                                    Text(appStrings.sessionEndedSignInAction)
+                                }
+                                IconButton(
+                                    onClick = authViewModel::dismissSessionEndedBanner,
+                                    modifier = Modifier.testTag("session_ended_dismiss_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = appStrings.dismissCd,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (recoveryState.isActive) {
+                        SetNewPasswordScreen(
+                            viewModel = authViewModel,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

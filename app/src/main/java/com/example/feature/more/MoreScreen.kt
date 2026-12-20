@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
@@ -89,6 +90,7 @@ private enum class MoreDestination {
     NOTIFICATIONS,
     TRUST,
     ACCOUNT,
+    CHANGE_PASSWORD,
 }
 
 @Composable
@@ -232,6 +234,15 @@ fun MoreScreen(
                 userProfile = userProfile,
                 currentLanguage = currentLanguage,
                 onProfilePhotoChanged = onDirectoryDataChanged,
+                onBackClick = { activeDestination = MoreDestination.MENU },
+                modifier = modifier,
+            )
+            return
+        }
+
+        MoreDestination.CHANGE_PASSWORD -> {
+            ChangePasswordScreen(
+                userProfile = userProfile,
                 onBackClick = { activeDestination = MoreDestination.MENU },
                 modifier = modifier,
             )
@@ -488,6 +499,19 @@ fun MoreScreen(
                     ThemeSwitchMoreRow(
                         currentThemeMode = currentThemeMode,
                         onClick = { showThemeDialog = true },
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant,
+                    )
+
+                    MoreMenuRow(
+                        icon = Icons.Outlined.LockReset,
+                        title = strings.moreMenuChangePassword,
+                        subtitle = strings.moreMenuChangePasswordSubtitle,
+                        onClick = { activeDestination = MoreDestination.CHANGE_PASSWORD },
+                        testTag = "more_row_change_password",
                     )
 
                     HorizontalDivider(

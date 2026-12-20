@@ -152,7 +152,7 @@ fun AccountScreen(
     val memberId = userProfile.memberId?.trim()?.takeIf { it.isNotEmpty() }
     val fullName = userProfile.fullName?.trim()?.takeIf { it.isNotEmpty() }
     val roleDisplay = "${strings.roleLabel(userProfile.role)} (${userProfile.role.dbValue})"
-    val appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val appVersion = "V${BuildConfig.VERSION_NAME} · Native Synnera Hub"
     val loginIdDisplay = memberId ?: email ?: phone
 
     val rows = buildList {

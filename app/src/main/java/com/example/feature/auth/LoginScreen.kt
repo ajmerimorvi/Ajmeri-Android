@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -72,7 +74,6 @@ import com.example.R
 import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
-import com.example.core.ui.CopyErrorButton
 
 @Composable
 fun LoginScreen(
@@ -89,6 +90,7 @@ fun LoginScreen(
     }
 
     val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val forgotState by viewModel.forgotPasswordState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val errorMessage = formState.resolveErrorMessage(strings)
@@ -362,9 +364,31 @@ fun LoginScreen(
                         ),
                     )
 
+                    if (formState.mode == LoginMode.ADMIN) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                onClick = viewModel::openForgotPasswordDialog,
+                                enabled = !formState.isSubmitting,
+                                modifier = Modifier.testTag("login_forgot_password_button"),
+                            ) {
+                                Text(strings.forgotPasswordButton)
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = strings.memberForgotPasswordHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_member_forgot_password_hint"),
+                        )
+                    }
+
                     if (errorMessage != null) {
-                        val isBackendError = formState.errorType == LoginErrorType.GENERIC ||
-                            formState.errorType == LoginErrorType.PROFILE_ROLE_MISSING
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -373,32 +397,20 @@ fun LoginScreen(
                             color = colorScheme.errorContainer,
                             contentColor = colorScheme.onErrorContainer,
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ErrorOutline,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Text(
-                                        text = errorMessage,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                                if (isBackendError) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End,
-                                    ) {
-                                        CopyErrorButton(errorText = errorMessage)
-                                    }
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         }
                     }
@@ -476,5 +488,98 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (forgotState.isDialogVisible) {
+        val dialogError = when (forgotState.validationError) {
+            LoginErrorType.EMPTY_EMAIL -> strings.errorEmptyEmail
+            LoginErrorType.INVALID_EMAIL -> strings.errorInvalidEmail
+            LoginErrorType.CONFIG_MISSING -> strings.errorConfigMissing
+            else -> null
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissForgotPasswordDialog,
+            modifier = Modifier.testTag("forgot_password_dialog"),
+            title = { Text(strings.forgotPasswordDialogTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = strings.forgotPasswordDialogSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = forgotState.email,
+                        onValueChange = viewModel::onForgotPasswordEmailChanged,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("forgot_password_email_input"),
+                        label = { Text(strings.adminEmailLabel) },
+                        placeholder = { Text(strings.adminEmailPlaceholder) },
+                        singleLine = true,
+                        enabled = !forgotState.isSubmitting,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { viewModel.submitForgotPassword() },
+                        ),
+                    )
+                    if (dialogError != null) {
+                        Text(
+                            text = dialogError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.error,
+                            modifier = Modifier.testTag("forgot_password_error"),
+                        )
+                    }
+                    if (forgotState.showNeutralSuccess) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("forgot_password_success_banner"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
+                        ) {
+                            Text(
+                                text = strings.forgotPasswordNeutralSuccess,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::submitForgotPassword,
+                    enabled = !forgotState.isSubmitting,
+                    modifier = Modifier.testTag("forgot_password_submit_button"),
+                ) {
+                    if (forgotState.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = colorScheme.onPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.forgotPasswordSendingLabel)
+                    } else {
+                        Text(strings.forgotPasswordSendButton)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = viewModel::dismissForgotPasswordDialog,
+                    modifier = Modifier.testTag("forgot_password_cancel_button"),
+                ) {
+                    Text(strings.commonCancel)
+                }
+            },
+        )
     }
 }

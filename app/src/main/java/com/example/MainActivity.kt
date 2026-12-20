@@ -31,12 +31,13 @@ private val DefaultNavDarkScrim = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 class MainActivity : ComponentActivity() {
 
     private val pendingPushTap = MutableStateFlow<PushTapDestination?>(null)
+    private val pendingRecoveryUrl = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         PushNotificationHelper.ensureNotificationChannel(applicationContext)
-        handlePushIntent(intent)
+        handleIncomingIntent(intent)
 
         // Read saved theme mode once before rendering the first frame to avoid a wrong-theme flash.
         val initialThemeMode = runBlocking(Dispatchers.IO) {
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
             val themeViewModel: ThemeViewModel = viewModel()
             val savedThemeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
             val activePushTap by pendingPushTap.collectAsStateWithLifecycle()
+            val activeRecoveryUrl by pendingRecoveryUrl.collectAsStateWithLifecycle()
             val resolvedThemeMode = savedThemeMode ?: initialThemeMode
             val isThemeReady = resolvedThemeMode != null
             val effectiveThemeMode = resolvedThemeMode ?: AppThemeMode.SYSTEM
@@ -77,6 +79,8 @@ class MainActivity : ComponentActivity() {
                     onSelectThemeMode = themeViewModel::setThemeMode,
                     pendingPushTap = activePushTap,
                     onConsumePushTap = { pendingPushTap.value = null },
+                    pendingRecoveryUrl = activeRecoveryUrl,
+                    onConsumeRecoveryUrl = { pendingRecoveryUrl.value = null },
                 )
             }
         }
@@ -85,10 +89,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handlePushIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handlePushIntent(intent: Intent?) {
+    private fun handleIncomingIntent(intent: Intent?) {
+        val dataUrl = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+        if (!dataUrl.isNullOrBlank()) {
+            pendingRecoveryUrl.value = dataUrl
+            intent.data = null
+            return
+        }
         val destination = PushNotificationHelper.parsePushTapIntent(intent) ?: return
         PushNotificationHelper.clearPushTapExtras(intent)
         pendingPushTap.value = destination
