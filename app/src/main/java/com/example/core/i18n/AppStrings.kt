@@ -1930,6 +1930,100 @@ interface AppStrings {
     val bulkImportErrInvalidMobile: String
     val bulkImportWarnPossibleDuplicate: String
 
+    // Step 7: Community Rules reader & management
+    val communityRulesTitle: String
+    val communityRulesSubtitle: String
+    val communityRulesMenuSubtitle: String
+    val communityRulesMembersOnlyNotice: String
+    val communityRulesLoginButton: String
+    val communityRulesSearchHint: String
+    val communityRulesEmptySearch: String
+    val communityRulesEmptyContent: String
+    val communityRulesClauseCountFormat: String
+    val communityRulesCopyCd: String
+    val communityRulesCopiedMessage: String
+    val communityRulesShareCd: String
+    val communityRulesDisclaimer: String
+    val communityRulesLoading: String
+    val communityRulesErrorTitle: String
+    val communityRulesLangGujarati: String
+    val communityRulesLangEnglish: String
+
+    val adminTileCommunityRules: String
+    val adminTileCommunityRulesSubtitle: String
+    val rulesAdminTitle: String
+    val rulesAdminTabContent: String
+    val rulesAdminTabPermissions: String
+    val rulesAdminTabHistory: String
+    val rulesAdminVisibilityLabel: String
+    val rulesAdminVisibilityEveryone: String
+    val rulesAdminVisibilityMembers: String
+    val rulesAdminVisibilitySaved: String
+    val rulesAdminSectionsTitle: String
+    val rulesAdminClausesTitle: String
+    val rulesAdminAddSection: String
+    val rulesAdminEditSection: String
+    val rulesAdminAddClause: String
+    val rulesAdminEditClause: String
+    val rulesAdminArchiveAction: String
+    val rulesAdminRestoreAction: String
+    val rulesAdminStatusPublished: String
+    val rulesAdminStatusArchived: String
+    val rulesAdminNoSections: String
+    val rulesAdminSelectSectionHint: String
+    val rulesAdminNoClauses: String
+    val rulesAdminTitleGuLabel: String
+    val rulesAdminTitleEnLabel: String
+    val rulesAdminContentGuLabel: String
+    val rulesAdminContentEnLabel: String
+    val rulesAdminSortOrderLabel: String
+    val rulesAdminSaveButton: String
+    val rulesAdminSectionSaved: String
+    val rulesAdminClauseSaved: String
+    val rulesAdminArchivedSuccess: String
+    val rulesAdminRestoredSuccess: String
+    val rulesAdminValidationTitlesRequired: String
+    val rulesAdminValidationClauseFieldsRequired: String
+    val rulesAdminValidationSortOrderInvalid: String
+    val rulesAdminArchiveConfirmTitle: String
+    val rulesAdminArchiveConfirmMessage: String
+    val rulesAdminRestoreConfirmTitle: String
+    val rulesAdminRestoreConfirmMessage: String
+    val rulesAdminReadOnlyNote: String
+
+    val rulesPermExplanationNote: String
+    val rulesPermSelectSubAdminLabel: String
+    val rulesPermNoSubAdmins: String
+    val rulesPermAccess: String
+    val rulesPermAddSections: String
+    val rulesPermEditSections: String
+    val rulesPermDeleteSections: String
+    val rulesPermAddClauses: String
+    val rulesPermEditClauses: String
+    val rulesPermDeleteClauses: String
+    val rulesPermReorder: String
+    val rulesPermPublish: String
+    val rulesPermViewHistory: String
+    val rulesPermSaveButton: String
+    val rulesPermRevokeButton: String
+    val rulesPermRevokeConfirmTitle: String
+    val rulesPermRevokeConfirmMessage: String
+    val rulesPermSavedMessage: String
+    val rulesPermRevokedMessage: String
+    val rulesPermValidationAccessRequired: String
+
+    val rulesHistoryRevisionsTitle: String
+    val rulesHistoryAuditLogsTitle: String
+    val rulesHistoryEmptyRevisions: String
+    val rulesHistoryEmptyAuditLogs: String
+    val rulesHistoryRestoreRevisionAction: String
+    val rulesHistoryRestoreConfirmTitle: String
+    val rulesHistoryRestoreConfirmMessage: String
+    val rulesHistoryRevisionRestored: String
+    val rulesHistoryChangedByFormat: String
+    val rulesHistoryEntitySection: String
+    val rulesHistoryEntityClause: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -3845,6 +3939,100 @@ object GujaratiStrings : AppStrings {
     override val bulkImportErrInvalidMapUrl = "home_map_url https:// થી શરૂ થવું જોઈએ."
     override val bulkImportErrInvalidMobile = "અમાન્ય મોબાઇલ નંબર."
     override val bulkImportWarnPossibleDuplicate = "આ ફાઇલમાં સંભવિત ડુપ્લિકેટ"
+
+    // Step 7: Community Rules reader & management
+    override val communityRulesTitle = "સમાજનું બંધારણ અને નિયમો"
+    override val communityRulesSubtitle = "અજમેરી પિંજારા સમાજના નિયમો"
+    override val communityRulesMenuSubtitle = "બંધારણ, વિભાગો અને કલમો વાંચો"
+    override val communityRulesMembersOnlyNotice = "આ નિયમો માત્ર લૉગિન કરેલા સભ્યો માટે ઉપલબ્ધ છે."
+    override val communityRulesLoginButton = "લૉગિન કરો"
+    override val communityRulesSearchHint = "નિયમ, વિભાગ અથવા કલમ શોધો..."
+    override val communityRulesEmptySearch = "કોઈ નિયમ મળ્યો નથી."
+    override val communityRulesEmptyContent = "હાલમાં કોઈ પ્રકાશિત નિયમો ઉપલબ્ધ નથી."
+    override val communityRulesClauseCountFormat = "%d કલમો"
+    override val communityRulesCopyCd = "નિયમ કૉપિ કરો"
+    override val communityRulesCopiedMessage = "કલમ કૉપિ થઈ ગઈ."
+    override val communityRulesShareCd = "નિયમો શેર કરો"
+    override val communityRulesDisclaimer = "આ નિયમો સુન્ની મુસ્લિમ અજમેરી પિંજારા સમાજના સત્તાવાર બંધારણ અને પ્રકાશિત નિર્ણયો મુજબ દર્શાવવામાં આવે છે. કોઈ પણ સુધારો માત્ર અધિકૃત સંચાલન દ્વારા જ પ્રકાશિત થાય છે."
+    override val communityRulesLoading = "નિયમો લોડ થઈ રહ્યા છે..."
+    override val communityRulesErrorTitle = "નિયમો લોડ થઈ શક્યા નથી"
+    override val communityRulesLangGujarati = "ગુજરાતી"
+    override val communityRulesLangEnglish = "English"
+
+    override val adminTileCommunityRules = "સમાજના નિયમો"
+    override val adminTileCommunityRulesSubtitle = "વિભાગો, કલમો, દૃશ્યતા અને પરવાનગીઓનું સંચાલન"
+    override val rulesAdminTitle = "સમાજના નિયમો સંચાલન"
+    override val rulesAdminTabContent = "સામગ્રી"
+    override val rulesAdminTabPermissions = "સબ એડમિન પરવાનગીઓ"
+    override val rulesAdminTabHistory = "ઇતિહાસ"
+    override val rulesAdminVisibilityLabel = "નિયમપુસ્તિકા દૃશ્યતા"
+    override val rulesAdminVisibilityEveryone = "બધા માટે"
+    override val rulesAdminVisibilityMembers = "માત્ર સભ્યો માટે"
+    override val rulesAdminVisibilitySaved = "દૃશ્યતા અપડેટ થઈ ગઈ."
+    override val rulesAdminSectionsTitle = "વિભાગો"
+    override val rulesAdminClausesTitle = "કલમો"
+    override val rulesAdminAddSection = "વિભાગ ઉમેરો"
+    override val rulesAdminEditSection = "વિભાગ સુધારો"
+    override val rulesAdminAddClause = "કલમ ઉમેરો"
+    override val rulesAdminEditClause = "કલમ સુધારો"
+    override val rulesAdminArchiveAction = "આર્કાઇવ કરો"
+    override val rulesAdminRestoreAction = "પુનઃસ્થાપિત કરો"
+    override val rulesAdminStatusPublished = "પ્રકાશિત"
+    override val rulesAdminStatusArchived = "આર્કાઇવ"
+    override val rulesAdminNoSections = "હજી કોઈ વિભાગ નથી."
+    override val rulesAdminSelectSectionHint = "કલમો જોવા માટે ઉપરથી કોઈ વિભાગ પસંદ કરો."
+    override val rulesAdminNoClauses = "આ વિભાગમાં હજી કોઈ કલમ નથી."
+    override val rulesAdminTitleGuLabel = "શીર્ષક (ગુજરાતી) *"
+    override val rulesAdminTitleEnLabel = "શીર્ષક (English) *"
+    override val rulesAdminContentGuLabel = "વિગત (ગુજરાતી) *"
+    override val rulesAdminContentEnLabel = "વિગત (English) *"
+    override val rulesAdminSortOrderLabel = "ક્રમ (Sort order)"
+    override val rulesAdminSaveButton = "સાચવો અને પ્રકાશિત કરો"
+    override val rulesAdminSectionSaved = "વિભાગ સાચવવામાં આવ્યો અને પ્રકાશિત થયો."
+    override val rulesAdminClauseSaved = "કલમ સાચવવામાં આવી અને તરત પ્રકાશિત થઈ."
+    override val rulesAdminArchivedSuccess = "આર્કાઇવ કરવામાં આવ્યું."
+    override val rulesAdminRestoredSuccess = "પુનઃસ્થાપિત કરી પ્રકાશિત કરવામાં આવ્યું."
+    override val rulesAdminValidationTitlesRequired = "ગુજરાતી અને English બંને શીર્ષક જરૂરી છે."
+    override val rulesAdminValidationClauseFieldsRequired = "ગુજરાતી અને English બંને શીર્ષક અને વિગત જરૂરી છે."
+    override val rulesAdminValidationSortOrderInvalid = "માન્ય પૂર્ણાંક ક્રમ દાખલ કરો."
+    override val rulesAdminArchiveConfirmTitle = "આર્કાઇવ કરવું છે?"
+    override val rulesAdminArchiveConfirmMessage = "આ વિભાગ/કલમ વાચકોથી છુપાવવામાં આવશે, પરંતુ પછીથી પુનઃસ્થાપિત કરી શકાશે."
+    override val rulesAdminRestoreConfirmTitle = "પુનઃસ્થાપિત કરવું છે?"
+    override val rulesAdminRestoreConfirmMessage = "આ વિભાગ/કલમ ફરીથી પ્રકાશિત થશે અને નિયમપુસ્તિકામાં દેખાશે."
+    override val rulesAdminReadOnlyNote = "સામગ્રી બદલવા માટે 'એક્સેસ' અને 'સીધું પ્રકાશન' બંને પરવાનગીઓ જરૂરી છે."
+
+    override val rulesPermExplanationNote = "નોંધ: 'નિયમ સંચાલન એક્સેસ' અને 'ફેરફારો સીધા પ્રકાશિત કરો' બંને પરવાનગીઓ ચાલુ ન હોય ત્યાં સુધી સબ એડમિન કોઈ સામગ્રી બદલી શકતા નથી."
+    override val rulesPermSelectSubAdminLabel = "સબ એડમિન પસંદ કરો"
+    override val rulesPermNoSubAdmins = "કોઈ સક્રિય સબ એડમિન મળ્યા નથી."
+    override val rulesPermAccess = "નિયમ સંચાલન એક્સેસ"
+    override val rulesPermAddSections = "નવા વિભાગો ઉમેરો"
+    override val rulesPermEditSections = "વિભાગો સુધારો"
+    override val rulesPermDeleteSections = "વિભાગો આર્કાઇવ / પુનઃસ્થાપિત કરો"
+    override val rulesPermAddClauses = "નવી કલમો ઉમેરો"
+    override val rulesPermEditClauses = "કલમો સુધારો"
+    override val rulesPermDeleteClauses = "કલમો આર્કાઇવ / પુનઃસ્થાપિત કરો"
+    override val rulesPermReorder = "ક્રમ બદલો (Reorder)"
+    override val rulesPermPublish = "ફેરફારો સીધા પ્રકાશિત કરો"
+    override val rulesPermViewHistory = "ઇતિહાસ જુઓ"
+    override val rulesPermSaveButton = "પરવાનગીઓ સાચવો"
+    override val rulesPermRevokeButton = "પરવાનગી રદ કરો"
+    override val rulesPermRevokeConfirmTitle = "પરવાનગીઓ રદ કરવી છે?"
+    override val rulesPermRevokeConfirmMessage = "આ સબ એડમિનની બધી નિયમ સંચાલન પરવાનગીઓ દૂર થઈ જશે."
+    override val rulesPermSavedMessage = "પરવાનગીઓ સાચવવામાં આવી."
+    override val rulesPermRevokedMessage = "પરવાનગીઓ રદ કરવામાં આવી."
+    override val rulesPermValidationAccessRequired = "અન્ય પરવાનગીઓ આપતી વખતે નિયમ સંચાલન એક્સેસ ચાલુ રાખવું જરૂરી છે."
+
+    override val rulesHistoryRevisionsTitle = "સુધારા ઇતિહાસ (Revisions)"
+    override val rulesHistoryAuditLogsTitle = "ઓડિટ લૉગ્સ"
+    override val rulesHistoryEmptyRevisions = "હજી કોઈ સુધારા ઇતિહાસ નથી."
+    override val rulesHistoryEmptyAuditLogs = "હજી કોઈ ઓડિટ લૉગ નથી."
+    override val rulesHistoryRestoreRevisionAction = "આ સંસ્કરણ પુનઃસ્થાપિત કરો"
+    override val rulesHistoryRestoreConfirmTitle = "સંસ્કરણ પુનઃસ્થાપિત કરવું છે?"
+    override val rulesHistoryRestoreConfirmMessage = "જૂનો ડેટા પુનઃસ્થાપિત કરીને પ્રકાશિત કરવામાં આવશે. વર્તમાન ક્રમ યથાવત રહેશે."
+    override val rulesHistoryRevisionRestored = "સંસ્કરણ પુનઃસ્થાપિત કરી પ્રકાશિત કરવામાં આવ્યું."
+    override val rulesHistoryChangedByFormat = "ફેરફાર કરનાર: %s"
+    override val rulesHistoryEntitySection = "વિભાગ"
+    override val rulesHistoryEntityClause = "કલમ"
 }
 
 object EnglishStrings : AppStrings {
@@ -5755,6 +5943,100 @@ object EnglishStrings : AppStrings {
     override val bulkImportErrInvalidMapUrl = "home_map_url must start with https://."
     override val bulkImportErrInvalidMobile = "Invalid mobile number."
     override val bulkImportWarnPossibleDuplicate = "Possible duplicate in file"
+
+    // Step 7: Community Rules reader & management
+    override val communityRulesTitle = "Community Rules"
+    override val communityRulesSubtitle = "Sunni Muslim Ajmeri Pinjara Samaj — Constitution & Community Rules"
+    override val communityRulesMenuSubtitle = "Read constitution, sections, and clauses"
+    override val communityRulesMembersOnlyNotice = "This rulebook is available to signed-in community members."
+    override val communityRulesLoginButton = "Log in"
+    override val communityRulesSearchHint = "Search sections or clauses..."
+    override val communityRulesEmptySearch = "No matching rules found."
+    override val communityRulesEmptyContent = "No published rules are available right now."
+    override val communityRulesClauseCountFormat = "%d clauses"
+    override val communityRulesCopyCd = "Copy clause"
+    override val communityRulesCopiedMessage = "Clause copied."
+    override val communityRulesShareCd = "Share rules"
+    override val communityRulesDisclaimer = "These rules are displayed as published under the official constitution and approved resolutions of the Sunni Muslim Ajmeri Pinjara Samaj. Updates take effect only when published by authorized administrators."
+    override val communityRulesLoading = "Loading community rules..."
+    override val communityRulesErrorTitle = "Could not load community rules"
+    override val communityRulesLangGujarati = "ગુજરાતી"
+    override val communityRulesLangEnglish = "English"
+
+    override val adminTileCommunityRules = "Community Rules Management"
+    override val adminTileCommunityRulesSubtitle = "Manage sections, clauses, visibility, and permissions"
+    override val rulesAdminTitle = "Community Rules Management"
+    override val rulesAdminTabContent = "Content"
+    override val rulesAdminTabPermissions = "Sub Admin Permissions"
+    override val rulesAdminTabHistory = "History"
+    override val rulesAdminVisibilityLabel = "Rulebook visibility"
+    override val rulesAdminVisibilityEveryone = "Everyone"
+    override val rulesAdminVisibilityMembers = "Members only"
+    override val rulesAdminVisibilitySaved = "Visibility updated."
+    override val rulesAdminSectionsTitle = "Sections"
+    override val rulesAdminClausesTitle = "Clauses"
+    override val rulesAdminAddSection = "Add section"
+    override val rulesAdminEditSection = "Edit section"
+    override val rulesAdminAddClause = "Add clause"
+    override val rulesAdminEditClause = "Edit clause"
+    override val rulesAdminArchiveAction = "Archive"
+    override val rulesAdminRestoreAction = "Restore"
+    override val rulesAdminStatusPublished = "Published"
+    override val rulesAdminStatusArchived = "Archived"
+    override val rulesAdminNoSections = "No sections yet."
+    override val rulesAdminSelectSectionHint = "Select a section above to view its clauses."
+    override val rulesAdminNoClauses = "No clauses in this section yet."
+    override val rulesAdminTitleGuLabel = "Title (Gujarati) *"
+    override val rulesAdminTitleEnLabel = "Title (English) *"
+    override val rulesAdminContentGuLabel = "Content (Gujarati) *"
+    override val rulesAdminContentEnLabel = "Content (English) *"
+    override val rulesAdminSortOrderLabel = "Sort order"
+    override val rulesAdminSaveButton = "Save & publish"
+    override val rulesAdminSectionSaved = "Section saved and published."
+    override val rulesAdminClauseSaved = "Clause saved and published immediately."
+    override val rulesAdminArchivedSuccess = "Archived."
+    override val rulesAdminRestoredSuccess = "Restored and published."
+    override val rulesAdminValidationTitlesRequired = "Both Gujarati and English titles are required."
+    override val rulesAdminValidationClauseFieldsRequired = "Gujarati and English titles and content are required."
+    override val rulesAdminValidationSortOrderInvalid = "Enter a valid whole number for sort order."
+    override val rulesAdminArchiveConfirmTitle = "Archive this item?"
+    override val rulesAdminArchiveConfirmMessage = "This will hide it from readers until restored."
+    override val rulesAdminRestoreConfirmTitle = "Restore this item?"
+    override val rulesAdminRestoreConfirmMessage = "This will publish it again in the rulebook."
+    override val rulesAdminReadOnlyNote = "Both Access and Publish permissions are required for Sub-Admins to modify content."
+
+    override val rulesPermExplanationNote = "Without both 'Access' and 'Publish changes directly', a Sub-Admin cannot add, edit, archive, or restore content."
+    override val rulesPermSelectSubAdminLabel = "Select Sub-Admin"
+    override val rulesPermNoSubAdmins = "No active Sub-Admins found."
+    override val rulesPermAccess = "Access to Rules Management"
+    override val rulesPermAddSections = "Add sections"
+    override val rulesPermEditSections = "Edit sections"
+    override val rulesPermDeleteSections = "Archive / restore sections"
+    override val rulesPermAddClauses = "Add clauses"
+    override val rulesPermEditClauses = "Edit clauses"
+    override val rulesPermDeleteClauses = "Archive / restore clauses"
+    override val rulesPermReorder = "Reorder"
+    override val rulesPermPublish = "Publish changes directly"
+    override val rulesPermViewHistory = "View history"
+    override val rulesPermSaveButton = "Save permissions"
+    override val rulesPermRevokeButton = "Revoke"
+    override val rulesPermRevokeConfirmTitle = "Revoke permissions?"
+    override val rulesPermRevokeConfirmMessage = "All Rules Management permissions for this Sub-Admin will be removed."
+    override val rulesPermSavedMessage = "Permissions saved."
+    override val rulesPermRevokedMessage = "Permissions revoked."
+    override val rulesPermValidationAccessRequired = "Access to Rules Management must be enabled when other permissions are granted."
+
+    override val rulesHistoryRevisionsTitle = "Revisions"
+    override val rulesHistoryAuditLogsTitle = "Audit logs"
+    override val rulesHistoryEmptyRevisions = "No revisions recorded yet."
+    override val rulesHistoryEmptyAuditLogs = "No audit logs recorded yet."
+    override val rulesHistoryRestoreRevisionAction = "Restore this revision"
+    override val rulesHistoryRestoreConfirmTitle = "Restore this revision?"
+    override val rulesHistoryRestoreConfirmMessage = "The previous data will be restored and published. Current sort order will be preserved."
+    override val rulesHistoryRevisionRestored = "Revision restored and published."
+    override val rulesHistoryChangedByFormat = "Changed by: %s"
+    override val rulesHistoryEntitySection = "Section"
+    override val rulesHistoryEntityClause = "Clause"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

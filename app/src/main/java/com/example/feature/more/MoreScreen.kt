@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Notifications
@@ -87,6 +88,7 @@ import com.example.feature.admin.AdminEntryRoute
 import com.example.feature.admin.AdminFlowScreen
 import com.example.feature.admin.SubAdminPasswordResetScreen
 import com.example.feature.admin.SuperAdminRepository
+import com.example.feature.communityrules.CommunityRulesScreen
 import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
 import com.example.feature.events.EventDetailUiState
@@ -100,6 +102,7 @@ import kotlinx.coroutines.launch
 
 private enum class MoreDestination {
     MENU,
+    COMMUNITY_RULES,
     EVENTS,
     FAMILY_TREE,
     TRUST,
@@ -198,6 +201,17 @@ fun MoreScreen(
     }
 
     when (activeDestination) {
+        MoreDestination.COMMUNITY_RULES -> {
+            CommunityRulesScreen(
+                appLanguage = currentLanguage,
+                isSignedIn = true,
+                onBackClick = { activeDestination = MoreDestination.MENU },
+                onOpenLogin = onOpenLogin,
+                modifier = modifier,
+            )
+            return
+        }
+
         MoreDestination.EVENTS -> {
             EventsScreen(
                 currentLanguage = currentLanguage,
@@ -519,10 +533,18 @@ fun MoreScreen(
                 }
             }
 
-            // GROUP 1: Community (Events, Family Tree, Trust)
+            // GROUP 1: Community (Community Rules, Events, Family Tree, Trust)
             MoreSectionHeader(title = strings.moreGroupCommunity)
             MoreGroupCard {
-                // Step 7 slot: Community Rules row (visible to everyone) goes at the top of Community.
+                MoreMenuRow(
+                    icon = Icons.Outlined.Gavel,
+                    title = strings.communityRulesTitle,
+                    subtitle = strings.communityRulesMenuSubtitle,
+                    onClick = { activeDestination = MoreDestination.COMMUNITY_RULES },
+                    testTag = "more_row_community_rules",
+                )
+
+                MoreGroupDivider()
 
                 MoreMenuRow(
                     icon = Icons.Outlined.Event,
@@ -765,6 +787,21 @@ private fun GuestMoreScreen(
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showCommunityRules by rememberSaveable { mutableStateOf(false) }
+
+    if (showCommunityRules) {
+        CommunityRulesScreen(
+            appLanguage = currentLanguage,
+            isSignedIn = false,
+            onBackClick = { showCommunityRules = false },
+            onOpenLogin = {
+                showCommunityRules = false
+                onOpenLogin()
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     Box(
         modifier = modifier
@@ -810,7 +847,16 @@ private fun GuestMoreScreen(
                 )
             }
 
-            // Step 7 slot: Community Rules row (visible to everyone, including visitors).
+            MoreSectionHeader(title = strings.moreGroupCommunity)
+            MoreGroupCard {
+                MoreMenuRow(
+                    icon = Icons.Outlined.Gavel,
+                    title = strings.communityRulesTitle,
+                    subtitle = strings.communityRulesMenuSubtitle,
+                    onClick = { showCommunityRules = true },
+                    testTag = "more_row_community_rules",
+                )
+            }
 
             MoreGroupCard {
                 MoreMenuRow(

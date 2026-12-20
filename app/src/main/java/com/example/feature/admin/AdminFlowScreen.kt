@@ -20,6 +20,9 @@ import com.example.core.media.PhotoUploadService
 import com.example.core.media.formatPhotoUploadError
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
+import com.example.feature.communityrules.AdminCommunityRulesScreen
+import com.example.feature.communityrules.CommunityRulePermissions
+import com.example.feature.communityrules.CommunityRulesRepository
 import com.example.feature.directory.FamilyDetails
 import com.example.feature.directory.FamilyProfileScreen
 import com.example.feature.directory.FamilyProfileState
@@ -54,6 +57,7 @@ private enum class AdminScreenRoute {
     SYNNERA_ADMIN,
     CITY_MODERATORS,
     BULK_IMPORT,
+    COMMUNITY_RULES,
 }
 
 @Composable
@@ -70,8 +74,25 @@ fun AdminFlowScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { AdminRepository() }
+    val communityRulesRepository = remember { CommunityRulesRepository() }
     val photoUploadService = remember { PhotoUploadService() }
     val dashboardViewModel: AdminDashboardViewModel = viewModel(key = "admin_dashboard_vm")
+    var myRulePermissions by remember(userRole) {
+        mutableStateOf(
+            if (userRole.isSuperAdmin) CommunityRulePermissions.allGranted() else CommunityRulePermissions(),
+        )
+    }
+
+    LaunchedEffect(userRole) {
+        myRulePermissions = if (userRole.isSuperAdmin) {
+            CommunityRulePermissions.allGranted()
+        } else if (userRole == UserRole.SUB_ADMIN) {
+            // Treat any error or missing row as "no access"
+            communityRulesRepository.getMyPermissions()
+        } else {
+            CommunityRulePermissions()
+        }
+    }
 
     val resolvedInitial = remember(initialRoute) {
         when (initialRoute) {
@@ -242,6 +263,12 @@ fun AdminFlowScreen(
                 onOpenBulkImport = {
                     if (userRole.isSuperAdmin) {
                         route = AdminScreenRoute.BULK_IMPORT
+                    }
+                },
+                hasCommunityRulesAccess = userRole.isSuperAdmin || myRulePermissions.access,
+                onOpenCommunityRules = {
+                    if (userRole.isSuperAdmin || myRulePermissions.access) {
+                        route = AdminScreenRoute.COMMUNITY_RULES
                     }
                 },
                 viewModel = dashboardViewModel,
@@ -638,6 +665,29 @@ fun AdminFlowScreen(
                     onImportCompleted = {
                         dashboardViewModel.loadSummary()
                         onDirectoryDataChanged()
+                    },
+                    modifier = modifier,
+                )
+            } else {
+                route = AdminScreenRoute.DASHBOARD
+            }
+        }
+
+        AdminScreenRoute.COMMUNITY_RULES -> {
+            val canEnterRulesAdmin = userRole.isSuperAdmin || myRulePermissions.access
+            if (canEnterRulesAdmin) {
+                AdminCommunityRulesScreen(
+                    userRole = userRole,
+                    currentLanguage = currentLanguage,
+                    initialPermissions = myRulePermissions,
+                    onBackClick = {
+                        dashboardViewModel.loadSummary()
+                        if (userRole == UserRole.SUB_ADMIN) {
+                            scope.launch {
+                                myRulePermissions = communityRulesRepository.getMyPermissions()
+                            }
+                        }
+                        route = AdminScreenRoute.DASHBOARD
                     },
                     modifier = modifier,
                 )

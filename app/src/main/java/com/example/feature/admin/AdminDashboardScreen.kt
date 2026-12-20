@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.LocationCity
@@ -150,6 +151,8 @@ fun AdminDashboardScreen(
     onOpenSynnera: () -> Unit,
     onOpenCityModerators: () -> Unit,
     onOpenBulkImport: () -> Unit = {},
+    hasCommunityRulesAccess: Boolean = false,
+    onOpenCommunityRules: () -> Unit = {},
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     viewModel: AdminDashboardViewModel = viewModel(),
@@ -426,6 +429,22 @@ fun AdminDashboardScreen(
                                 badgeCount = 0,
                                 onClick = onOpenBusinessModeration,
                                 testTag = "admin_tile_business_listings",
+                            )
+                        }
+
+                        if (userRole.isSuperAdmin || hasCommunityRulesAccess) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = colorScheme.outlineVariant,
+                            )
+
+                            AdminActionTileRow(
+                                icon = Icons.Outlined.Gavel,
+                                title = strings.adminTileCommunityRules,
+                                subtitle = strings.adminTileCommunityRulesSubtitle,
+                                badgeCount = 0,
+                                onClick = onOpenCommunityRules,
+                                testTag = "admin_tile_community_rules",
                             )
                         }
                     }
