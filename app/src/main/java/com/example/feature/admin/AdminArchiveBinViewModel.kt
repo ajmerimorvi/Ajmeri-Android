@@ -16,6 +16,7 @@ enum class ArchiveBinTab {
     ARCHIVED,
     RECYCLE_BIN,
     DELETED_PERSONS,
+    ACCOUNTS,
 }
 
 data class ArchivedTabState(
@@ -53,24 +54,45 @@ data class DeletedPersonsTabState(
     val bannerMessage: String? = null,
 )
 
+data class AccountsArchiveTabState(
+    val items: List<ArchivedAccountItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val hasLoaded: Boolean = false,
+    val busyId: String? = null,
+    val actionError: String? = null,
+    val bannerMessage: String? = null,
+    val archivableProfiles: List<ManagedProfileRow> = emptyList(),
+    val isLoadingArchivable: Boolean = false,
+    val archivableError: String? = null,
+    val currentUserId: String? = null,
+)
+
 data class AdminArchiveBinUiState(
     val selectedTab: ArchiveBinTab = ArchiveBinTab.ARCHIVED,
     val archived: ArchivedTabState = ArchivedTabState(),
     val recycleBin: RecycleBinTabState = RecycleBinTabState(),
     val deletedPersons: DeletedPersonsTabState = DeletedPersonsTabState(),
+    val accounts: AccountsArchiveTabState = AccountsArchiveTabState(),
 )
 
 class AdminArchiveBinViewModel(
     private val repository: AdminRepository = AdminRepository(),
     private val personRepository: AdminPersonRepository = AdminPersonRepository(),
+    private val superAdminRepository: SuperAdminRepository = SuperAdminRepository(),
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AdminArchiveBinUiState())
+    private val _uiState = MutableStateFlow(
+        AdminArchiveBinUiState(
+            accounts = AccountsArchiveTabState(currentUserId = superAdminRepository.currentUserId()),
+        ),
+    )
     val uiState: StateFlow<AdminArchiveBinUiState> = _uiState.asStateFlow()
 
     val archivedListState: LazyListState = LazyListState()
     val binListState: LazyListState = LazyListState()
     val deletedPersonsListState: LazyListState = LazyListState()
+    val accountsListState: LazyListState = LazyListState()
 
     private var archivedOffset = 0
     private var binOffset = 0
@@ -110,6 +132,11 @@ class AdminArchiveBinViewModel(
             ArchiveBinTab.DELETED_PERSONS -> {
                 if (!_uiState.value.deletedPersons.hasLoaded && !_uiState.value.deletedPersons.isLoadingInitial) {
                     loadDeletedPersonsFirstPage()
+                }
+            }
+            ArchiveBinTab.ACCOUNTS -> {
+                if (!_uiState.value.accounts.hasLoaded && !_uiState.value.accounts.isLoading) {
+                    loadArchivedAccounts()
                 }
             }
         }
@@ -649,6 +676,228 @@ class AdminArchiveBinViewModel(
                             deletedPersons = state.deletedPersons.copy(
                                 busyPersonId = null,
                                 actionError = formatCleanSupabaseError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // ---- Tab 4: Member accounts / Sub-Admins (Super Admin only) ----
+
+    fun clearAccountsBanner() {
+        _uiState.update { state ->
+            state.copy(accounts = state.accounts.copy(bannerMessage = null))
+        }
+    }
+
+    fun loadArchivedAccounts(clearBanner: Boolean = true) {
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    accounts = state.accounts.copy(
+                        isLoading = true,
+                        errorMessage = null,
+                        actionError = null,
+                        currentUserId = superAdminRepository.currentUserId() ?: state.accounts.currentUserId,
+                        bannerMessage = if (clearBanner) null else state.accounts.bannerMessage,
+                    ),
+                )
+            }
+            superAdminRepository.listArchivedAccounts().fold(
+                onSuccess = { list ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                items = list,
+                                isLoading = false,
+                                errorMessage = null,
+                                hasLoaded = true,
+                            ),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                isLoading = false,
+                                errorMessage = formatAccountLifecycleError(error),
+                                hasLoaded = true,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun loadArchivableProfiles() {
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    accounts = state.accounts.copy(
+                        isLoadingArchivable = true,
+                        archivableError = null,
+                        currentUserId = superAdminRepository.currentUserId() ?: state.accounts.currentUserId,
+                    ),
+                )
+            }
+            superAdminRepository.listProfiles(role = null, limit = 100, offset = 0).fold(
+                onSuccess = { rows ->
+                    val eligible = rows.filter { row ->
+                        row.effectiveIsActive &&
+                            !row.isSuperAdmin &&
+                            !row.id.isNullOrBlank()
+                    }
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                archivableProfiles = eligible,
+                                isLoadingArchivable = false,
+                                archivableError = null,
+                            ),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                isLoadingArchivable = false,
+                                archivableError = formatAccountLifecycleError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun archiveAccountOrRole(
+        profileId: String,
+        successBanner: String,
+        onMutated: () -> Unit,
+    ) {
+        if (_uiState.value.accounts.busyId != null) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    accounts = state.accounts.copy(
+                        busyId = profileId,
+                        actionError = null,
+                        bannerMessage = null,
+                    ),
+                )
+            }
+            superAdminRepository.archiveAccountOrRole(profileId).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                bannerMessage = successBanner,
+                            ),
+                        )
+                    }
+                    onMutated()
+                    loadArchivedAccounts(clearBanner = false)
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                actionError = formatAccountLifecycleError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun restoreArchivedAccount(
+        archiveId: String,
+        successBanner: String,
+        onMutated: () -> Unit,
+    ) {
+        if (_uiState.value.accounts.busyId != null) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    accounts = state.accounts.copy(
+                        busyId = archiveId,
+                        actionError = null,
+                        bannerMessage = null,
+                    ),
+                )
+            }
+            superAdminRepository.restoreArchivedAccount(archiveId).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                items = state.accounts.items.filterNot { it.archiveId == archiveId },
+                                bannerMessage = successBanner,
+                            ),
+                        )
+                    }
+                    onMutated()
+                    loadArchivedAccounts(clearBanner = false)
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                actionError = formatAccountLifecycleError(error),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun purgeArchivedAccount(
+        archiveId: String,
+        successBanner: String,
+        onMutated: () -> Unit,
+    ) {
+        if (_uiState.value.accounts.busyId != null) return
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    accounts = state.accounts.copy(
+                        busyId = archiveId,
+                        actionError = null,
+                        bannerMessage = null,
+                    ),
+                )
+            }
+            superAdminRepository.purgeArchivedAccount(archiveId).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                items = state.accounts.items.filterNot { it.archiveId == archiveId },
+                                bannerMessage = successBanner,
+                            ),
+                        )
+                    }
+                    onMutated()
+                    loadArchivedAccounts(clearBanner = false)
+                },
+                onFailure = { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            accounts = state.accounts.copy(
+                                busyId = null,
+                                actionError = formatAccountLifecycleError(error),
                             ),
                         )
                     }

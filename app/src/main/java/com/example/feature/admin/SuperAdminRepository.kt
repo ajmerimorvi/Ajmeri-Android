@@ -132,6 +132,115 @@ class SuperAdminRepository(
         }
     }
 
+    // --- 1b. Account Lifecycle (Super Admin only: list, archive, restore, purge) ---
+
+    suspend fun listArchivedAccounts(): Result<List<ArchivedAccountItem>> = runIoCatching {
+        val element = invokeAccountLifecycleRaw(AccountLifecycleAction.LIST)
+        parseArchivedAccountList(element)
+    }
+
+    suspend fun archiveAccountOrRole(profileId: String): Result<Unit> = runIoCatching {
+        invokeAccountLifecycleRaw(
+            action = AccountLifecycleAction.ARCHIVE,
+            profileId = profileId,
+        )
+    }.map { }
+
+    suspend fun restoreArchivedAccount(archiveId: String): Result<Unit> = runIoCatching {
+        invokeAccountLifecycleRaw(
+            action = AccountLifecycleAction.RESTORE,
+            archiveId = archiveId,
+        )
+    }.map { }
+
+    suspend fun purgeArchivedAccount(archiveId: String): Result<Unit> = runIoCatching {
+        invokeAccountLifecycleRaw(
+            action = AccountLifecycleAction.PURGE,
+            archiveId = archiveId,
+        )
+    }.map { }
+
+    private suspend fun invokeAccountLifecycleRaw(
+        action: AccountLifecycleAction,
+        profileId: String? = null,
+        archiveId: String? = null,
+    ): JsonElement {
+        ensureConfigured()
+        val body = buildAccountLifecycleBody(
+            action = action,
+            profileId = profileId,
+            archiveId = archiveId,
+        )
+        try {
+            val response = clientProvider().functions.invoke(
+                function = EDGE_ACCOUNT_LIFECYCLE,
+                body = body,
+            )
+            val status = response.status.value
+            val raw = response.bodyAsText().trim()
+            if (status !in 200..299) {
+                throw EdgeFunctionDetailException(parseEdgeFunctionError(status, raw))
+            }
+            if (raw.isEmpty()) return JsonObject(emptyMap())
+            return json.parseToJsonElement(raw)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (detail: EdgeFunctionDetailException) {
+            throw detail
+        } catch (rest: RestException) {
+            throw EdgeFunctionDetailException(
+                parseEdgeFunctionError(rest.statusCode, rest.description ?: rest.message),
+            )
+        }
+    }
+
+    // --- 1c. Sub-Admin Member Password Management ---
+
+    suspend fun listPasswordResetMembers(): Result<List<PasswordResetMemberRow>> = runIoCatching {
+        ensureConfigured()
+        val element = clientProvider().postgrest
+            .rpc(RPC_LIST_PASSWORD_RESET_MEMBERS)
+            .decodeAs<JsonElement>()
+        parsePasswordResetMembers(element)
+    }
+
+    /**
+     * Calls `admin-reset-password` for a Sub-Admin scoped member.
+     * Never logs or persists the password. Returns the server-returned password once if generated.
+     */
+    suspend fun resetMemberPasswordForSubAdmin(
+        profileId: String,
+        manualPassword: String?,
+        generateByServer: Boolean,
+    ): Result<String?> = runIoCatching {
+        ensureConfigured()
+        val body = buildAdminResetPasswordBody(
+            profileId = profileId,
+            manualPassword = manualPassword,
+            generateByServer = generateByServer,
+        )
+        try {
+            val response = clientProvider().functions.invoke(
+                function = EDGE_ADMIN_RESET_PASSWORD,
+                body = body,
+            )
+            val status = response.status.value
+            val raw = response.bodyAsText().trim()
+            if (status !in 200..299) {
+                throw EdgeFunctionDetailException(parseEdgeFunctionError(status, raw))
+            }
+            parseGeneratedPasswordResponse(raw)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (detail: EdgeFunctionDetailException) {
+            throw detail
+        } catch (rest: RestException) {
+            throw EdgeFunctionDetailException(
+                parseEdgeFunctionError(rest.statusCode, rest.description ?: rest.message),
+            )
+        }
+    }
+
     // --- 2. Sub-admin Assignments ---
 
     suspend fun listSubAdminAssignments(): Result<List<SubAdminAssignmentRow>> = runIoCatching {
@@ -403,6 +512,9 @@ class SuperAdminRepository(
 
     companion object {
         const val ACCOUNTS_PAGE_SIZE = 50
+        private const val EDGE_ACCOUNT_LIFECYCLE = "admin-account-lifecycle"
+        private const val EDGE_ADMIN_RESET_PASSWORD = "admin-reset-password"
+        private const val RPC_LIST_PASSWORD_RESET_MEMBERS = "list_password_reset_members"
     }
 }
 

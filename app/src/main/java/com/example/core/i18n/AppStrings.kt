@@ -1839,6 +1839,59 @@ interface AppStrings {
     val eventInvitationPreviewCd: String
     val eventInvitationNoUploadHint: String
 
+    // Step 6A: Dashboard total_persons, Archive accounts lifecycle tab, Sub-Admin password management
+    val adminStatTotalPersons: String
+    val archiveTabMemberAccounts: String
+    val archiveAccountsEmptyTitle: String
+    val archiveAccountsEmptyMessage: String
+    val archiveAccountsArchiveButton: String
+    val archiveAccountsPickerTitle: String
+    val archiveAccountsPickerSubtitle: String
+    val archiveAccountsPickerEmpty: String
+    val archiveAccountsKindMember: String
+    val archiveAccountsKindSubAdmin: String
+    val archiveAccountsSavedAssignmentsFormat: String
+    val archiveAccountsActionArchive: String
+    val archiveAccountsActionRemoveRole: String
+    val archiveAccountsActionRestore: String
+    val archiveAccountsActionPurge: String
+    val archiveAccountsConfirmArchiveMemberTitle: String
+    val archiveAccountsConfirmArchiveMemberMessage: String
+    val archiveAccountsConfirmRemoveSubAdminTitle: String
+    val archiveAccountsConfirmRemoveSubAdminMessage: String
+    val archiveAccountsConfirmRestoreTitle: String
+    val archiveAccountsConfirmRestoreMemberMessage: String
+    val archiveAccountsConfirmRestoreSubAdminMessage: String
+    val archiveAccountsConfirmPurgeTitle: String
+    val archiveAccountsConfirmPurgeMemberMessage: String
+    val archiveAccountsConfirmPurgeSubAdminMessage: String
+    val archiveAccountsArchivedBanner: String
+    val archiveAccountsRestoredBanner: String
+    val archiveAccountsPurgedBanner: String
+    val archiveAccountsServerCodeFormat: String
+    val archiveAccountsSelfHint: String
+
+    val moreMenuMemberPasswords: String
+    val moreMenuMemberPasswordsSubtitle: String
+    val subAdminPwdScreenTitle: String
+    val subAdminPwdSearchHint: String
+    val subAdminPwdEmptyTitle: String
+    val subAdminPwdEmptyMessage: String
+    val subAdminPwdResetAction: String
+    val subAdminPwdDialogTitle: String
+    val subAdminPwdModeManual: String
+    val subAdminPwdModeGenerate: String
+    val subAdminPwdGenerateHint: String
+    val subAdminPwdMinLengthHint: String
+    val subAdminPwdSubmitButton: String
+    val subAdminPwdRevealTitle: String
+    val subAdminPwdRevealWarning: String
+    val subAdminPwdRevealSecureNote: String
+    val subAdminPwdCopyButton: String
+    val subAdminPwdCopiedMessage: String
+    val subAdminPwdDoneButton: String
+    val subAdminPwdResetSuccessBanner: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -3663,6 +3716,59 @@ object GujaratiStrings : AppStrings {
     override val eventInvitationRenderingLabel = "કાર્ડ તૈયાર થઈ રહ્યું છે..."
     override val eventInvitationPreviewCd = "આમંત્રણ કાર્ડ પૂર્વાવલોકન"
     override val eventInvitationNoUploadHint = "આ કાર્ડ ફક્ત તમારા ફોનમાં જ બને છે અને ક્યાંય અપલોડ થતું નથી."
+
+    // Step 6A: Dashboard total_persons, Archive accounts lifecycle tab, Sub-Admin password management
+    override val adminStatTotalPersons = "કુલ વ્યક્તિઓ"
+    override val archiveTabMemberAccounts = "સભ્ય ખાતા / સબ-એડમિન"
+    override val archiveAccountsEmptyTitle = "કોઈ આર્કાઇવ કરેલા ખાતા નથી"
+    override val archiveAccountsEmptyMessage = "આર્કાઇવ કરેલા સભ્ય ખાતા અથવા દૂર કરેલી સબ-એડમિન ભૂમિકાઓ અહીં દેખાશે."
+    override val archiveAccountsArchiveButton = "ખાતું / ભૂમિકા આર્કાઇવ કરો"
+    override val archiveAccountsPickerTitle = "આર્કાઇવ કરવા માટે ખાતું પસંદ કરો"
+    override val archiveAccountsPickerSubtitle = "સભ્ય ખાતું આર્કાઇવ થશે અથવા સબ-એડમિન ભૂમિકા દૂર થશે."
+    override val archiveAccountsPickerEmpty = "કોઈ સક્રિય સભ્ય અથવા સબ-એડમિન ખાતા મળ્યા નથી."
+    override val archiveAccountsKindMember = "સભ્ય ખાતું"
+    override val archiveAccountsKindSubAdmin = "સબ-એડમિન ભૂમિકા"
+    override val archiveAccountsSavedAssignmentsFormat = "%d સોંપણીઓ સાચવેલી"
+    override val archiveAccountsActionArchive = "આર્કાઇવ કરો"
+    override val archiveAccountsActionRemoveRole = "ભૂમિકા દૂર કરો"
+    override val archiveAccountsActionRestore = "પુનઃસ્થાપિત કરો"
+    override val archiveAccountsActionPurge = "કાયમ કાઢી નાખો"
+    override val archiveAccountsConfirmArchiveMemberTitle = "સભ્ય ખાતું આર્કાઇવ કરશો?"
+    override val archiveAccountsConfirmArchiveMemberMessage = "આ સભ્ય ખાતું આર્કાઇવ કરવાથી તેમનું લૉગિન બંધ થઈ જશે, પરંતુ ડિરેક્ટરીનો બધો ડેટા સુરક્ષિત રહેશે."
+    override val archiveAccountsConfirmRemoveSubAdminTitle = "સબ-એડમિન ભૂમિકા દૂર કરશો?"
+    override val archiveAccountsConfirmRemoveSubAdminMessage = "સબ-એડમિન ભૂમિકા દૂર કરવાથી વ્યક્તિ સામાન્ય સભ્ય તરીકે ચાલુ રહેશે અને તેમની સોંપણીઓ પુનઃસ્થાપિત કરવા માટે સાચવવામાં આવશે."
+    override val archiveAccountsConfirmRestoreTitle = "ખાતું પુનઃસ્થાપિત કરશો?"
+    override val archiveAccountsConfirmRestoreMemberMessage = "આ સભ્ય ખાતાનું લૉગિન ફરીથી સક્રિય થશે."
+    override val archiveAccountsConfirmRestoreSubAdminMessage = "આ સબ-એડમિન ભૂમિકા અને સાચવેલી સોંપણીઓ પુનઃસ્થાપિત થશે."
+    override val archiveAccountsConfirmPurgeTitle = "કાયમ માટે કાઢી નાખશો?"
+    override val archiveAccountsConfirmPurgeMemberMessage = "આ સભ્ય આર્કાઇવ કાયમ માટે કાઢી નાખવાથી ફક્ત લૉગિન અને પ્રોફાઇલ દૂર થશે. ડિરેક્ટરીનો બધો ડેટા સુરક્ષિત રહેશે."
+    override val archiveAccountsConfirmPurgeSubAdminMessage = "આ સબ-એડમિન ભૂમિકા આર્કાઇવ કાયમ માટે કાઢી નાખવાથી ફક્ત આર્કાઇવ રેકોર્ડ બંધ થશે. સભ્ય ખાતું અને ડિરેક્ટરી ડેટા કાઢી નાખવામાં નહીં આવે."
+    override val archiveAccountsArchivedBanner = "આર્કાઇવ પ્રક્રિયા પૂર્ણ થઈ."
+    override val archiveAccountsRestoredBanner = "ખાતું / ભૂમિકા પુનઃસ્થાપિત થઈ."
+    override val archiveAccountsPurgedBanner = "આર્કાઇવ રેકોર્ડ કાયમ માટે દૂર થયો."
+    override val archiveAccountsServerCodeFormat = "કોડ: %s"
+    override val archiveAccountsSelfHint = "તમે તમારું પોતાનું ખાતું આર્કાઇવ કરી શકતા નથી."
+
+    override val moreMenuMemberPasswords = "સભ્ય પાસવર્ડ સંચાલન"
+    override val moreMenuMemberPasswordsSubtitle = "તમારા કાર્યક્ષેત્રના સભ્યોના પાસવર્ડ રીસેટ કરો"
+    override val subAdminPwdScreenTitle = "સભ્ય પાસવર્ડ સંચાલન"
+    override val subAdminPwdSearchHint = "નામ, લૉગિન આઈડી અથવા કોડથી શોધો..."
+    override val subAdminPwdEmptyTitle = "કોઈ સભ્ય મળ્યા નથી"
+    override val subAdminPwdEmptyMessage = "તમારા કાર્યક્ષેત્રમાં પાસવર્ડ રીસેટ માટે કોઈ સભ્ય ખાતા ઉપલબ્ધ નથી."
+    override val subAdminPwdResetAction = "પાસવર્ડ રીસેટ કરો"
+    override val subAdminPwdDialogTitle = "સભ્યનો પાસવર્ડ રીસેટ કરો"
+    override val subAdminPwdModeManual = "મેન્યુઅલ પાસવર્ડ"
+    override val subAdminPwdModeGenerate = "સર્વર દ્વારા બનાવેલો"
+    override val subAdminPwdGenerateHint = "સર્વર એક સુરક્ષિત પાસવર્ડ બનાવશે અને અહીં ફક્ત એક જ વાર બતાવશે."
+    override val subAdminPwdMinLengthHint = "ઓછામાં ઓછા 10 અક્ષરો જરૂરી છે."
+    override val subAdminPwdSubmitButton = "રીસેટ કરો"
+    override val subAdminPwdRevealTitle = "નવો પાસવર્ડ (ફક્ત એક જ વાર)"
+    override val subAdminPwdRevealWarning = "આ પાસવર્ડ ફક્ત એક જ વાર બતાવવામાં આવે છે. બંધ કરતા પહેલા કૉપી કરીને સભ્યને સુરક્ષિત રીતે આપો."
+    override val subAdminPwdRevealSecureNote = "સુરક્ષા માટે આ સંવાદ દરમિયાન સ્ક્રીનશૉટ બ્લૉક છે."
+    override val subAdminPwdCopyButton = "કૉપી કરો"
+    override val subAdminPwdCopiedMessage = "પાસવર્ડ કૉપી થયો."
+    override val subAdminPwdDoneButton = "બંધ કરો"
+    override val subAdminPwdResetSuccessBanner = "પાસવર્ડ સફળતાપૂર્વક રીસેટ થયો."
 }
 
 object EnglishStrings : AppStrings {
@@ -5482,6 +5588,59 @@ object EnglishStrings : AppStrings {
     override val eventInvitationRenderingLabel = "Rendering card..."
     override val eventInvitationPreviewCd = "Invitation card preview"
     override val eventInvitationNoUploadHint = "Generated on your device only — never uploaded anywhere."
+
+    // Step 6A: Dashboard total_persons, Archive accounts lifecycle tab, Sub-Admin password management
+    override val adminStatTotalPersons = "Total persons"
+    override val archiveTabMemberAccounts = "Member accounts / Sub-Admins"
+    override val archiveAccountsEmptyTitle = "No archived accounts"
+    override val archiveAccountsEmptyMessage = "Archived member accounts and removed Sub-Admin roles will appear here."
+    override val archiveAccountsArchiveButton = "Archive account / role"
+    override val archiveAccountsPickerTitle = "Select account to archive"
+    override val archiveAccountsPickerSubtitle = "Archive a member account or remove a Sub-Admin role."
+    override val archiveAccountsPickerEmpty = "No active member or Sub-Admin accounts found."
+    override val archiveAccountsKindMember = "Member account"
+    override val archiveAccountsKindSubAdmin = "Sub-Admin role"
+    override val archiveAccountsSavedAssignmentsFormat = "%d assignments saved"
+    override val archiveAccountsActionArchive = "Archive"
+    override val archiveAccountsActionRemoveRole = "Remove role"
+    override val archiveAccountsActionRestore = "Restore"
+    override val archiveAccountsActionPurge = "Delete permanently"
+    override val archiveAccountsConfirmArchiveMemberTitle = "Archive member account?"
+    override val archiveAccountsConfirmArchiveMemberMessage = "Archiving a Member disables login but keeps all directory data."
+    override val archiveAccountsConfirmRemoveSubAdminTitle = "Remove Sub-Admin role?"
+    override val archiveAccountsConfirmRemoveSubAdminMessage = "Removing a Sub-Admin role keeps the person as a normal member and saves assignments for restore."
+    override val archiveAccountsConfirmRestoreTitle = "Restore archive?"
+    override val archiveAccountsConfirmRestoreMemberMessage = "This member account login will be re-enabled."
+    override val archiveAccountsConfirmRestoreSubAdminMessage = "This Sub-Admin role and its saved assignments will be restored."
+    override val archiveAccountsConfirmPurgeTitle = "Permanently delete archive?"
+    override val archiveAccountsConfirmPurgeMemberMessage = "Permanently deleting a Member archive removes only the login and profile. Directory data stays intact."
+    override val archiveAccountsConfirmPurgeSubAdminMessage = "Permanently deleting a Sub-Admin role archive only closes the archive record. The member account and directory data are not deleted."
+    override val archiveAccountsArchivedBanner = "Archive completed."
+    override val archiveAccountsRestoredBanner = "Account / role restored."
+    override val archiveAccountsPurgedBanner = "Archive record permanently deleted."
+    override val archiveAccountsServerCodeFormat = "Code: %s"
+    override val archiveAccountsSelfHint = "You cannot archive your own account."
+
+    override val moreMenuMemberPasswords = "Member password management"
+    override val moreMenuMemberPasswordsSubtitle = "Reset passwords for members in your scope"
+    override val subAdminPwdScreenTitle = "Member password management"
+    override val subAdminPwdSearchHint = "Search by name, login ID, or code..."
+    override val subAdminPwdEmptyTitle = "No members found"
+    override val subAdminPwdEmptyMessage = "No member accounts in your scope are available for password reset."
+    override val subAdminPwdResetAction = "Reset password"
+    override val subAdminPwdDialogTitle = "Reset member password"
+    override val subAdminPwdModeManual = "Manual password"
+    override val subAdminPwdModeGenerate = "Server-generated"
+    override val subAdminPwdGenerateHint = "The server will generate a secure password and show it here once."
+    override val subAdminPwdMinLengthHint = "Minimum 10 characters required."
+    override val subAdminPwdSubmitButton = "Reset"
+    override val subAdminPwdRevealTitle = "New password (shown once)"
+    override val subAdminPwdRevealWarning = "This password is shown only once. Copy and share it securely with the member before closing."
+    override val subAdminPwdRevealSecureNote = "Screenshots are blocked while this dialog is open."
+    override val subAdminPwdCopyButton = "Copy"
+    override val subAdminPwdCopiedMessage = "Password copied."
+    override val subAdminPwdDoneButton = "Close"
+    override val subAdminPwdResetSuccessBanner = "Password reset successfully."
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

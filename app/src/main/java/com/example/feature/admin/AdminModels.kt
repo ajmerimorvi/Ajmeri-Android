@@ -102,6 +102,26 @@ fun parseAdminDashboardSummary(element: JsonElement): AdminDashboardSummary {
     return AdminDashboardSummary(stats = stats, pendingCorrectionsBadge = badge)
 }
 
+const val DASHBOARD_STAT_TOTAL_PERSONS = "total_persons"
+
+fun formatDashboardStatLabel(key: String, strings: AppStrings): String = when (key.trim().lowercase(Locale.US)) {
+    DASHBOARD_STAT_TOTAL_PERSONS -> strings.adminStatTotalPersons
+    else -> formatMetricKeyToReadableTitle(key)
+}
+
+/**
+ * Filters dashboard summary stats by role.
+ * `total_persons` is Super Admin only; Sub-Admins keep scoped stats only.
+ */
+fun filterAdminDashboardStats(
+    stats: List<AdminDashboardStat>,
+    isSuperAdmin: Boolean,
+): List<AdminDashboardStat> = if (isSuperAdmin) {
+    stats
+} else {
+    stats.filterNot { it.key.trim().lowercase(Locale.US) == DASHBOARD_STAT_TOTAL_PERSONS }
+}
+
 private fun formatDashboardNumber(value: Double, exactLong: Long?): String {
     if (exactLong != null) return exactLong.toString()
     return if (value % 1.0 == 0.0) {

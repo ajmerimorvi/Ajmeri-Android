@@ -96,7 +96,12 @@ fun AdminArchiveBinScreen(
     val colorScheme = MaterialTheme.colorScheme
     val tabs = remember(userRole) {
         if (userRole.isSuperAdmin) {
-            listOf(ArchiveBinTab.ARCHIVED, ArchiveBinTab.RECYCLE_BIN, ArchiveBinTab.DELETED_PERSONS)
+            listOf(
+                ArchiveBinTab.ARCHIVED,
+                ArchiveBinTab.RECYCLE_BIN,
+                ArchiveBinTab.DELETED_PERSONS,
+                ArchiveBinTab.ACCOUNTS,
+            )
         } else {
             listOf(ArchiveBinTab.ARCHIVED, ArchiveBinTab.RECYCLE_BIN)
         }
@@ -106,13 +111,19 @@ fun AdminArchiveBinScreen(
     var deleteConfirmInput by remember { mutableStateOf("") }
     var deletePersonTarget by remember { mutableStateOf<DeletedPerson?>(null) }
     var deletePersonConfirmInput by remember { mutableStateOf("") }
+    var showArchiveAccountPicker by remember { mutableStateOf(false) }
+    var archiveProfileTarget by remember { mutableStateOf<ManagedProfileRow?>(null) }
+    var restoreAccountTarget by remember { mutableStateOf<ArchivedAccountItem?>(null) }
+    var purgeAccountTarget by remember { mutableStateOf<ArchivedAccountItem?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
     }
 
     LaunchedEffect(userRole) {
-        if (!userRole.isSuperAdmin && uiState.selectedTab == ArchiveBinTab.DELETED_PERSONS) {
+        if (!userRole.isSuperAdmin &&
+            (uiState.selectedTab == ArchiveBinTab.DELETED_PERSONS || uiState.selectedTab == ArchiveBinTab.ACCOUNTS)
+        ) {
             viewModel.onTabSelected(ArchiveBinTab.ARCHIVED)
         }
     }
@@ -235,6 +246,128 @@ fun AdminArchiveBinScreen(
         )
     }
 
+    if (showArchiveAccountPicker && userRole.isSuperAdmin) {
+        ArchiveAccountPickerDialog(
+            state = uiState.accounts,
+            onDismiss = { showArchiveAccountPicker = false },
+            onRetry = viewModel::loadArchivableProfiles,
+            onSelectProfile = { profile ->
+                showArchiveAccountPicker = false
+                archiveProfileTarget = profile
+            },
+        )
+    }
+
+    archiveProfileTarget?.let { profile ->
+        val isSubAdmin = profile.normalizedRole == "sub_admin"
+        val label = profile.displayName?.takeIf { it.isNotBlank() } ?: profile.loginIdentifier.orEmpty()
+        AccountLifecycleConfirmDialog(
+            title = if (isSubAdmin) {
+                strings.archiveAccountsConfirmRemoveSubAdminTitle
+            } else {
+                strings.archiveAccountsConfirmArchiveMemberTitle
+            },
+            message = buildString {
+                if (label.isNotBlank()) {
+                    append(label)
+                    append("\n\n")
+                }
+                append(
+                    if (isSubAdmin) {
+                        strings.archiveAccountsConfirmRemoveSubAdminMessage
+                    } else {
+                        strings.archiveAccountsConfirmArchiveMemberMessage
+                    },
+                )
+            },
+            confirmLabel = if (isSubAdmin) {
+                strings.archiveAccountsActionRemoveRole
+            } else {
+                strings.archiveAccountsActionArchive
+            },
+            isDestructive = false,
+            confirmTestTag = "archive_account_confirm_archive",
+            onConfirm = {
+                val id = profile.id
+                archiveProfileTarget = null
+                if (!id.isNullOrBlank()) {
+                    viewModel.archiveAccountOrRole(
+                        profileId = id,
+                        successBanner = strings.archiveAccountsArchivedBanner,
+                        onMutated = onDirectoryMutated,
+                    )
+                }
+            },
+            onDismiss = { archiveProfileTarget = null },
+        )
+    }
+
+    restoreAccountTarget?.let { target ->
+        val isSubAdmin = target.kind.isSubAdminRole
+        AccountLifecycleConfirmDialog(
+            title = strings.archiveAccountsConfirmRestoreTitle,
+            message = buildString {
+                append(target.effectiveTitle)
+                append("\n\n")
+                append(
+                    if (isSubAdmin) {
+                        strings.archiveAccountsConfirmRestoreSubAdminMessage
+                    } else {
+                        strings.archiveAccountsConfirmRestoreMemberMessage
+                    },
+                )
+            },
+            confirmLabel = strings.archiveAccountsActionRestore,
+            isDestructive = false,
+            confirmTestTag = "archive_account_confirm_restore",
+            onConfirm = {
+                val archiveId = target.archiveId
+                restoreAccountTarget = null
+                if (!archiveId.isNullOrBlank()) {
+                    viewModel.restoreArchivedAccount(
+                        archiveId = archiveId,
+                        successBanner = strings.archiveAccountsRestoredBanner,
+                        onMutated = onDirectoryMutated,
+                    )
+                }
+            },
+            onDismiss = { restoreAccountTarget = null },
+        )
+    }
+
+    purgeAccountTarget?.let { target ->
+        val isSubAdmin = target.kind.isSubAdminRole
+        AccountLifecycleConfirmDialog(
+            title = strings.archiveAccountsConfirmPurgeTitle,
+            message = buildString {
+                append(target.effectiveTitle)
+                append("\n\n")
+                append(
+                    if (isSubAdmin) {
+                        strings.archiveAccountsConfirmPurgeSubAdminMessage
+                    } else {
+                        strings.archiveAccountsConfirmPurgeMemberMessage
+                    },
+                )
+            },
+            confirmLabel = strings.archiveAccountsActionPurge,
+            isDestructive = true,
+            confirmTestTag = "archive_account_confirm_purge",
+            onConfirm = {
+                val archiveId = target.archiveId
+                purgeAccountTarget = null
+                if (!archiveId.isNullOrBlank()) {
+                    viewModel.purgeArchivedAccount(
+                        archiveId = archiveId,
+                        successBanner = strings.archiveAccountsPurgedBanner,
+                        onMutated = onDirectoryMutated,
+                    )
+                }
+            },
+            onDismiss = { purgeAccountTarget = null },
+        )
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -274,6 +407,7 @@ fun AdminArchiveBinScreen(
                                 ArchiveBinTab.ARCHIVED -> strings.archiveTabArchived
                                 ArchiveBinTab.RECYCLE_BIN -> strings.archiveTabRecycleBin
                                 ArchiveBinTab.DELETED_PERSONS -> strings.archiveTabDeletedPeople
+                                ArchiveBinTab.ACCOUNTS -> strings.archiveTabMemberAccounts
                             },
                             testTag = "archive_tab_${tab.name.lowercase()}",
                         )
@@ -341,6 +475,28 @@ fun AdminArchiveBinScreen(
                                 deletePersonConfirmInput = ""
                                 deletePersonTarget = item
                             },
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxSize(),
+                        )
+                    }
+                }
+
+                ArchiveBinTab.ACCOUNTS -> {
+                    if (userRole.isSuperAdmin) {
+                        MemberAccountsArchiveTab(
+                            state = uiState.accounts,
+                            listState = viewModel.accountsListState,
+                            currentLanguage = currentLanguage,
+                            onRetry = { viewModel.loadArchivedAccounts() },
+                            onDismissBanner = viewModel::clearAccountsBanner,
+                            onOpenArchivePicker = {
+                                showArchiveAccountPicker = true
+                                viewModel.loadArchivableProfiles()
+                            },
+                            onRequestArchive = { row -> archiveProfileTarget = row },
+                            onRequestRestore = { item -> restoreAccountTarget = item },
+                            onRequestPurge = { item -> purgeAccountTarget = item },
                             modifier = Modifier
                                 .widthIn(max = 720.dp)
                                 .fillMaxSize(),

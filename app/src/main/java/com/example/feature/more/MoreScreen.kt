@@ -85,6 +85,7 @@ import com.example.core.preferences.AppLanguage
 import com.example.core.preferences.AppThemeMode
 import com.example.feature.admin.AdminEntryRoute
 import com.example.feature.admin.AdminFlowScreen
+import com.example.feature.admin.SubAdminPasswordResetScreen
 import com.example.feature.admin.SuperAdminRepository
 import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
@@ -107,6 +108,7 @@ private enum class MoreDestination {
     NOTIFICATIONS,
     ACCOUNT,
     CHANGE_PASSWORD,
+    MEMBER_PASSWORDS,
     SYNNERA_ADMIN,
     SETTINGS,
 }
@@ -354,6 +356,18 @@ fun MoreScreen(
                 modifier = modifier,
             )
             return
+        }
+
+        MoreDestination.MEMBER_PASSWORDS -> {
+            if (userProfile.role == UserRole.SUB_ADMIN) {
+                SubAdminPasswordResetScreen(
+                    onBackClick = { activeDestination = MoreDestination.MENU },
+                    modifier = modifier,
+                )
+                return
+            } else {
+                activeDestination = MoreDestination.MENU
+            }
         }
 
         MoreDestination.SYNNERA_ADMIN -> {
@@ -622,7 +636,18 @@ fun MoreScreen(
                     testTag = "more_row_my_businesses",
                 )
 
-                // Step 6 slot: Sub-Admin Member password management (Sub-Admin only) goes here.
+                // Step 6 slot: Sub-Admin Member password management (Sub-Admin only).
+                if (userProfile.role == UserRole.SUB_ADMIN) {
+                    MoreGroupDivider()
+
+                    MoreMenuRow(
+                        icon = Icons.Outlined.LockReset,
+                        title = strings.moreMenuMemberPasswords,
+                        subtitle = strings.moreMenuMemberPasswordsSubtitle,
+                        onClick = { activeDestination = MoreDestination.MEMBER_PASSWORDS },
+                        testTag = "more_row_member_passwords",
+                    )
+                }
 
                 if (userProfile.role.isSuperAdmin) {
                     MoreGroupDivider()

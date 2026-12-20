@@ -287,21 +287,43 @@ fun AdminDashboardScreen(
                     }
 
                     else -> {
-                        val rows = uiState.summary.stats.chunked(2)
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rows.forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    pair.forEach { stat ->
-                                        AdminStatTileCard(
-                                            stat = stat,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    if (pair.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                        val visibleStats = filterAdminDashboardStats(
+                            stats = uiState.summary.stats,
+                            isSuperAdmin = userRole.isSuperAdmin,
+                        ).map { stat ->
+                            stat.copy(label = formatDashboardStatLabel(stat.key, strings))
+                        }
+                        if (visibleStats.isEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                            ) {
+                                Text(
+                                    text = strings.adminDashboardEmptyStats,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
+                        } else {
+                            val rows = visibleStats.chunked(2)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rows.forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        pair.forEach { stat ->
+                                            AdminStatTileCard(
+                                                stat = stat,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (pair.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
