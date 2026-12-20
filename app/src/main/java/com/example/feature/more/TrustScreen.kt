@@ -181,7 +181,9 @@ fun TrustScreen(
                     currentLanguage = currentLanguage,
                     onFundSelected = viewModel::onLedgerFundSelected,
                     onDirectionSelected = viewModel::onLedgerDirectionSelected,
+                    onCategorySelected = viewModel::onLedgerCategorySelected,
                     onFinancialYearSelected = viewModel::onLedgerFinancialYearSelected,
+                    onMonthSelected = viewModel::onLedgerMonthSelected,
                     onLoadMore = viewModel::loadMoreLedger,
                     onRetryFunds = viewModel::loadLedgerFundOptions,
                     onRetryEntries = viewModel::retryLedgerEntries,
@@ -672,7 +674,9 @@ private fun TrustLedgerTab(
     currentLanguage: AppLanguage,
     onFundSelected: (TrustFundOption?) -> Unit,
     onDirectionSelected: (LedgerDirectionFilter) -> Unit,
+    onCategorySelected: (TrustCategoryOption?) -> Unit,
     onFinancialYearSelected: (FinancialYearOption?) -> Unit,
+    onMonthSelected: (Int?) -> Unit,
     onLoadMore: () -> Unit,
     onRetryFunds: () -> Unit,
     onRetryEntries: () -> Unit,
@@ -722,6 +726,20 @@ private fun TrustLedgerTab(
             )
 
             TrustFilterDropdownChip(
+                label = strings.trustLedgerCategoryLabel,
+                selectedValue = if (state.isCategoriesLoading && state.categories.isEmpty()) {
+                    strings.trustLoading
+                } else {
+                    state.selectedCategory?.displayName(currentLanguage) ?: strings.filterAllOption
+                },
+                options = listOf<TrustCategoryOption?>(null) + state.categories,
+                optionLabel = { option -> option?.displayName(currentLanguage) ?: strings.filterAllOption },
+                isSelected = { option -> option?.id == state.selectedCategory?.id },
+                onSelected = onCategorySelected,
+                testTag = "trust_ledger_category_dropdown",
+            )
+
+            TrustFilterDropdownChip(
                 label = strings.trustLedgerFyLabel,
                 selectedValue = state.selectedFinancialYear?.label ?: strings.filterAllOption,
                 options = listOf<FinancialYearOption?>(null) + state.financialYears,
@@ -729,6 +747,17 @@ private fun TrustLedgerTab(
                 isSelected = { fy -> fy == state.selectedFinancialYear },
                 onSelected = onFinancialYearSelected,
                 testTag = "trust_ledger_fy_dropdown",
+            )
+
+            TrustFilterDropdownChip(
+                label = strings.trustLedgerMonthLabel,
+                selectedValue = LedgerMonthOption.fromMonthNumber(state.selectedMonth)?.label(currentLanguage)
+                    ?: strings.filterAllOption,
+                options = listOf<LedgerMonthOption?>(null) + LedgerMonthOption.entries,
+                optionLabel = { month -> month?.label(currentLanguage) ?: strings.filterAllOption },
+                isSelected = { month -> month?.monthNumber == state.selectedMonth },
+                onSelected = { month -> onMonthSelected(month?.monthNumber) },
+                testTag = "trust_ledger_month_dropdown",
             )
         }
 

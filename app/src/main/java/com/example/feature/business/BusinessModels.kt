@@ -306,6 +306,10 @@ data class BusinessListingDetail(
         localizedOrNull(addressGu, addressEn, language)
             ?: address?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** Public-facing street address; always null for home-based listings. */
+    fun publicDisplayAddress(language: AppLanguage): String? =
+        if (isHomeBased == true) null else displayAddress(language)
+
     fun displayArea(language: AppLanguage): String? =
         localizedOrNull(areaGu, areaEn, language)
 
@@ -338,6 +342,10 @@ data class BusinessListingDetail(
     /** Only allow https:// map_url; if home-based without map_url, this is null so no map button shows. */
     val safeHttpsMapUrl: String?
         get() = mapUrl?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) }
+
+    /** Public-facing map URL; always null for home-based listings. */
+    val publicSafeHttpsMapUrl: String?
+        get() = if (isHomeBased == true) null else safeHttpsMapUrl
 
     /** Only open website if it starts with http:// or https://. */
     val safeHttpWebsiteUrl: String?
@@ -1128,4 +1136,27 @@ fun parseCreatedBusinessId(element: JsonElement): String? {
         }
         else -> null
     }
+}
+
+/**
+ * Builds the parameter object for RPC `reject_my_business_edit`.
+ */
+fun buildRejectOwnerEditParams(id: String, reason: String): JsonObject = buildJsonObject {
+    put("p_id", id.trim())
+    put("p_reason", reason.trim())
+}
+
+/**
+ * Extracts a person UUID/ID string from RPC `business_resolve_my_person_id` or fallback profile JSON.
+ */
+fun extractBusinessPersonId(element: JsonElement): String? = when (element) {
+    is JsonNull -> null
+    is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    is JsonObject -> listOf("person_id", "id", "business_resolve_my_person_id", "result", "value")
+        .firstNotNullOfOrNull { key ->
+            (element[key] as? JsonPrimitive)?.contentOrNull
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+        }
+    is JsonArray -> element.firstOrNull()?.let(::extractBusinessPersonId)
 }

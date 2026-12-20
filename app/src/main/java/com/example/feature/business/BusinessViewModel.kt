@@ -546,6 +546,12 @@ class BusinessViewModel(
                     val newSaved = !currentlySaved
                     if (newSaved) {
                         savedBusinessIds.add(businessId)
+                        launch {
+                            repository.incrementBusinessStat(
+                                businessId = businessId,
+                                metric = BusinessRepository.METRIC_SAVE,
+                            )
+                        }
                     } else {
                         savedBusinessIds.remove(businessId)
                     }

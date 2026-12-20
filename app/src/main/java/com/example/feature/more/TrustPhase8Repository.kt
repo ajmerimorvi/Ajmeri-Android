@@ -12,10 +12,13 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.seconds
 
@@ -64,6 +67,7 @@ class TrustPhase8Repository(
 
     suspend fun fetchEducationStats(): Result<TrustEducationStats?> = runSuspendCatching {
         ensureConfigured()
+        tryRpcObject<TrustEducationStats>(RPC_GET_EDUCATION_STATS)?.let { return@runSuspendCatching it }
         clientProvider().from(VIEW_EDUCATION_STATS)
             .select {
                 filter {
@@ -78,15 +82,20 @@ class TrustPhase8Repository(
     suspend fun fetchDonationSettings(fundId: String): Result<TrustDonationSettingsResolved?> =
         runSuspendCatching {
             ensureConfigured()
-            val settings = clientProvider().from(TABLE_DONATION_SETTINGS)
-                .select {
-                    filter {
-                        eq("fund_id", fundId)
+            val rpcParams = buildJsonObject {
+                putIdValue("p_fund_id", fundId)
+            }
+            val settings = tryRpcObject<TrustDonationSettings>(RPC_GET_DONATION_SETTINGS, rpcParams)
+                ?: clientProvider().from(TABLE_DONATION_SETTINGS)
+                    .select {
+                        filter {
+                            eq("fund_id", fundId)
+                        }
+                        limit(1)
                     }
-                    limit(1)
-                }
-                .decodeList<TrustDonationSettings>()
-                .firstOrNull() ?: return@runSuspendCatching null
+                    .decodeList<TrustDonationSettings>()
+                    .firstOrNull()
+                ?: return@runSuspendCatching null
 
             val qrPath = settings.cleanUpiQrPath
             val signedQr = if (qrPath != null) resolveSignedPublicUrl(qrPath) else null
@@ -95,6 +104,7 @@ class TrustPhase8Repository(
 
     suspend fun fetchMyDonations(): Result<List<TrustDonationPledge>> = runSuspendCatching {
         ensureConfigured()
+        tryRpcList<TrustDonationPledge>(RPC_LIST_MY_PLEDGES)?.let { return@runSuspendCatching it }
         val userId = currentUserIdOrThrow()
         clientProvider().from(TABLE_DONATION_PLEDGES)
             .select {
@@ -109,6 +119,10 @@ class TrustPhase8Repository(
 
     suspend fun fetchDonorWall(fundId: String): Result<List<TrustDonorWallEntry>> = runSuspendCatching {
         ensureConfigured()
+        val rpcParams = buildJsonObject {
+            putIdValue("p_fund_id", fundId)
+        }
+        tryRpcList<TrustDonorWallEntry>(RPC_LIST_DONOR_WALL, rpcParams)?.let { return@runSuspendCatching it }
         clientProvider().from(VIEW_DONOR_WALL)
             .select {
                 filter {
@@ -146,6 +160,7 @@ class TrustPhase8Repository(
 
     suspend fun fetchAidSettings(): Result<TrustAidSettings?> = runSuspendCatching {
         ensureConfigured()
+        tryRpcObject<TrustAidSettings>(RPC_GET_AID_SETTINGS)?.let { return@runSuspendCatching it }
         clientProvider().from(TABLE_AID_SETTINGS)
             .select {
                 filter {
@@ -159,6 +174,7 @@ class TrustPhase8Repository(
 
     suspend fun fetchAidSummary(): Result<TrustAidSummary?> = runSuspendCatching {
         ensureConfigured()
+        tryRpcObject<TrustAidSummary>(RPC_GET_AID_SUMMARY)?.let { return@runSuspendCatching it }
         clientProvider().from(VIEW_AID_SUMMARY)
             .select {
                 order(column = "financial_year", order = Order.DESCENDING)
@@ -170,6 +186,7 @@ class TrustPhase8Repository(
 
     suspend fun fetchMyAidApplications(): Result<List<TrustAidApplication>> = runSuspendCatching {
         ensureConfigured()
+        tryRpcList<TrustAidApplication>(RPC_LIST_MY_AID_APPLICATIONS)?.let { return@runSuspendCatching it }
         val userId = currentUserIdOrThrow()
         clientProvider().from(TABLE_AID_APPLICATIONS)
             .select {
@@ -342,6 +359,65 @@ class TrustPhase8Repository(
         clientProvider().auth.currentUserOrNull()?.id?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw IllegalStateException("Please sign in again to continue.")
 
+    private suspend inline fun <reified T> tryRpcObject(
+        function: String,
+        parameters: JsonObject? = null,
+    ): T? = try {
+        val response = if (parameters != null) {
+            clientProvider().postgrest.rpc(function = function, parameters = parameters)
+        } else {
+            clientProvider().postgrest.rpc(function = function)
+        }
+        val element = response.decodeAs<JsonElement>()
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonNull -> null
+            is JsonObject -> if (element.isEmpty()) null else json.decodeFromJsonElement<T>(element)
+            is JsonArray -> element.firstOrNull()
+                ?.takeUnless { it is JsonNull }
+                ?.let { json.decodeFromJsonElement<T>(it) }
+            else -> null
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        null
+    }
+
+    private suspend inline fun <reified T> tryRpcList(
+        function: String,
+        parameters: JsonObject? = null,
+    ): List<T>? = try {
+        val response = if (parameters != null) {
+            clientProvider().postgrest.rpc(function = function, parameters = parameters)
+        } else {
+            clientProvider().postgrest.rpc(function = function)
+        }
+        val element = response.decodeAs<JsonElement>()
+        val json = SupabaseClientProvider.appJson
+        when (element) {
+            is JsonNull -> emptyList()
+            is JsonArray -> element.mapNotNull { item ->
+                if (item is JsonNull) null else runCatching { json.decodeFromJsonElement<T>(item) }.getOrNull()
+            }
+            is JsonObject -> {
+                val arr = element["items"] ?: element["data"] ?: element["rows"]
+                if (arr is JsonArray) {
+                    arr.mapNotNull { item ->
+                        if (item is JsonNull) null else runCatching { json.decodeFromJsonElement<T>(item) }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+            }
+            else -> null
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        null
+    }
+
     private suspend inline fun <T> runSuspendCatching(block: () -> T): Result<T> = try {
         Result.success(block())
     } catch (ce: CancellationException) {
@@ -362,6 +438,14 @@ class TrustPhase8Repository(
         private const val MY_DONATIONS_LIMIT = 50L
         private const val DONOR_WALL_LIMIT = 100L
         private const val MY_AID_APPLICATIONS_LIMIT = 20L
+
+        private const val RPC_GET_EDUCATION_STATS = "trust_get_education_stats"
+        private const val RPC_GET_DONATION_SETTINGS = "trust_get_donation_settings"
+        private const val RPC_LIST_MY_PLEDGES = "trust_list_my_pledges"
+        private const val RPC_LIST_DONOR_WALL = "trust_list_donor_wall"
+        private const val RPC_GET_AID_SETTINGS = "trust_get_aid_settings"
+        private const val RPC_GET_AID_SUMMARY = "trust_get_aid_summary"
+        private const val RPC_LIST_MY_AID_APPLICATIONS = "trust_list_my_aid_applications"
 
         private const val VIEW_EDUCATION_STATS = "v_trust_education_stats"
         private const val TABLE_DONATION_SETTINGS = "trust_donation_settings"

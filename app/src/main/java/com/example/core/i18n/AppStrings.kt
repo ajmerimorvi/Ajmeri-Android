@@ -380,6 +380,7 @@ interface AppStrings {
     val notificationsHoursAgoFormat: String
     val notificationsDaysAgoFormat: String
     val notificationsOpenEventHint: String
+    val notificationsOpenTrustHint: String
     // Trust Screen
     val trustTitle: String
     val trustTabOverview: String
@@ -409,6 +410,8 @@ interface AppStrings {
     val trustLedgerDirectionCredit: String
     val trustLedgerDirectionDebit: String
     val trustLedgerFyLabel: String
+    val trustLedgerCategoryLabel: String
+    val trustLedgerMonthLabel: String
     val trustLedgerReversalBadge: String
     val trustLedgerVoucherFormat: String
     val trustLedgerEmptyTitle: String
@@ -1701,6 +1704,10 @@ interface AppStrings {
     val adminBusinessApproveOwnerEditDialogTitle: String
     val adminBusinessApproveOwnerEditDialogMessage: String
     val adminBusinessOwnerChangesApproved: String
+    val adminBusinessRejectOwnerChanges: String
+    val adminBusinessRejectOwnerEditDialogTitle: String
+    val adminBusinessRejectOwnerEditDialogMessage: String
+    val adminBusinessOwnerChangesRejected: String
     val adminBusinessChangedFieldsTitle: String
     val adminBusinessMediaRemoved: String
     val adminTileCityModerators: String
@@ -2190,6 +2197,7 @@ object GujaratiStrings : AppStrings {
     override val notificationsHoursAgoFormat = "%d કલાક પહેલાં"
     override val notificationsDaysAgoFormat = "%d દિવસ પહેલાં"
     override val notificationsOpenEventHint = "કાર્યક્રમ જોવા માટે ટેપ કરો"
+    override val notificationsOpenTrustHint = "ટ્રસ્ટ જોવા માટે ટેપ કરો"
     // Trust Screen
     override val trustTitle = "ટ્રસ્ટ"
     override val trustTabOverview = "ઝાંખી"
@@ -2219,6 +2227,8 @@ object GujaratiStrings : AppStrings {
     override val trustLedgerDirectionCredit = "જમા (Credit)"
     override val trustLedgerDirectionDebit = "ઉધાર (Debit)"
     override val trustLedgerFyLabel = "નાણાકીય વર્ષ"
+    override val trustLedgerCategoryLabel = "શ્રેણી"
+    override val trustLedgerMonthLabel = "મહિનો"
     override val trustLedgerReversalBadge = "રિવર્સલ"
     override val trustLedgerVoucherFormat = "વાઉચર #%s"
     override val trustLedgerEmptyTitle = "કોઈ ખાતાવહી નોંધ નથી"
@@ -3515,6 +3525,11 @@ object GujaratiStrings : AppStrings {
     override val adminBusinessApproveOwnerEditDialogMessage =
         "મોકલેલા ફેરફારો તરત જ જાહેર વ્યવસાય લિસ્ટિંગ પર લાઇવ થઈ જશે."
     override val adminBusinessOwnerChangesApproved = "માલિકના ફેરફારો મંજૂર થઈને પ્રકાશિત થયા."
+    override val adminBusinessRejectOwnerChanges = "ફેરફારો નકારો"
+    override val adminBusinessRejectOwnerEditDialogTitle = "માલિકના ફેરફારો નકારવા?"
+    override val adminBusinessRejectOwnerEditDialogMessage =
+        "મંજૂર થયેલું લાઇવ લિસ્ટિંગ જાહેર અને યથાવત રહેશે. નકારવાનું કારણ માલિકને દેખાશે."
+    override val adminBusinessOwnerChangesRejected = "માલિકના ફેરફારો નકારવામાં આવ્યા. લાઇવ લિસ્ટિંગ યથાવત છે."
     override val adminBusinessChangedFieldsTitle = "મોકલેલા ફેરફારો"
     override val adminBusinessMediaRemoved = "દૂર કરેલ"
     override val adminTileCityModerators = "શહેર મોડરેટર્સ"
@@ -4001,6 +4016,7 @@ object EnglishStrings : AppStrings {
     override val notificationsHoursAgoFormat = "%d hours ago"
     override val notificationsDaysAgoFormat = "%d days ago"
     override val notificationsOpenEventHint = "Tap to view event"
+    override val notificationsOpenTrustHint = "Tap to open Trust"
     // Trust Screen
     override val trustTitle = "Trust"
     override val trustTabOverview = "Overview"
@@ -4030,6 +4046,8 @@ object EnglishStrings : AppStrings {
     override val trustLedgerDirectionCredit = "Credit"
     override val trustLedgerDirectionDebit = "Debit"
     override val trustLedgerFyLabel = "Financial Year"
+    override val trustLedgerCategoryLabel = "Category"
+    override val trustLedgerMonthLabel = "Month"
     override val trustLedgerReversalBadge = "Reversal"
     override val trustLedgerVoucherFormat = "Voucher #%s"
     override val trustLedgerEmptyTitle = "No ledger entries"
@@ -5280,7 +5298,7 @@ object EnglishStrings : AppStrings {
     override fun myBusinessesDeleteMessage(name: String) =
         "Archive \"$name\"? It will no longer appear in the directory."
     override val myBusinessesEditSubmittedBanner =
-        "Your changes were submitted for admin approval. New logo, photos and details go live once approved."
+        "Your changes were submitted for admin approval. The new logo, photos and details go live once approved."
     override val businessFormActivitiesLabel = "Business Activities (select all that apply)"
     override val businessErrActivitiesRequired = "Select at least one activity"
     override val businessFormExistingSuffix = "existing"
@@ -5326,6 +5344,11 @@ object EnglishStrings : AppStrings {
     override val adminBusinessApproveOwnerEditDialogMessage =
         "The submitted changes will immediately go live on the public business listing."
     override val adminBusinessOwnerChangesApproved = "Owner changes approved and published."
+    override val adminBusinessRejectOwnerChanges = "Reject staged edit"
+    override val adminBusinessRejectOwnerEditDialogTitle = "Reject staged edit?"
+    override val adminBusinessRejectOwnerEditDialogMessage =
+        "The approved listing stays intact and public. The owner will see this reason."
+    override val adminBusinessOwnerChangesRejected = "Staged edit rejected. The live listing remains public."
     override val adminBusinessChangedFieldsTitle = "Submitted changes"
     override val adminBusinessMediaRemoved = "Removed"
     override val adminTileCityModerators = "City moderators"

@@ -335,6 +335,39 @@ class BusinessRepository(
     }
 
     /**
+     * Calls RPC `reject_my_business_edit` with `p_id` and `p_reason`.
+     * Rejects staged `pending_business_changes` while leaving the live listing intact and public.
+     */
+    suspend fun rejectMyBusinessEdit(id: String, reason: String): Result<Unit> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildRejectOwnerEditParams(id = id, reason = reason)
+        clientProvider().postgrest.rpc(function = RPC_REJECT_MY_BUSINESS_EDIT, parameters = rpcParams)
+        Unit
+    }
+
+    /**
+     * Resolves the signed-in owner's person ID via RPC `business_resolve_my_person_id` first,
+     * falling back to `get_my_member_profile` (`id`) if the RPC fails.
+     */
+    suspend fun resolveMyPersonId(): Result<String?> = runSuspendCatching {
+        ensureConfigured()
+        try {
+            val element = clientProvider().postgrest
+                .rpc(function = RPC_RESOLVE_MY_PERSON_ID)
+                .decodeAs<JsonElement>()
+            return@runSuspendCatching extractBusinessPersonId(element)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            val fallback = clientProvider().postgrest
+                .rpc(function = RPC_GET_MY_MEMBER_PROFILE)
+                .decodeAs<JsonElement>()
+            extractBusinessPersonId(fallback)
+        }
+    }
+
+    /**
      * Calls RPC `list_business_city_assignments` (no params, Super Admin only).
      */
     suspend fun listBusinessCityAssignments(): Result<List<BusinessCityAssignment>> = runSuspendCatching {
@@ -550,6 +583,7 @@ class BusinessRepository(
         const val METRIC_VIEW = "view"
         const val METRIC_CALL = "call"
         const val METRIC_WHATSAPP = "whatsapp"
+        const val METRIC_SAVE = "save"
 
         @Volatile
         private var cachedTaxonomy: BusinessTaxonomy? = null
@@ -568,6 +602,9 @@ class BusinessRepository(
         private const val RPC_SET_BUSINESS_STATUS = "set_business_status"
         private const val RPC_SUBMIT_MY_BUSINESS_EDIT = "submit_my_business_edit"
         private const val RPC_APPROVE_MY_BUSINESS_EDIT = "approve_my_business_edit"
+        private const val RPC_REJECT_MY_BUSINESS_EDIT = "reject_my_business_edit"
+        private const val RPC_RESOLVE_MY_PERSON_ID = "business_resolve_my_person_id"
+        private const val RPC_GET_MY_MEMBER_PROFILE = "get_my_member_profile"
         private const val RPC_LIST_MY_BUSINESSES = "list_my_business_listings"
         private const val RPC_DELETE_MY_BUSINESS = "delete_my_business_listing"
         private const val RPC_LIST_BUSINESS_AUDIT = "list_business_listing_audit"

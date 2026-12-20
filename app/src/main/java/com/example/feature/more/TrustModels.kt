@@ -16,7 +16,10 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Decodes numeric columns that Postgres/PostgREST may return as JSON numbers,
@@ -109,6 +112,88 @@ enum class LedgerDirectionFilter(val dbValue: String?) {
         CREDIT -> strings.trustLedgerDirectionCredit
         DEBIT -> strings.trustLedgerDirectionDebit
     }
+}
+
+enum class LedgerMonthOption(
+    val monthNumber: Int,
+    private val labelEn: String,
+    private val labelGu: String,
+) {
+    JAN(1, "Jan", "જાન્યુ"),
+    FEB(2, "Feb", "ફેબ્રુ"),
+    MAR(3, "Mar", "માર્ચ"),
+    APR(4, "Apr", "એપ્રિલ"),
+    MAY(5, "May", "મે"),
+    JUN(6, "Jun", "જૂન"),
+    JUL(7, "Jul", "જુલાઈ"),
+    AUG(8, "Aug", "ઓગસ્ટ"),
+    SEP(9, "Sep", "સપ્ટે"),
+    OCT(10, "Oct", "ઓક્ટો"),
+    NOV(11, "Nov", "નવે"),
+    DEC(12, "Dec", "ડિસે"),
+    ;
+
+    fun label(language: AppLanguage): String =
+        if (language == AppLanguage.GUJARATI) labelGu else labelEn
+
+    companion object {
+        fun fromMonthNumber(month: Int?): LedgerMonthOption? =
+            entries.firstOrNull { it.monthNumber == month }
+    }
+}
+
+@Serializable
+data class TrustMonthlyTotal(
+    @Serializable(with = FlexibleNullableIdSerializer::class)
+    @SerialName("fund_id")
+    val fundId: String? = null,
+    @SerialName("financial_year")
+    val financialYear: String? = null,
+    @SerialName("month")
+    val month: String? = null,
+    @Serializable(with = FlexibleNullableDoubleSerializer::class)
+    @SerialName("credits")
+    val credits: Double? = null,
+    @Serializable(with = FlexibleNullableDoubleSerializer::class)
+    @SerialName("debits")
+    val debits: Double? = null,
+    @Serializable(with = FlexibleNullableDoubleSerializer::class)
+    @SerialName("net")
+    val net: Double? = null,
+)
+
+/**
+ * Builds the exact parameter object expected by RPC `trust_list_ledger`:
+ * `p_fund_id`, `p_direction`, `p_category_id`, `p_fy`, `p_month`, `p_offset`, `p_limit`.
+ */
+fun buildTrustLedgerRpcParams(
+    fundId: String?,
+    direction: LedgerDirectionFilter,
+    categoryId: String?,
+    fyLabel: String?,
+    month: Int?,
+    offset: Int,
+    limit: Int = TrustRepository.LEDGER_PAGE_SIZE,
+): JsonObject = buildJsonObject {
+    val cleanFundId = fundId?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanFundId != null) {
+        cleanFundId.toLongOrNull()?.let { put("p_fund_id", it) } ?: put("p_fund_id", cleanFundId)
+    } else {
+        put("p_fund_id", JsonNull)
+    }
+    val dir = direction.dbValue
+    if (dir != null) put("p_direction", dir) else put("p_direction", JsonNull)
+    val cleanCategoryId = categoryId?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanCategoryId != null) {
+        cleanCategoryId.toLongOrNull()?.let { put("p_category_id", it) } ?: put("p_category_id", cleanCategoryId)
+    } else {
+        put("p_category_id", JsonNull)
+    }
+    val cleanFy = fyLabel?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanFy != null) put("p_fy", cleanFy) else put("p_fy", JsonNull)
+    if (month != null && month in 1..12) put("p_month", month) else put("p_month", JsonNull)
+    put("p_offset", offset.coerceAtLeast(0))
+    put("p_limit", limit.coerceAtLeast(1))
 }
 
 /**

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.config.formatCleanSupabaseError
 import com.example.feature.business.AdminBusinessListingItem
 import com.example.feature.business.AdminBusinessStatusFilter
+import com.example.feature.business.BusinessAuditItem
 import com.example.feature.business.BusinessRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +28,10 @@ data class AdminBusinessModerationUiState(
     val actionError: String? = null,
     val successBanner: String? = null,
     val scrollResetToken: Int = 0,
+    val expandedAuditIds: Set<String> = emptySet(),
+    val auditById: Map<String, List<BusinessAuditItem>> = emptyMap(),
+    val auditLoadingIds: Set<String> = emptySet(),
+    val auditErrorById: Map<String, String> = emptyMap(),
 )
 
 class AdminBusinessModerationViewModel(
@@ -267,15 +272,97 @@ class AdminBusinessModerationViewModel(
                         it.copy(
                             busyItemId = null,
                             successBanner = successMessage,
+                            expandedAuditIds = it.expandedAuditIds + id,
                         )
                     }
                     loadFirstPage()
+                    refreshAuditHistory(id)
                 },
                 onFailure = { err ->
                     _uiState.update {
                         it.copy(
                             busyItemId = null,
                             actionError = formatCleanSupabaseError(err),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun rejectOwnerChanges(
+        id: String,
+        reason: String,
+        successMessage: String,
+    ) {
+        val trimmedReason = reason.trim()
+        if (_uiState.value.busyItemId != null || trimmedReason.length < MIN_REJECT_REASON_CHARS) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyItemId = id, actionError = null, successBanner = null) }
+            val result = repository.rejectMyBusinessEdit(id = id, reason = trimmedReason)
+            result.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            busyItemId = null,
+                            successBanner = successMessage,
+                            expandedAuditIds = it.expandedAuditIds + id,
+                        )
+                    }
+                    loadFirstPage()
+                    refreshAuditHistory(id)
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            busyItemId = null,
+                            actionError = formatCleanSupabaseError(err),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun toggleAuditHistory(id: String) {
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return
+        val currentlyExpanded = cleanId in _uiState.value.expandedAuditIds
+        if (currentlyExpanded) {
+            _uiState.update { it.copy(expandedAuditIds = it.expandedAuditIds - cleanId) }
+            return
+        }
+        _uiState.update { it.copy(expandedAuditIds = it.expandedAuditIds + cleanId) }
+        if (cleanId !in _uiState.value.auditById && cleanId !in _uiState.value.auditLoadingIds) {
+            refreshAuditHistory(cleanId)
+        }
+    }
+
+    fun refreshAuditHistory(id: String) {
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    auditLoadingIds = it.auditLoadingIds + cleanId,
+                    auditErrorById = it.auditErrorById - cleanId,
+                )
+            }
+            repository.listBusinessAudit(cleanId).fold(
+                onSuccess = { items ->
+                    _uiState.update {
+                        it.copy(
+                            auditById = it.auditById + (cleanId to items),
+                            auditLoadingIds = it.auditLoadingIds - cleanId,
+                            auditErrorById = it.auditErrorById - cleanId,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            auditLoadingIds = it.auditLoadingIds - cleanId,
+                            auditErrorById = it.auditErrorById + (cleanId to formatCleanSupabaseError(err)),
                         )
                     }
                 },

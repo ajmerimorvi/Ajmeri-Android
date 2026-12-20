@@ -79,6 +79,7 @@ import com.example.core.ui.LoadMoreOnScroll
 import com.example.core.ui.PaginationFooter
 import com.example.feature.business.AdminBusinessListingItem
 import com.example.feature.business.AdminBusinessStatusFilter
+import com.example.feature.business.BusinessAuditItem
 import com.example.feature.business.BusinessCategoryOption
 import com.example.feature.business.BusinessDetailScreen
 import com.example.feature.business.BusinessDetailUiState
@@ -113,6 +114,7 @@ fun AdminBusinessModerationScreen(
 
     var rejectTargetId by remember { mutableStateOf<String?>(null) }
     var approveOwnerEditTarget by remember { mutableStateOf<AdminBusinessListingItem?>(null) }
+    var rejectOwnerEditTarget by remember { mutableStateOf<AdminBusinessListingItem?>(null) }
 
     if (detailState !is BusinessDetailUiState.Closed) {
         BusinessDetailScreen(
@@ -377,9 +379,16 @@ fun AdminBusinessModerationScreen(
                                     onVerify = { viewModel.verifyListing(item.id) },
                                     onApprove = { viewModel.setStatus(item.id, "live", null) },
                                     onApproveOwnerChanges = { approveOwnerEditTarget = item },
+                                    onRejectOwnerChanges = { rejectOwnerEditTarget = item },
                                     onArchive = { viewModel.setStatus(item.id, "archived", null) },
                                     onReject = { rejectTargetId = item.id },
                                     onMovePending = { viewModel.setStatus(item.id, "pending", null) },
+                                    auditExpanded = item.id in uiState.expandedAuditIds,
+                                    auditLoading = item.id in uiState.auditLoadingIds,
+                                    auditError = uiState.auditErrorById[item.id],
+                                    auditItems = uiState.auditById[item.id].orEmpty(),
+                                    onToggleAudit = { viewModel.toggleAuditHistory(item.id) },
+                                    onRetryAudit = { viewModel.refreshAuditHistory(item.id) },
                                 )
                             }
 
@@ -444,6 +453,22 @@ fun AdminBusinessModerationScreen(
             },
         )
     }
+
+    rejectOwnerEditTarget?.let { targetItem ->
+        AdminRejectOwnerEditDialog(
+            businessName = targetItem.displayName(currentLanguage),
+            onConfirm = { reason ->
+                val id = targetItem.id
+                rejectOwnerEditTarget = null
+                viewModel.rejectOwnerChanges(
+                    id = id,
+                    reason = reason,
+                    successMessage = strings.adminBusinessOwnerChangesRejected,
+                )
+            },
+            onDismiss = { rejectOwnerEditTarget = null },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -457,9 +482,16 @@ private fun AdminBusinessModerationCard(
     onVerify: () -> Unit,
     onApprove: () -> Unit,
     onApproveOwnerChanges: () -> Unit,
+    onRejectOwnerChanges: () -> Unit,
     onArchive: () -> Unit,
     onReject: () -> Unit,
     onMovePending: () -> Unit,
+    auditExpanded: Boolean,
+    auditLoading: Boolean,
+    auditError: String?,
+    auditItems: List<BusinessAuditItem>,
+    onToggleAudit: () -> Unit,
+    onRetryAudit: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
@@ -604,13 +636,14 @@ private fun AdminBusinessModerationCard(
                 }
             }
 
-            // Pending owner changes banner + changed field preview + approve button
+            // Pending owner changes banner + changed field preview + approve/reject buttons
             val pendingChanges = item.pendingBusinessChanges
             if (pendingChanges != null && pendingChanges.isNotEmpty()) {
                 PendingOwnerChangesSection(
                     changes = pendingChanges,
                     enabled = !anyBusy && !isBusy,
                     onApproveOwnerChanges = onApproveOwnerChanges,
+                    onRejectOwnerChanges = onRejectOwnerChanges,
                     listingId = item.id,
                 )
             }
@@ -675,17 +708,82 @@ private fun AdminBusinessModerationCard(
                             Text(strings.adminBusinessActionMovePending)
                         }
                     }
+                    TextButton(
+                        onClick = onToggleAudit,
+                        modifier = Modifier.testTag("admin_business_history_toggle_${item.id}"),
+                    ) {
+                        Text(strings.myBusinessesHistoryButton)
+                    }
+                }
+            }
+
+            if (auditExpanded) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_business_history_section_${item.id}"),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        when {
+                            auditLoading -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                            auditError != null -> {
+                                CleanErrorBox(
+                                    message = auditError,
+                                    onRetry = onRetryAudit,
+                                )
+                            }
+                            auditItems.isEmpty() -> {
+                                Text(
+                                    text = strings.myBusinessesHistoryEmpty,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            else -> {
+                                auditItems.take(10).forEach { entry ->
+                                    val actionText = entry.action?.trim()?.takeIf { it.isNotEmpty() }
+                                        ?.replace('_', ' ')
+                                    val statusText = listOfNotNull(
+                                        entry.oldStatus?.trim()?.takeIf { it.isNotEmpty() },
+                                        entry.newStatus?.trim()?.takeIf { it.isNotEmpty() },
+                                    ).takeIf { it.isNotEmpty() }?.joinToString(" → ")
+                                    val timeText = entry.createdAt?.trim()?.takeIf { it.isNotEmpty() }?.take(10)
+                                    val line = listOfNotNull(timeText, actionText, statusText).joinToString(" • ")
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PendingOwnerChangesSection(
     changes: JsonObject,
     enabled: Boolean,
     onApproveOwnerChanges: () -> Unit,
+    onRejectOwnerChanges: () -> Unit,
     listingId: String,
 ) {
     val strings = LocalAppStrings.current
@@ -829,15 +927,29 @@ private fun PendingOwnerChangesSection(
                 }
             }
 
-            Button(
-                onClick = onApproveOwnerChanges,
-                enabled = enabled,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("admin_business_approve_owner_changes_$listingId"),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(strings.adminBusinessApproveOwnerChanges)
+                Button(
+                    onClick = onApproveOwnerChanges,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("admin_business_approve_owner_changes_$listingId"),
+                ) {
+                    Text(strings.adminBusinessApproveOwnerChanges)
+                }
+                OutlinedButton(
+                    onClick = onRejectOwnerChanges,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.error),
+                    border = BorderStroke(1.dp, colorScheme.error),
+                    modifier = Modifier.testTag("admin_business_reject_owner_changes_$listingId"),
+                ) {
+                    Text(strings.adminBusinessRejectOwnerChanges)
+                }
             }
         }
     }
@@ -905,6 +1017,72 @@ private fun AdminRejectBusinessDialog(
                 modifier = Modifier.testTag("admin_business_reject_confirm"),
             ) {
                 Text(strings.adminBusinessActionReject)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.businessReportCancel)
+            }
+        },
+    )
+}
+
+@Composable
+private fun AdminRejectOwnerEditDialog(
+    businessName: String,
+    onConfirm: (reason: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    var reason by remember { mutableStateOf("") }
+    var attempted by remember { mutableStateOf(false) }
+
+    val trimmed = reason.trim()
+    val valid = trimmed.length >= AdminBusinessModerationViewModel.MIN_REJECT_REASON_CHARS
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.adminBusinessRejectOwnerEditDialogTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "$businessName\n\n${strings.adminBusinessRejectOwnerEditDialogMessage}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it },
+                    label = { Text(strings.adminBusinessRejectReasonLabel) },
+                    isError = attempted && !valid,
+                    supportingText = {
+                        if (attempted && !valid) {
+                            Text(strings.adminBusinessRejectMinChars)
+                        } else {
+                            Text("${trimmed.length} / ${AdminBusinessModerationViewModel.MIN_REJECT_REASON_CHARS}+")
+                        }
+                    },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_business_reject_owner_edit_reason_input"),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    attempted = true
+                    if (valid) onConfirm(trimmed)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.error,
+                    contentColor = colorScheme.onError,
+                ),
+                modifier = Modifier.testTag("admin_business_reject_owner_edit_confirm"),
+            ) {
+                Text(strings.adminBusinessRejectOwnerChanges)
             }
         },
         dismissButton = {

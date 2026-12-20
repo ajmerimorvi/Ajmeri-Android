@@ -314,7 +314,15 @@ fun MoreScreen(
                     onMarkAllRead = notificationsViewModel::markAllAsRead,
                     onItemClick = { item ->
                         notificationsViewModel.markItemAsRead(item)
-                        item.linkedEventId?.let(linkedEventViewModel::openEventDetail)
+                        when (item.tapTarget) {
+                            NotificationTapTarget.EVENT -> {
+                                item.linkedEventId?.let(linkedEventViewModel::openEventDetail)
+                            }
+                            NotificationTapTarget.TRUST -> {
+                                activeDestination = MoreDestination.TRUST
+                            }
+                            NotificationTapTarget.NONE -> Unit
+                        }
                     },
                     modifier = modifier,
                 )

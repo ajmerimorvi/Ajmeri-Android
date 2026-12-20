@@ -29,8 +29,13 @@ data class TrustLedgerState(
     val hasLoadedFunds: Boolean = false,
     val selectedFund: TrustFundOption? = null,
     val selectedDirection: LedgerDirectionFilter = LedgerDirectionFilter.ALL,
+    val isCategoriesLoading: Boolean = false,
+    val categories: List<TrustCategoryOption> = emptyList(),
+    val hasLoadedCategories: Boolean = false,
+    val selectedCategory: TrustCategoryOption? = null,
     val financialYears: List<FinancialYearOption> = FinancialYearOption.recentOptions(),
     val selectedFinancialYear: FinancialYearOption? = null,
+    val selectedMonth: Int? = null,
     val items: List<TrustLedgerItem> = emptyList(),
     val isLoadingInitial: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -78,6 +83,7 @@ class TrustViewModel(
     private var profileSeq: Long = 0L
     private var overviewFundsSeq: Long = 0L
     private var ledgerFundsSeq: Long = 0L
+    private var ledgerCategoriesSeq: Long = 0L
     private var ledgerSeq: Long = 0L
     private var trusteesSeq: Long = 0L
     private var reportsSeq: Long = 0L
@@ -128,6 +134,9 @@ class TrustViewModel(
                 val ledger = _uiState.value.ledger
                 if (!ledger.hasLoadedFunds && !ledger.isFundsLoading) {
                     loadLedgerFundOptions()
+                }
+                if (!ledger.hasLoadedCategories && !ledger.isCategoriesLoading) {
+                    loadLedgerCategoryOptions()
                 }
                 if (!ledger.hasLoaded && !ledger.isLoadingInitial) {
                     loadLedgerFirstPage()
@@ -282,6 +291,40 @@ class TrustViewModel(
         }
     }
 
+    fun loadLedgerCategoryOptions() {
+        val seq = ++ledgerCategoriesSeq
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(ledger = state.ledger.copy(isCategoriesLoading = true))
+            }
+            val result = repository.fetchActiveCategories()
+            if (seq != ledgerCategoriesSeq) return@launch
+            result.fold(
+                onSuccess = { list ->
+                    _uiState.update { state ->
+                        state.copy(
+                            ledger = state.ledger.copy(
+                                isCategoriesLoading = false,
+                                categories = list,
+                                hasLoadedCategories = true,
+                            ),
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update { state ->
+                        state.copy(
+                            ledger = state.ledger.copy(
+                                isCategoriesLoading = false,
+                                hasLoadedCategories = true,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     fun onLedgerFundSelected(fund: TrustFundOption?) {
         if (_uiState.value.ledger.selectedFund?.idString == fund?.idString) return
         _uiState.update { state ->
@@ -298,10 +341,27 @@ class TrustViewModel(
         loadLedgerFirstPage(resetScroll = true)
     }
 
+    fun onLedgerCategorySelected(category: TrustCategoryOption?) {
+        if (_uiState.value.ledger.selectedCategory?.id == category?.id) return
+        _uiState.update { state ->
+            state.copy(ledger = state.ledger.copy(selectedCategory = category))
+        }
+        loadLedgerFirstPage(resetScroll = true)
+    }
+
     fun onLedgerFinancialYearSelected(fy: FinancialYearOption?) {
         if (_uiState.value.ledger.selectedFinancialYear == fy) return
         _uiState.update { state ->
             state.copy(ledger = state.ledger.copy(selectedFinancialYear = fy))
+        }
+        loadLedgerFirstPage(resetScroll = true)
+    }
+
+    fun onLedgerMonthSelected(month: Int?) {
+        val normalized = month?.takeIf { it in 1..12 }
+        if (_uiState.value.ledger.selectedMonth == normalized) return
+        _uiState.update { state ->
+            state.copy(ledger = state.ledger.copy(selectedMonth = normalized))
         }
         loadLedgerFirstPage(resetScroll = true)
     }
@@ -334,6 +394,8 @@ class TrustViewModel(
                 direction = snapshot.selectedDirection,
                 financialYear = snapshot.selectedFinancialYear,
                 offset = 0,
+                categoryId = snapshot.selectedCategory?.id,
+                month = snapshot.selectedMonth,
             )
             if (seq != ledgerSeq) return@launch
 
@@ -392,6 +454,8 @@ class TrustViewModel(
                 direction = snapshot.selectedDirection,
                 financialYear = snapshot.selectedFinancialYear,
                 offset = offset,
+                categoryId = snapshot.selectedCategory?.id,
+                month = snapshot.selectedMonth,
             )
             if (seq != ledgerSeq) return@launch
 

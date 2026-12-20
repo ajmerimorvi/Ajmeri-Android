@@ -365,7 +365,7 @@ private fun BusinessDetailLoadedContent(
     val photos = detail.safePhotoUrls
     val callDigits = detail.sanitizedCallDigits
     val whatsappDigits = detail.sanitizedWhatsAppDigits
-    val mapUrl = detail.safeHttpsMapUrl
+    val mapUrl = detail.publicSafeHttpsMapUrl
     val websiteUrl = detail.safeHttpWebsiteUrl
     val emailAddress = detail.cleanEmail
     var viewerImage by remember(state.businessId) { mutableStateOf<Pair<String, String>?>(null) }
@@ -398,7 +398,7 @@ private fun BusinessDetailLoadedContent(
         detail.cleanYearEstablished?.let {
             add(BusinessInfoItem(Icons.Outlined.CalendarToday, strings.businessDetailYearEstablished, it))
         }
-        detail.displayAddress(currentLanguage)?.let {
+        detail.publicDisplayAddress(currentLanguage)?.let {
             add(BusinessInfoItem(Icons.Outlined.Home, strings.profileAddress, it))
         }
         detail.displayArea(currentLanguage)?.let {

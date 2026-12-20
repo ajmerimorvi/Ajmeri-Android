@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Event
@@ -251,7 +252,7 @@ private fun NotificationCard(
     val title = item.displayTitle(currentLanguage)
     val body = item.displayBody(currentLanguage)
     val relativeTime = formatRelativeTime(item.createdAt, strings, currentLanguage)
-    val hasEventLink = item.linkedEventId != null
+    val tapTarget = item.tapTarget
 
     Card(
         onClick = onClick,
@@ -336,28 +337,56 @@ private fun NotificationCard(
                     )
                 }
 
-                if (hasEventLink) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                when (tapTarget) {
+                    NotificationTapTarget.EVENT -> {
+                        Surface(
+                            shape = CircleShape,
+                            color = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Event,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = strings.notificationsOpenEventHint,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Event,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = strings.notificationsOpenEventHint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
+
+                    NotificationTapTarget.TRUST -> {
+                        Surface(
+                            shape = CircleShape,
+                            color = colorScheme.secondaryContainer,
+                            contentColor = colorScheme.onSecondaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountBalance,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = strings.notificationsOpenTrustHint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+
+                    NotificationTapTarget.NONE -> Unit
                 }
             }
         }

@@ -55,9 +55,32 @@ data class NotificationItem(
             null
         }
 
+    val tapTarget: NotificationTapTarget
+        get() = resolveNotificationTapTarget(linkType = linkType, linkId = linkId)
+
     companion object {
         const val LINK_TYPE_V3_EVENT = "v3_event"
+        const val LINK_TYPE_TRUST_PLEDGE = "trust_pledge"
+        const val LINK_TYPE_TRUST_AID = "trust_aid"
     }
+}
+
+enum class NotificationTapTarget {
+    EVENT,
+    TRUST,
+    NONE,
+}
+
+fun resolveNotificationTapTarget(
+    linkType: String?,
+    linkId: String?,
+): NotificationTapTarget = when (linkType?.trim()?.lowercase()) {
+    NotificationItem.LINK_TYPE_V3_EVENT ->
+        if (!linkId.isNullOrBlank()) NotificationTapTarget.EVENT else NotificationTapTarget.NONE
+    NotificationItem.LINK_TYPE_TRUST_PLEDGE,
+    NotificationItem.LINK_TYPE_TRUST_AID,
+    -> NotificationTapTarget.TRUST
+    else -> NotificationTapTarget.NONE
 }
 
 class NotificationsRepository(
