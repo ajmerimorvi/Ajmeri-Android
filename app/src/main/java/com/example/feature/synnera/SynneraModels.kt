@@ -7,6 +7,92 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.util.Locale
+
+const val SYNNERA_WEBSITE_ORIGIN = "https://www.synnera.com"
+const val SYNNERA_SITE_JSON_URL = "$SYNNERA_WEBSITE_ORIGIN/content/site.json"
+const val SYNNERA_DEFAULT_PHONE = "8866670222"
+const val SYNNERA_DEFAULT_WHATSAPP = "8866670222"
+const val SYNNERA_DEFAULT_WEBSITE = SYNNERA_WEBSITE_ORIGIN
+const val SYNNERA_FALLBACK_TAGLINE = "Let your Life Flow"
+const val SYNNERA_FALLBACK_PRIMARY_HEX = "#330066"
+const val SYNNERA_FALLBACK_GOLD_HEX = "#FFD700"
+
+private val SYNNERA_HEX_COLOR_STRICT_REGEX = Regex("^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
+
+/**
+ * Normalizes Gujarati spelling of the brand name across all Synnera text from both sources.
+ */
+fun normalizeSynneraBrandText(raw: String): String =
+    raw.replace("સિન્નેરા", "સિનેરા")
+
+fun normalizeSynneraBrandTextOrNull(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeSynneraBrandText)
+
+/**
+ * Accepts only https:// image URLs.
+ * Relative paths starting with "/" (and not "//") are prefixed with https://www.synnera.com.
+ * Any other scheme (http://, javascript:, data:, file:, protocol-relative "//") is rejected.
+ */
+fun resolveSynneraHttpsImageUrl(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (trimmed.any { it.isWhitespace() || it.isISOControl() }) return null
+    val candidate = when {
+        trimmed.startsWith("//") -> return null
+        trimmed.startsWith("/") -> "$SYNNERA_WEBSITE_ORIGIN$trimmed"
+        else -> trimmed
+    }
+    if (!candidate.startsWith("https://", ignoreCase = true)) return null
+    if (candidate.length <= "https://".length) return null
+    return candidate
+}
+
+/**
+ * Converts a product title to a URL slug: lowercased, "&" -> "and", non-alphanumerics -> "-".
+ */
+fun slugifySynneraProductTitle(title: String): String =
+    title.trim()
+        .lowercase(Locale.ROOT)
+        .replace("&", "and")
+        .replace(NON_ALNUM_REGEX, "-")
+        .trim('-')
+
+/**
+ * Builds the canonical product detail URL on synnera.com:
+ * - If pageUrl is present (relative "/" or https://), return it.
+ * - Otherwise build from slug (or slugified title).
+ * - Special case: slug "hotel-mattresses" -> https://www.synnera.com/hotel-mattresses.
+ */
+fun buildSynneraProductUrl(
+    pageUrl: String?,
+    slug: String? = null,
+    title: String? = null,
+): String? {
+    val resolvedPageUrl = resolveSynneraHttpsImageUrl(pageUrl)
+    if (resolvedPageUrl != null) return resolvedPageUrl
+
+    val effectiveSlug = slug?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let(::slugifySynneraProductTitle)
+        ?.takeIf { it.isNotEmpty() }
+        ?: title?.let(::slugifySynneraProductTitle)?.takeIf { it.isNotEmpty() }
+        ?: return null
+
+    return if (effectiveSlug == "hotel-mattresses") {
+        "$SYNNERA_WEBSITE_ORIGIN/hotel-mattresses"
+    } else {
+        "$SYNNERA_WEBSITE_ORIGIN/products/$effectiveSlug"
+    }
+}
+
+private fun validHexOrNull(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return trimmed.takeIf { SYNNERA_HEX_COLOR_STRICT_REGEX.matches(it) }
+}
+
+// ---------------------------------------------------------------------------
+// Existing Ad / Placement models (preserved for banner, sponsored card & admin)
+// ---------------------------------------------------------------------------
 
 @Serializable
 data class SynneraPlacement(
@@ -26,13 +112,13 @@ data class SynneraPlacement(
     @SerialName("settings") val settings: JsonElement? = null,
 ) {
     val safeHttpsImageUrl: String?
-        get() = imageUrl?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        get() = resolveSynneraHttpsImageUrl(imageUrl)
 
     val cleanTitle: String?
-        get() = title?.trim()?.takeIf { it.isNotEmpty() }
+        get() = normalizeSynneraBrandTextOrNull(title)
 
     val cleanBody: String?
-        get() = body?.trim()?.takeIf { it.isNotEmpty() }
+        get() = normalizeSynneraBrandTextOrNull(body)
 
     val hasRenderableContent: Boolean
         get() = cleanTitle != null || cleanBody != null || safeHttpsImageUrl != null
@@ -49,6 +135,10 @@ data class SynneraPlacement(
         ).joinToString(separator = "|")
 }
 
+// ---------------------------------------------------------------------------
+// Database RPC models (`synnera_get_public_brand_hub`)
+// ---------------------------------------------------------------------------
+
 @Serializable
 data class SynneraBrandInfo(
     @SerialName("name") val name: String? = null,
@@ -58,15 +148,15 @@ data class SynneraBrandInfo(
     @SerialName("gold_color") val goldColor: String? = null,
 ) {
     val resolvedName: String
-        get() = name?.trim()?.takeIf { it.isNotEmpty() } ?: "Synnera"
+        get() = normalizeSynneraBrandTextOrNull(name) ?: "Synnera"
 
     val resolvedTagline: String
-        get() = tagline?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_TAGLINE
+        get() = normalizeSynneraBrandTextOrNull(tagline) ?: DEFAULT_TAGLINE
 
     companion object {
-        const val DEFAULT_TAGLINE = "Let your Life Flow"
-        const val DEFAULT_PRIMARY_HEX = "#330066"
-        const val DEFAULT_GOLD_HEX = "#FFD700"
+        const val DEFAULT_TAGLINE = SYNNERA_FALLBACK_TAGLINE
+        const val DEFAULT_PRIMARY_HEX = SYNNERA_FALLBACK_PRIMARY_HEX
+        const val DEFAULT_GOLD_HEX = SYNNERA_FALLBACK_GOLD_HEX
     }
 }
 
@@ -92,17 +182,17 @@ data class SynneraBrandHubSection(
         get() = enabled != false
 
     val normalizedType: String
-        get() = (type ?: sectionType ?: key).orEmpty().trim().lowercase()
+        get() = (type ?: sectionType ?: key).orEmpty().trim().lowercase(Locale.ROOT)
 
     val resolvedTitle: String?
-        get() = title?.trim()?.takeIf { it.isNotEmpty() }
-            ?: (content as? JsonObject)?.stringField("title")
-            ?: (data as? JsonObject)?.stringField("title")
+        get() = normalizeSynneraBrandTextOrNull(title)
+            ?: normalizeSynneraBrandTextOrNull((content as? JsonObject)?.stringField("title"))
+            ?: normalizeSynneraBrandTextOrNull((data as? JsonObject)?.stringField("title"))
 
     val resolvedBody: String?
-        get() = body?.trim()?.takeIf { it.isNotEmpty() }
-            ?: (content as? JsonObject)?.stringField("body", "text", "description")
-            ?: (data as? JsonObject)?.stringField("body", "text", "description")
+        get() = normalizeSynneraBrandTextOrNull(body)
+            ?: normalizeSynneraBrandTextOrNull((content as? JsonObject)?.stringField("body", "text", "description"))
+            ?: normalizeSynneraBrandTextOrNull((data as? JsonObject)?.stringField("body", "text", "description"))
 
     fun resolvedItemObjects(): List<JsonObject> {
         if (!items.isNullOrEmpty()) return items
@@ -119,9 +209,9 @@ data class SynneraBrandHubSection(
             website = website?.trim()?.takeIf { it.isNotEmpty() } ?: obj?.stringField("website", "website_url"),
             whatsapp = whatsapp?.trim()?.takeIf { it.isNotEmpty() } ?: obj?.stringField("whatsapp", "whatsapp_url", "whatsapp_number"),
             phone = phone?.trim()?.takeIf { it.isNotEmpty() } ?: obj?.stringField("phone", "phone_number", "call"),
-            note = note?.trim()?.takeIf { it.isNotEmpty() }
-                ?: body?.trim()?.takeIf { it.isNotEmpty() }
-                ?: obj?.stringField("note", "body", "text"),
+            note = normalizeSynneraBrandTextOrNull(note)
+                ?: normalizeSynneraBrandTextOrNull(body)
+                ?: normalizeSynneraBrandTextOrNull(obj?.stringField("note", "body", "text")),
         )
     }
 
@@ -142,16 +232,129 @@ data class SynneraBrandHubResponse(
     @SerialName("sections") val sections: List<SynneraBrandHubSection>? = null,
 )
 
+// ---------------------------------------------------------------------------
+// Website JSON DTOs (`https://www.synnera.com/content/site.json`)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class SynneraSiteJson(
+    val home: SynneraSiteHome? = null,
+    val about: SynneraSiteAbout? = null,
+    val products: List<SynneraSiteProduct>? = null,
+    val manufacturing: SynneraSiteManufacturing? = null,
+    val capabilities: SynneraSiteCapabilities? = null,
+    val brand: SynneraSiteBrand? = null,
+)
+
+@Serializable
+data class SynneraSiteHome(
+    val headline: String? = null,
+    val subheadline: String? = null,
+    val body: String? = null,
+    val heroImage: String? = null,
+    val ctaPrimary: String? = null,
+)
+
+@Serializable
+data class SynneraSiteAbout(
+    val title: String? = null,
+    val body: String? = null,
+    val image: String? = null,
+)
+
+@Serializable
+data class SynneraSiteProduct(
+    val title: String? = null,
+    val slug: String? = null,
+    val category: String? = null,
+    val description: String? = null,
+    val image: String? = null,
+    val pageUrl: String? = null,
+    val features: List<String>? = null,
+)
+
+@Serializable
+data class SynneraSiteManufacturing(
+    val title: String? = null,
+    val body: String? = null,
+    val steps: List<SynneraSiteStep>? = null,
+)
+
+@Serializable
+data class SynneraSiteStep(
+    val title: String? = null,
+    val text: String? = null,
+)
+
+@Serializable
+data class SynneraSiteCapabilities(
+    val title: String? = null,
+    val body: String? = null,
+    val items: List<String>? = null,
+)
+
+@Serializable
+data class SynneraSiteBrand(
+    val name: String? = null,
+    val legalName: String? = null,
+    val tagline: String? = null,
+    val primaryColor: String? = null,
+    val phone: String? = null,
+    val whatsapp: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    val website: String? = null,
+)
+
+// ---------------------------------------------------------------------------
+// Merged Brand Hub Domain Models (exact section order:
+// hero, about, products, education, designs, offers, brochures, contact)
+// ---------------------------------------------------------------------------
+
+enum class SynneraHubSectionKind {
+    HERO,
+    ABOUT,
+    PRODUCTS,
+    EDUCATION,
+    DESIGNS,
+    OFFERS,
+    BROCHURES,
+    CONTACT,
+}
+
+data class SynneraHeroContent(
+    val headline: String,
+    val subheadline: String,
+    val body: String? = null,
+    val heroImageUrl: String? = null,
+    val ctaPrimary: String? = null,
+    val legalName: String? = null,
+)
+
+data class SynneraAboutContent(
+    val title: String? = null,
+    val body: String? = null,
+    val imageUrl: String? = null,
+) {
+    val hasContent: Boolean
+        get() = !body.isNullOrBlank() || !imageUrl.isNullOrBlank()
+}
+
 data class SynneraProductItem(
     val id: String? = null,
     val name: String? = null,
+    val slug: String? = null,
     val category: String? = null,
     val description: String? = null,
     val primaryImageUrl: String? = null,
     val productUrl: String? = null,
+    val features: List<String> = emptyList(),
 ) {
     val safeImageUrl: String?
-        get() = primaryImageUrl?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        get() = resolveSynneraHttpsImageUrl(primaryImageUrl)
+
+    val safeProductUrl: String?
+        get() = buildSynneraProductUrl(pageUrl = productUrl, slug = slug, title = name)
 }
 
 data class SynneraDesignItem(
@@ -161,7 +364,7 @@ data class SynneraDesignItem(
     val imageUrl: String? = null,
 ) {
     val safeImageUrl: String?
-        get() = imageUrl?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        get() = resolveSynneraHttpsImageUrl(imageUrl)
 }
 
 data class SynneraOfferItem(
@@ -176,7 +379,7 @@ data class SynneraOfferItem(
     val destinationValue: String? = null,
 ) {
     val safeImageUrl: String?
-        get() = imageUrl?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        get() = resolveSynneraHttpsImageUrl(imageUrl)
 }
 
 data class SynneraEducationItem(
@@ -184,6 +387,24 @@ data class SynneraEducationItem(
     val title: String? = null,
     val body: String? = null,
 )
+
+data class SynneraEducationContent(
+    val title: String? = null,
+    val manufacturingTitle: String? = null,
+    val manufacturingBody: String? = null,
+    val manufacturingSteps: List<SynneraEducationItem> = emptyList(),
+    val capabilitiesTitle: String? = null,
+    val capabilitiesBody: String? = null,
+    val capabilitiesItems: List<String> = emptyList(),
+    val dbItems: List<SynneraEducationItem> = emptyList(),
+) {
+    val hasContent: Boolean
+        get() = !manufacturingBody.isNullOrBlank() ||
+            manufacturingSteps.isNotEmpty() ||
+            !capabilitiesBody.isNullOrBlank() ||
+            capabilitiesItems.isNotEmpty() ||
+            dbItems.isNotEmpty()
+}
 
 data class SynneraBrochureItem(
     val id: String? = null,
@@ -193,11 +414,242 @@ data class SynneraBrochureItem(
 )
 
 data class SynneraContactInfo(
+    val title: String? = null,
     val website: String? = null,
     val whatsapp: String? = null,
     val phone: String? = null,
     val note: String? = null,
 )
+
+data class SynneraMergedBrandHub(
+    val brand: SynneraBrandInfo,
+    val hero: SynneraHeroContent,
+    val about: SynneraAboutContent? = null,
+    val productsTitle: String? = null,
+    val products: List<SynneraProductItem> = emptyList(),
+    val education: SynneraEducationContent? = null,
+    val designsTitle: String? = null,
+    val designs: List<SynneraDesignItem> = emptyList(),
+    val offersTitle: String? = null,
+    val offers: List<SynneraOfferItem> = emptyList(),
+    val brochuresTitle: String? = null,
+    val brochures: List<SynneraBrochureItem> = emptyList(),
+    val contact: SynneraContactInfo,
+    val usedWebsiteContent: Boolean,
+    val usedDatabaseContent: Boolean,
+    val sectionOrder: List<SynneraHubSectionKind>,
+)
+
+/**
+ * Pure merge function matching PWA V1.10.2 rules:
+ * - Returns null ONLY if both website JSON and database hub are unavailable.
+ * - Section order: hero, about, products, education, designs, offers, brochures, contact.
+ * - designs, offers, and brochures ALWAYS come strictly from the database (hidden if none).
+ * - If website JSON fails, falls back to database hub alone.
+ * - Applies brand-text normalizer ("સિન્નેરા" -> "સિનેરા") to ALL text from both sources.
+ * - Enforces HTTPS-only images (prefixing "/" paths with https://www.synnera.com).
+ * - Defaults: primary #330066, gold #FFD700, tagline "Let your Life Flow",
+ *   phone/WhatsApp 8866670222, website https://www.synnera.com.
+ */
+fun mergeSynneraBrandHub(
+    dbHub: SynneraBrandHubResponse?,
+    site: SynneraSiteJson?,
+): SynneraMergedBrandHub? {
+    if (dbHub == null && site == null) return null
+
+    val dbSections = dbHub?.sections.orEmpty().filter { it.isEnabled }
+    fun findDbSection(type: String): SynneraBrandHubSection? =
+        dbSections.firstOrNull { it.normalizedType == type }
+
+    val dbBrand = dbHub?.brand
+    val siteBrand = site?.brand
+
+    val mergedBrand = SynneraBrandInfo(
+        name = normalizeSynneraBrandTextOrNull(siteBrand?.name)
+            ?: normalizeSynneraBrandTextOrNull(dbBrand?.name)
+            ?: "Synnera",
+        legalName = normalizeSynneraBrandTextOrNull(siteBrand?.legalName)
+            ?: normalizeSynneraBrandTextOrNull(dbBrand?.legalName),
+        tagline = normalizeSynneraBrandTextOrNull(siteBrand?.tagline)
+            ?: normalizeSynneraBrandTextOrNull(dbBrand?.tagline)
+            ?: SYNNERA_FALLBACK_TAGLINE,
+        primaryColor = validHexOrNull(siteBrand?.primaryColor)
+            ?: validHexOrNull(dbBrand?.primaryColor)
+            ?: SYNNERA_FALLBACK_PRIMARY_HEX,
+        goldColor = validHexOrNull(dbBrand?.goldColor)
+            ?: SYNNERA_FALLBACK_GOLD_HEX,
+    )
+
+    // 1. Hero
+    val dbHero = findDbSection("hero")
+    val hero = SynneraHeroContent(
+        headline = normalizeSynneraBrandTextOrNull(site?.home?.headline)
+            ?: dbHero?.resolvedTitle
+            ?: mergedBrand.resolvedName,
+        subheadline = normalizeSynneraBrandTextOrNull(site?.home?.subheadline)
+            ?: normalizeSynneraBrandTextOrNull(dbHero?.subtitle)
+            ?: mergedBrand.resolvedTagline,
+        body = normalizeSynneraBrandTextOrNull(site?.home?.body)
+            ?: dbHero?.resolvedBody,
+        heroImageUrl = resolveSynneraHttpsImageUrl(site?.home?.heroImage),
+        ctaPrimary = normalizeSynneraBrandTextOrNull(site?.home?.ctaPrimary),
+        legalName = mergedBrand.legalName?.takeIf { !it.equals(mergedBrand.resolvedName, ignoreCase = true) },
+    )
+
+    // 2. About
+    val dbAbout = findDbSection("about")
+    val about = if (site?.about != null) {
+        SynneraAboutContent(
+            title = normalizeSynneraBrandTextOrNull(site.about.title) ?: dbAbout?.resolvedTitle,
+            body = normalizeSynneraBrandTextOrNull(site.about.body) ?: dbAbout?.resolvedBody,
+            imageUrl = resolveSynneraHttpsImageUrl(site.about.image),
+        ).takeIf { it.hasContent }
+    } else if (dbAbout != null) {
+        SynneraAboutContent(
+            title = dbAbout.resolvedTitle,
+            body = dbAbout.resolvedBody,
+        ).takeIf { it.hasContent }
+    } else {
+        null
+    }
+
+    // 3. Products
+    val dbProductsSection = findDbSection("products")
+    val siteProducts = site?.products.orEmpty()
+        .mapNotNull { p ->
+            val title = normalizeSynneraBrandTextOrNull(p.title)
+            val slug = p.slug?.trim()?.takeIf { it.isNotEmpty() }
+            val description = normalizeSynneraBrandTextOrNull(p.description)
+            val image = resolveSynneraHttpsImageUrl(p.image)
+            val features = p.features.orEmpty()
+                .mapNotNull(::normalizeSynneraBrandTextOrNull)
+            if (title == null && slug == null && description == null) {
+                null
+            } else {
+                SynneraProductItem(
+                    id = slug ?: title?.let(::slugifySynneraProductTitle),
+                    name = title,
+                    slug = slug,
+                    category = normalizeSynneraBrandTextOrNull(p.category),
+                    description = description,
+                    primaryImageUrl = image,
+                    productUrl = buildSynneraProductUrl(pageUrl = p.pageUrl, slug = slug, title = title),
+                    features = features,
+                )
+            }
+        }
+    val products = if (siteProducts.isNotEmpty()) {
+        siteProducts
+    } else {
+        dbProductsSection?.resolvedItemObjects()?.map { it.toProductItem() }.orEmpty()
+    }
+
+    // 4. Education (manufacturing steps + capabilities from website, fallback to DB education)
+    val dbEducationSection = findDbSection("education")
+    val mfgSteps = site?.manufacturing?.steps.orEmpty()
+        .mapIndexedNotNull { idx, step ->
+            val title = normalizeSynneraBrandTextOrNull(step.title)
+            val text = normalizeSynneraBrandTextOrNull(step.text)
+            if (title == null && text == null) null
+            else SynneraEducationItem(id = "mfg_$idx", title = title, body = text)
+        }
+    val capItems = site?.capabilities?.items.orEmpty()
+        .mapNotNull(::normalizeSynneraBrandTextOrNull)
+    val mfgTitle = normalizeSynneraBrandTextOrNull(site?.manufacturing?.title)
+    val mfgBody = normalizeSynneraBrandTextOrNull(site?.manufacturing?.body)
+    val capTitle = normalizeSynneraBrandTextOrNull(site?.capabilities?.title)
+    val capBody = normalizeSynneraBrandTextOrNull(site?.capabilities?.body)
+    val hasSiteEducation = mfgSteps.isNotEmpty() || mfgBody != null || capItems.isNotEmpty() || capBody != null
+
+    val dbEducationItems = dbEducationSection?.resolvedItemObjects()
+        ?.map { it.toEducationItem() }
+        ?.filter { it.title != null || it.body != null }
+        .orEmpty()
+
+    val education = SynneraEducationContent(
+        title = dbEducationSection?.resolvedTitle,
+        manufacturingTitle = if (mfgSteps.isNotEmpty() || mfgBody != null) mfgTitle else null,
+        manufacturingBody = mfgBody,
+        manufacturingSteps = mfgSteps,
+        capabilitiesTitle = if (capItems.isNotEmpty() || capBody != null) capTitle else null,
+        capabilitiesBody = capBody,
+        capabilitiesItems = capItems,
+        dbItems = if (hasSiteEducation) emptyList() else dbEducationItems,
+    ).takeIf { it.hasContent }
+
+    // 5. Designs — ALWAYS from database only
+    val dbDesignsSection = findDbSection("designs")
+    val designs = dbDesignsSection?.resolvedItemObjects()
+        ?.map { it.toDesignItem() }
+        .orEmpty()
+
+    // 6. Offers — ALWAYS from database only
+    val dbOffersSection = findDbSection("offers")
+    val offers = dbOffersSection?.resolvedItemObjects()
+        ?.map { it.toOfferItem() }
+        .orEmpty()
+
+    // 7. Brochures — ALWAYS from database only
+    val dbBrochuresSection = findDbSection("brochures")
+    val brochures = dbBrochuresSection?.resolvedItemObjects()
+        ?.map { it.toBrochureItem() }
+        ?.filter { it.title != null || it.description != null }
+        .orEmpty()
+
+    // 8. Contact (site defaults: phone/WhatsApp 8866670222, website https://www.synnera.com, note = address + email)
+    val dbContactSection = findDbSection("contact")
+    val dbContact = dbContactSection?.resolvedContact()
+    val siteNoteParts = listOfNotNull(
+        normalizeSynneraBrandTextOrNull(siteBrand?.address),
+        normalizeSynneraBrandTextOrNull(siteBrand?.email),
+    )
+    val contactNote = siteNoteParts.takeIf { it.isNotEmpty() }?.joinToString("\n")
+        ?: dbContact?.note
+
+    val contact = SynneraContactInfo(
+        title = dbContactSection?.resolvedTitle,
+        website = siteBrand?.website?.trim()?.takeIf { it.isNotEmpty() }
+            ?: dbContact?.website
+            ?: SYNNERA_DEFAULT_WEBSITE,
+        whatsapp = siteBrand?.whatsapp?.trim()?.takeIf { it.isNotEmpty() }
+            ?: dbContact?.whatsapp
+            ?: SYNNERA_DEFAULT_WHATSAPP,
+        phone = siteBrand?.phone?.trim()?.takeIf { it.isNotEmpty() }
+            ?: dbContact?.phone
+            ?: SYNNERA_DEFAULT_PHONE,
+        note = contactNote,
+    )
+
+    val sectionOrder = buildList {
+        add(SynneraHubSectionKind.HERO)
+        if (about != null) add(SynneraHubSectionKind.ABOUT)
+        if (products.isNotEmpty()) add(SynneraHubSectionKind.PRODUCTS)
+        if (education != null) add(SynneraHubSectionKind.EDUCATION)
+        if (designs.isNotEmpty()) add(SynneraHubSectionKind.DESIGNS)
+        if (offers.isNotEmpty()) add(SynneraHubSectionKind.OFFERS)
+        if (brochures.isNotEmpty()) add(SynneraHubSectionKind.BROCHURES)
+        add(SynneraHubSectionKind.CONTACT)
+    }
+
+    return SynneraMergedBrandHub(
+        brand = mergedBrand,
+        hero = hero,
+        about = about,
+        productsTitle = dbProductsSection?.resolvedTitle,
+        products = products,
+        education = education,
+        designsTitle = dbDesignsSection?.resolvedTitle,
+        designs = designs,
+        offersTitle = dbOffersSection?.resolvedTitle,
+        offers = offers,
+        brochuresTitle = dbBrochuresSection?.resolvedTitle,
+        brochures = brochures,
+        contact = contact,
+        usedWebsiteContent = site != null,
+        usedDatabaseContent = dbHub != null,
+        sectionOrder = sectionOrder,
+    )
+}
 
 internal fun JsonObject.stringField(vararg keys: String): String? {
     for (key in keys) {
@@ -209,43 +661,54 @@ internal fun JsonObject.stringField(vararg keys: String): String? {
     return null
 }
 
-internal fun JsonObject.toProductItem(): SynneraProductItem = SynneraProductItem(
-    id = stringField("id", "product_id"),
-    name = stringField("name", "title"),
-    category = stringField("category", "category_name"),
-    description = stringField("description", "summary", "body"),
-    primaryImageUrl = stringField("primary_image_url", "image_url"),
-    productUrl = stringField("product_url", "url", "website_url"),
-)
+internal fun JsonObject.toProductItem(): SynneraProductItem {
+    val name = normalizeSynneraBrandTextOrNull(stringField("name", "title"))
+    val slug = stringField("slug")
+    val rawUrl = stringField("product_url", "pageUrl", "url", "website_url")
+    val features = (this["features"] as? JsonArray)
+        ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        ?.mapNotNull(::normalizeSynneraBrandTextOrNull)
+        .orEmpty()
+    return SynneraProductItem(
+        id = stringField("id", "product_id"),
+        name = name,
+        slug = slug,
+        category = normalizeSynneraBrandTextOrNull(stringField("category", "category_name")),
+        description = normalizeSynneraBrandTextOrNull(stringField("description", "summary", "body")),
+        primaryImageUrl = resolveSynneraHttpsImageUrl(stringField("primary_image_url", "image_url", "image")),
+        productUrl = buildSynneraProductUrl(pageUrl = rawUrl, slug = slug, title = name),
+        features = features,
+    )
+}
 
 internal fun JsonObject.toDesignItem(): SynneraDesignItem = SynneraDesignItem(
     id = stringField("id", "design_id"),
-    title = stringField("title", "name"),
-    caption = stringField("caption", "description", "subtitle"),
-    imageUrl = stringField("image_url", "primary_image_url"),
+    title = normalizeSynneraBrandTextOrNull(stringField("title", "name")),
+    caption = normalizeSynneraBrandTextOrNull(stringField("caption", "description", "subtitle")),
+    imageUrl = resolveSynneraHttpsImageUrl(stringField("image_url", "primary_image_url")),
 )
 
 internal fun JsonObject.toOfferItem(): SynneraOfferItem = SynneraOfferItem(
     id = stringField("id", "offer_id"),
     campaignId = stringField("campaign_id"),
     advertisementId = stringField("advertisement_id"),
-    imageUrl = stringField("image_url", "primary_image_url"),
-    title = stringField("title", "name"),
-    body = stringField("body", "description"),
-    ctaLabel = stringField("cta_label"),
+    imageUrl = resolveSynneraHttpsImageUrl(stringField("image_url", "primary_image_url")),
+    title = normalizeSynneraBrandTextOrNull(stringField("title", "name")),
+    body = normalizeSynneraBrandTextOrNull(stringField("body", "description")),
+    ctaLabel = normalizeSynneraBrandTextOrNull(stringField("cta_label")),
     destinationType = stringField("destination_type"),
     destinationValue = stringField("destination_value"),
 )
 
 internal fun JsonObject.toEducationItem(): SynneraEducationItem = SynneraEducationItem(
     id = stringField("id"),
-    title = stringField("title", "name"),
-    body = stringField("body", "description", "content"),
+    title = normalizeSynneraBrandTextOrNull(stringField("title", "name")),
+    body = normalizeSynneraBrandTextOrNull(stringField("body", "description", "content", "text")),
 )
 
 internal fun JsonObject.toBrochureItem(): SynneraBrochureItem = SynneraBrochureItem(
     id = stringField("id", "brochure_id"),
-    title = stringField("title", "name"),
-    description = stringField("description", "body", "subtitle"),
+    title = normalizeSynneraBrandTextOrNull(stringField("title", "name")),
+    description = normalizeSynneraBrandTextOrNull(stringField("description", "body", "subtitle")),
     fileUrl = stringField("file_url", "url", "brochure_url"),
 )

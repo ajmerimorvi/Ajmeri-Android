@@ -6,6 +6,9 @@ import com.example.core.preferences.AppLanguage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -15,6 +18,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
+import java.net.HttpURLConnection
+import java.net.URL
 
 class SynneraRepository(
     private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
@@ -105,6 +110,39 @@ class SynneraRepository(
         }
     }
 
+    /**
+     * Fetches https://www.synnera.com/content/site.json with a 10-second timeout, no cache,
+     * fail-soft error handling, and lenient JSON decoding (ignoreUnknownKeys = true).
+     */
+    suspend fun fetchWebsiteContent(
+        url: String = SYNNERA_SITE_JSON_URL,
+    ): SynneraSiteJson? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            val targetUrl = URL(url)
+            if (!targetUrl.protocol.equals("https", ignoreCase = true)) return@withContext null
+            connection = (targetUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = WEBSITE_FETCH_TIMEOUT_MS
+                readTimeout = WEBSITE_FETCH_TIMEOUT_MS
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = connection.responseCode
+            if (code !in 200..299) return@withContext null
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            decodeSiteJson(body)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     private fun JsonObjectBuilder.putNullableString(key: String, value: String?) {
         if (value == null) {
             put(key, JsonNull)
@@ -122,9 +160,24 @@ class SynneraRepository(
         const val EVENT_CLICK = "click"
         const val EVENT_OUTBOUND_CLICK = "outbound_click"
 
+        const val WEBSITE_FETCH_TIMEOUT_MS = 10_000
+
         private const val RPC_GET_PUBLIC_PLACEMENT = "synnera_get_public_placement"
         private const val RPC_RECORD_CAMPAIGN_EVENT = "synnera_record_campaign_event"
         private const val RPC_GET_PUBLIC_BRAND_HUB = "synnera_get_public_brand_hub"
+
+        internal val websiteJson: Json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            coerceInputValues = true
+        }
+
+        internal fun decodeSiteJson(raw: String): SynneraSiteJson? {
+            if (raw.isBlank()) return null
+            return runCatching {
+                websiteJson.decodeFromString<SynneraSiteJson>(raw)
+            }.getOrNull()
+        }
 
         internal fun decodePlacement(element: JsonElement): SynneraPlacement? {
             val json = SupabaseClientProvider.appJson
@@ -141,7 +194,13 @@ class SynneraRepository(
                 json.decodeFromJsonElement<SynneraPlacement>(obj)
             }.getOrNull() ?: return null
 
-            return decoded.takeIf { it.hasRenderableContent }
+            val normalized = decoded.copy(
+                title = normalizeSynneraBrandTextOrNull(decoded.title),
+                body = normalizeSynneraBrandTextOrNull(decoded.body),
+                ctaLabel = normalizeSynneraBrandTextOrNull(decoded.ctaLabel),
+                imageAlt = normalizeSynneraBrandTextOrNull(decoded.imageAlt),
+            )
+            return normalized.takeIf { it.hasRenderableContent }
         }
 
         internal fun decodeBrandHub(element: JsonElement): SynneraBrandHubResponse? {

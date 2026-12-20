@@ -29,15 +29,17 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.PrecisionManufacturing
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -55,16 +57,19 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -78,7 +83,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
+import com.example.core.ui.AjmeriCardDefaults
+import com.example.core.ui.FullScreenImageViewer
 import com.example.ui.theme.LocalAjmeriExtendedColors
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 
@@ -107,6 +115,7 @@ private data class SynneraAccentPalette(
     val brandPrimary: Color,
     val brandGold: Color,
     val onBrandPrimary: Color,
+    val onBrandGold: Color,
     val taglineOnBrandPrimary: Color,
     val sectionAccentBar: Color,
     val accentForSurface: Color,
@@ -134,6 +143,9 @@ private fun rememberSynneraAccentPalette(brand: SynneraBrandInfo?): SynneraAccen
     val onBrandPrimary = remember(brandPrimary) {
         accessibleOnAccentColor(brandPrimary)
     }
+    val onBrandGold = remember(brandGold) {
+        accessibleOnAccentColor(brandGold)
+    }
     val taglineOnBrandPrimary = remember(brandGold, brandPrimary, onBrandPrimary) {
         accessibleAccentOnSurface(
             accent = brandGold,
@@ -151,8 +163,6 @@ private fun rememberSynneraAccentPalette(brand: SynneraBrandInfo?): SynneraAccen
             minContrast = 3.5f,
         )
     }
-    val chipContent = colorScheme.onSecondaryContainer
-    val chipContainer = colorScheme.secondaryContainer
     val sectionAccentBar = remember(brandGold, colorScheme.background, colorScheme.primary) {
         accessibleAccentOnSurface(
             accent = brandGold,
@@ -166,11 +176,12 @@ private fun rememberSynneraAccentPalette(brand: SynneraBrandInfo?): SynneraAccen
         brandPrimary = brandPrimary,
         brandGold = brandGold,
         onBrandPrimary = onBrandPrimary,
+        onBrandGold = onBrandGold,
         taglineOnBrandPrimary = taglineOnBrandPrimary,
         sectionAccentBar = sectionAccentBar,
         accentForSurface = accentForSurface,
-        chipContainer = chipContainer,
-        chipContent = chipContent,
+        chipContainer = colorScheme.secondaryContainer,
+        chipContent = colorScheme.onSecondaryContainer,
     )
 }
 
@@ -183,16 +194,28 @@ fun SynneraBrandHubScreen(
     showBackButton: Boolean = true,
     viewModel: SynneraBrandHubViewModel = viewModel(),
 ) {
-    BackHandler(enabled = showBackButton, onBack = onBackClick)
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val accent = rememberSynneraAccentPalette(uiState.hub?.brand)
+    var selectedProduct by remember { mutableStateOf<SynneraProductItem?>(null) }
 
     LaunchedEffect(currentLanguage) {
         viewModel.ensureLoaded(currentLanguage)
     }
+
+    val activeProduct = selectedProduct
+    if (activeProduct != null) {
+        SynneraProductDetailScreen(
+            product = activeProduct,
+            accent = accent,
+            onBackClick = { selectedProduct = null },
+            modifier = modifier,
+        )
+        return
+    }
+
+    BackHandler(enabled = showBackButton, onBack = onBackClick)
 
     Scaffold(
         modifier = modifier
@@ -273,7 +296,7 @@ fun SynneraBrandHubScreen(
                     BrandHubLoadedContent(
                         hub = hub,
                         accent = accent,
-                        currentLanguage = currentLanguage,
+                        onProductClick = { selectedProduct = it },
                         onOfferTap = { offer, dest ->
                             viewModel.recordOfferTap(
                                 offer = offer,
@@ -283,6 +306,246 @@ fun SynneraBrandHubScreen(
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SynneraProductDetailScreen(
+    product: SynneraProductItem,
+    accent: SynneraAccentPalette,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBackClick)
+
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val imageUrl = product.safeImageUrl
+    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
+    var viewerUrl by remember(imageUrl) { mutableStateOf<String?>(null) }
+
+    val websiteDestination = remember(product.safeProductUrl) {
+        resolveSynneraDestination("website", product.safeProductUrl)
+    }
+
+    viewerUrl?.let { url ->
+        FullScreenImageViewer(
+            imageUrl = url,
+            title = product.name,
+            onDismiss = { viewerUrl = null },
+        )
+    }
+
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_synnera_product_detail"),
+        containerColor = colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = product.name ?: strings.synneraSectionProducts,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.testTag("synnera_product_detail_back"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = strings.synneraProductAllProducts,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colorScheme.background,
+                    titleContentColor = colorScheme.onBackground,
+                    navigationIconContentColor = colorScheme.onBackground,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (imageUrl != null && !imageFailed) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable(role = Role.Image) { viewerUrl = imageUrl }
+                            .testTag("synnera_product_detail_image"),
+                        shape = RoundedCornerShape(22.dp),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                    ) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(imageUrl)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = product.name ?: strings.synneraSectionProducts,
+                            contentScale = ContentScale.Fit,
+                            onError = { imageFailed = true },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp),
+                        )
+                    }
+                }
+
+                product.category?.let { category ->
+                    Surface(
+                        shape = CircleShape,
+                        color = accent.chipContainer,
+                        contentColor = accent.chipContent,
+                        modifier = Modifier.testTag("synnera_product_detail_category"),
+                    ) {
+                        Text(
+                            text = category,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+
+                product.name?.let { name ->
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colorScheme.onBackground,
+                        modifier = Modifier.testTag("synnera_product_detail_name"),
+                    )
+                }
+
+                product.description?.let { description ->
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("synnera_product_detail_description"),
+                    )
+                }
+
+                if (product.features.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("synnera_product_detail_features"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = strings.synneraProductFeaturesTitle,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colorScheme.onSurface,
+                            )
+                            product.features.forEach { feature ->
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = accent.accentForSurface,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(18.dp),
+                                    )
+                                    Text(
+                                        text = feature,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (websiteDestination !is ResolvedSynneraDestination.None) {
+                        Button(
+                            onClick = {
+                                executeSynneraDestination(
+                                    context = context,
+                                    destination = websiteDestination,
+                                    onOpenBrandHub = {},
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accent.brandPrimary,
+                                contentColor = accent.onBrandPrimary,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("synnera_product_detail_website_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.synneraProductMoreOnWebsite)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onBackClick,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("synnera_product_detail_all_products_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.synneraProductAllProducts)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -350,14 +613,16 @@ private fun BrandHubUnavailableView(
 
 @Composable
 private fun BrandHubLoadedContent(
-    hub: SynneraBrandHubResponse,
+    hub: SynneraMergedBrandHub,
     accent: SynneraAccentPalette,
-    currentLanguage: AppLanguage,
+    onProductClick: (SynneraProductItem) -> Unit,
     onOfferTap: (SynneraOfferItem, ResolvedSynneraDestination) -> Unit,
 ) {
-    val sections = remember(hub.sections) {
-        hub.sections.orEmpty().filter { it.isEnabled }
-    }
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var productsOffsetY by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -367,31 +632,93 @@ private fun BrandHubLoadedContent(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            // Brand Hero Header
-            BrandHubHeaderCard(
-                brand = hub.brand,
-                accent = accent,
-            )
+            // Canonical section order: hero, about, products, education, designs, offers, brochures, contact
+            hub.sectionOrder.forEach { sectionKind ->
+                when (sectionKind) {
+                    SynneraHubSectionKind.HERO -> {
+                        BrandHubHeroCard(
+                            hero = hub.hero,
+                            accent = accent,
+                            onCtaClick = {
+                                if (hub.products.isNotEmpty() && productsOffsetY > 0) {
+                                    scope.launch { scrollState.animateScrollTo(productsOffsetY) }
+                                } else {
+                                    val websiteDest = resolveSynneraDestination("website", hub.contact.website)
+                                    executeSynneraDestination(context, websiteDest) {}
+                                }
+                            },
+                        )
+                    }
 
-            // Render enabled sections in exact returned order
-            sections.forEach { section ->
-                when (section.normalizedType) {
-                    "about" -> BrandHubAboutSection(section = section, accent = accent)
-                    "products" -> BrandHubProductsSection(section = section, accent = accent)
-                    "designs" -> BrandHubDesignsSection(section = section, accent = accent)
-                    "offers" -> BrandHubOffersSection(
-                        section = section,
-                        accent = accent,
-                        onOfferTap = onOfferTap,
-                    )
-                    "education" -> BrandHubEducationSection(section = section, accent = accent)
-                    "brochures" -> BrandHubBrochuresSection(section = section, accent = accent)
-                    "contact" -> BrandHubContactSection(section = section, accent = accent)
+                    SynneraHubSectionKind.ABOUT -> {
+                        hub.about?.let { about ->
+                            BrandHubAboutSection(
+                                about = about,
+                                fallbackTitle = strings.synneraSectionAbout,
+                                accent = accent,
+                            )
+                        }
+                    }
+
+                    SynneraHubSectionKind.PRODUCTS -> {
+                        BrandHubProductsSection(
+                            title = hub.productsTitle ?: strings.synneraSectionProducts,
+                            products = hub.products,
+                            accent = accent,
+                            onProductClick = onProductClick,
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                productsOffsetY = coords.positionInParent().y.toInt()
+                            },
+                        )
+                    }
+
+                    SynneraHubSectionKind.EDUCATION -> {
+                        hub.education?.let { education ->
+                            BrandHubEducationSection(
+                                title = education.title ?: strings.synneraSectionEducation,
+                                education = education,
+                                accent = accent,
+                            )
+                        }
+                    }
+
+                    SynneraHubSectionKind.DESIGNS -> {
+                        BrandHubDesignsSection(
+                            title = hub.designsTitle ?: strings.synneraSectionDesigns,
+                            designs = hub.designs,
+                            accent = accent,
+                        )
+                    }
+
+                    SynneraHubSectionKind.OFFERS -> {
+                        BrandHubOffersSection(
+                            title = hub.offersTitle ?: strings.synneraSectionOffers,
+                            offers = hub.offers,
+                            accent = accent,
+                            onOfferTap = onOfferTap,
+                        )
+                    }
+
+                    SynneraHubSectionKind.BROCHURES -> {
+                        BrandHubBrochuresSection(
+                            title = hub.brochuresTitle ?: strings.synneraSectionBrochures,
+                            brochures = hub.brochures,
+                            accent = accent,
+                        )
+                    }
+
+                    SynneraHubSectionKind.CONTACT -> {
+                        BrandHubContactSection(
+                            title = hub.contact.title ?: strings.synneraSectionContact,
+                            contact = hub.contact,
+                            accent = accent,
+                        )
+                    }
                 }
             }
 
@@ -401,13 +728,14 @@ private fun BrandHubLoadedContent(
 }
 
 @Composable
-private fun BrandHubHeaderCard(
-    brand: SynneraBrandInfo?,
+private fun BrandHubHeroCard(
+    hero: SynneraHeroContent,
     accent: SynneraAccentPalette,
+    onCtaClick: () -> Unit,
 ) {
-    val title = brand?.resolvedName ?: "Synnera"
-    val tagline = brand?.resolvedTagline ?: SynneraBrandInfo.DEFAULT_TAGLINE
-    val legalName = brand?.legalName?.trim()?.takeIf { it.isNotEmpty() && !it.equals(title, ignoreCase = true) }
+    val context = LocalContext.current
+    val heroImageUrl = hero.heroImageUrl
+    var imageFailed by remember(heroImageUrl) { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
@@ -417,13 +745,31 @@ private fun BrandHubHeaderCard(
         color = accent.brandPrimary,
         border = BorderStroke(1.5.dp, accent.brandGold),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(accent.brandPrimary)
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (heroImageUrl != null && !imageFailed) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(heroImageUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = hero.headline,
+                    contentScale = ContentScale.Crop,
+                    onError = { imageFailed = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .clip(RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp))
+                        .testTag("brand_hub_hero_image"),
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(accent.brandPrimary)
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Box(
                     modifier = Modifier
                         .width(44.dp)
@@ -432,21 +778,54 @@ private fun BrandHubHeaderCard(
                         .background(accent.brandGold),
                 )
                 Text(
-                    text = title,
+                    text = hero.headline,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = accent.onBrandPrimary,
+                    modifier = Modifier.testTag("brand_hub_hero_headline"),
                 )
                 Text(
-                    text = tagline,
+                    text = hero.subheadline,
                     style = MaterialTheme.typography.titleMedium,
                     color = accent.taglineOnBrandPrimary,
                 )
-                if (legalName != null) {
+                if (!hero.body.isNullOrBlank()) {
                     Text(
-                        text = legalName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = accent.onBrandPrimary,
+                        text = hero.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accent.onBrandPrimary.copy(alpha = 0.90f),
                     )
+                }
+                if (!hero.legalName.isNullOrBlank()) {
+                    Text(
+                        text = hero.legalName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accent.onBrandPrimary.copy(alpha = 0.78f),
+                    )
+                }
+                if (!hero.ctaPrimary.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = onCtaClick,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent.brandGold,
+                            contentColor = accent.onBrandGold,
+                        ),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("brand_hub_hero_cta"),
+                    ) {
+                        Text(
+                            text = hero.ctaPrimary,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -479,13 +858,14 @@ private fun BrandHubSectionHeader(
 
 @Composable
 private fun BrandHubAboutSection(
-    section: SynneraBrandHubSection,
+    about: SynneraAboutContent,
+    fallbackTitle: String,
     accent: SynneraAccentPalette,
 ) {
-    val title = section.resolvedTitle
-    val body = section.resolvedBody
-    if (title == null && body == null) return
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val imageUrl = about.imageUrl
+    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -493,20 +873,37 @@ private fun BrandHubAboutSection(
             .testTag("brand_hub_section_about"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BrandHubSectionHeader(title = title, accent = accent)
-        if (body != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant),
-            ) {
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colorScheme.onSurface,
-                    modifier = Modifier.padding(18.dp),
-                )
+        BrandHubSectionHeader(title = about.title ?: fallbackTitle, accent = accent)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (imageUrl != null && !imageFailed) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(imageUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = about.title ?: fallbackTitle,
+                        contentScale = ContentScale.Crop,
+                        onError = { imageFailed = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)),
+                    )
+                }
+                if (!about.body.isNullOrBlank()) {
+                    Text(
+                        text = about.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
             }
         }
     }
@@ -514,22 +911,22 @@ private fun BrandHubAboutSection(
 
 @Composable
 private fun BrandHubProductsSection(
-    section: SynneraBrandHubSection,
+    title: String,
+    products: List<SynneraProductItem>,
     accent: SynneraAccentPalette,
+    onProductClick: (SynneraProductItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val items = remember(section) {
-        section.resolvedItemObjects().map { it.toProductItem() }
-    }
-    if (items.isEmpty()) return
+    if (products.isEmpty()) return
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("brand_hub_section_products"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
-        items.chunked(2).forEach { rowItems ->
+        BrandHubSectionHeader(title = title, accent = accent)
+        products.chunked(2).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -538,6 +935,7 @@ private fun BrandHubProductsSection(
                     BrandHubProductCard(
                         product = product,
                         accent = accent,
+                        onClick = { onProductClick(product) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -553,6 +951,7 @@ private fun BrandHubProductsSection(
 private fun BrandHubProductCard(
     product: SynneraProductItem,
     accent: SynneraAccentPalette,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -561,16 +960,13 @@ private fun BrandHubProductCard(
     val imageUrl = product.safeImageUrl
     var imageFailed by remember(imageUrl) { mutableStateOf(false) }
 
-    val destination = remember(product.productUrl) {
-        resolveSynneraDestination("website", product.productUrl)
-    }
-
     Card(
-        modifier = modifier,
+        onClick = onClick,
+        modifier = modifier.testTag("brand_hub_product_card_${product.slug ?: product.id ?: "item"}"),
         shape = RoundedCornerShape(18.dp),
-        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
-        border = com.example.core.ui.AjmeriCardDefaults.border(),
-        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
+        colors = AjmeriCardDefaults.colors(),
+        border = AjmeriCardDefaults.border(),
+        elevation = AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -631,29 +1027,227 @@ private fun BrandHubProductCard(
                     )
                 }
 
-                if (destination !is ResolvedSynneraDestination.None) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(
-                        onClick = {
-                            executeSynneraDestination(
-                                context = context,
-                                destination = destination,
-                                onOpenBrandHub = {},
-                            )
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accent.brandPrimary,
-                            contentColor = accent.onBrandPrimary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp),
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onClick,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent.brandPrimary,
+                        contentColor = accent.onBrandPrimary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Text(
+                        text = strings.synneraDetails,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandHubEducationSection(
+    title: String,
+    education: SynneraEducationContent,
+    accent: SynneraAccentPalette,
+) {
+    if (!education.hasContent) return
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("brand_hub_section_education"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BrandHubSectionHeader(title = title, accent = accent)
+
+        // Website Manufacturing steps
+        if (education.manufacturingSteps.isNotEmpty() || !education.manufacturingBody.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PrecisionManufacturing,
+                            contentDescription = null,
+                            tint = accent.accentForSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
                         Text(
-                            text = strings.synneraDetails,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
+                            text = education.manufacturingTitle ?: strings.synneraEducationManufacturingFallback,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                    education.manufacturingBody?.let { body ->
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    education.manufacturingSteps.forEachIndexed { index, step ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = accent.brandPrimary,
+                                contentColor = accent.onBrandPrimary,
+                                modifier = Modifier.size(26.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                step.title?.let { stepTitle ->
+                                    Text(
+                                        text = stepTitle,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colorScheme.onSurface,
+                                    )
+                                }
+                                step.body?.let { stepText ->
+                                    Text(
+                                        text = stepText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Website Capabilities items
+        if (education.capabilitiesItems.isNotEmpty() || !education.capabilitiesBody.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Verified,
+                            contentDescription = null,
+                            tint = accent.accentForSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = education.capabilitiesTitle ?: strings.synneraEducationCapabilitiesFallback,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                    education.capabilitiesBody?.let { body ->
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    education.capabilitiesItems.forEach { item ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = accent.accentForSurface,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(18.dp),
+                            )
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Database education items fallback (shown when website has no manufacturing/capabilities)
+        education.dbItems.forEach { item ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item.title?.let { itemTitle ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.School,
+                                contentDescription = null,
+                                tint = accent.accentForSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = itemTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    item.body?.let { body ->
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -664,13 +1258,11 @@ private fun BrandHubProductCard(
 
 @Composable
 private fun BrandHubDesignsSection(
-    section: SynneraBrandHubSection,
+    title: String,
+    designs: List<SynneraDesignItem>,
     accent: SynneraAccentPalette,
 ) {
-    val items = remember(section) {
-        section.resolvedItemObjects().map { it.toDesignItem() }
-    }
-    if (items.isEmpty()) return
+    if (designs.isEmpty()) return
 
     Column(
         modifier = Modifier
@@ -678,8 +1270,8 @@ private fun BrandHubDesignsSection(
             .testTag("brand_hub_section_designs"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
-        items.chunked(2).forEach { rowItems ->
+        BrandHubSectionHeader(title = title, accent = accent)
+        designs.chunked(2).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -711,9 +1303,9 @@ private fun BrandHubDesignCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
-        border = com.example.core.ui.AjmeriCardDefaults.border(),
-        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
+        colors = AjmeriCardDefaults.colors(),
+        border = AjmeriCardDefaults.border(),
+        elevation = AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -765,14 +1357,12 @@ private fun BrandHubDesignCard(
 
 @Composable
 private fun BrandHubOffersSection(
-    section: SynneraBrandHubSection,
+    title: String,
+    offers: List<SynneraOfferItem>,
     accent: SynneraAccentPalette,
     onOfferTap: (SynneraOfferItem, ResolvedSynneraDestination) -> Unit,
 ) {
-    val items = remember(section) {
-        section.resolvedItemObjects().map { it.toOfferItem() }
-    }
-    if (items.isEmpty()) return
+    if (offers.isEmpty()) return
 
     Column(
         modifier = Modifier
@@ -780,8 +1370,8 @@ private fun BrandHubOffersSection(
             .testTag("brand_hub_section_offers"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
-        items.forEach { offer ->
+        BrandHubSectionHeader(title = title, accent = accent)
+        offers.forEach { offer ->
             BrandHubOfferCard(
                 offer = offer,
                 accent = accent,
@@ -813,9 +1403,9 @@ private fun BrandHubOfferCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = com.example.core.ui.AjmeriCardDefaults.colors(),
-        border = com.example.core.ui.AjmeriCardDefaults.border(),
-        elevation = com.example.core.ui.AjmeriCardDefaults.elevation(),
+        colors = AjmeriCardDefaults.colors(),
+        border = AjmeriCardDefaults.border(),
+        elevation = AjmeriCardDefaults.elevation(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (imageUrl != null && !imageFailed) {
@@ -894,78 +1484,12 @@ private fun BrandHubOfferCard(
 }
 
 @Composable
-private fun BrandHubEducationSection(
-    section: SynneraBrandHubSection,
-    accent: SynneraAccentPalette,
-) {
-    val items = remember(section) {
-        section.resolvedItemObjects().map { it.toEducationItem() }
-            .filter { it.title != null || it.body != null }
-    }
-    if (items.isEmpty()) return
-    val colorScheme = MaterialTheme.colorScheme
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("brand_hub_section_education"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
-        items.forEach { item ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item.title?.let { title ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.School,
-                                contentDescription = null,
-                                tint = accent.accentForSurface,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = colorScheme.onSurface,
-                            )
-                        }
-                    }
-                    item.body?.let { body ->
-                        Text(
-                            text = body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun BrandHubBrochuresSection(
-    section: SynneraBrandHubSection,
+    title: String,
+    brochures: List<SynneraBrochureItem>,
     accent: SynneraAccentPalette,
 ) {
-    val items = remember(section) {
-        section.resolvedItemObjects().map { it.toBrochureItem() }
-            .filter { it.title != null || it.description != null }
-    }
-    if (items.isEmpty()) return
+    if (brochures.isEmpty()) return
 
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
@@ -977,7 +1501,7 @@ private fun BrandHubBrochuresSection(
             .testTag("brand_hub_section_brochures"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
+        BrandHubSectionHeader(title = title, accent = accent)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -985,7 +1509,7 @@ private fun BrandHubBrochuresSection(
             border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                items.forEachIndexed { index, brochure ->
+                brochures.forEachIndexed { index, brochure ->
                     val destination = remember(brochure.fileUrl) {
                         resolveSynneraDestination("brochure", brochure.fileUrl)
                     }
@@ -1030,9 +1554,9 @@ private fun BrandHubBrochuresSection(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            brochure.title?.let { title ->
+                            brochure.title?.let { brochureTitle ->
                                 Text(
-                                    text = title,
+                                    text = brochureTitle,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = colorScheme.onSurface,
                                     maxLines = 2,
@@ -1060,7 +1584,7 @@ private fun BrandHubBrochuresSection(
                         }
                     }
 
-                    if (index < items.lastIndex) {
+                    if (index < brochures.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
                             color = colorScheme.outlineVariant,
@@ -1075,10 +1599,10 @@ private fun BrandHubBrochuresSection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrandHubContactSection(
-    section: SynneraBrandHubSection,
+    title: String,
+    contact: SynneraContactInfo,
     accent: SynneraAccentPalette,
 ) {
-    val contact = remember(section) { section.resolvedContact() }
     val websiteDest = remember(contact.website) {
         resolveSynneraDestination("website", contact.website)
     }
@@ -1106,7 +1630,7 @@ private fun BrandHubContactSection(
             .testTag("brand_hub_section_contact"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHubSectionHeader(title = section.resolvedTitle, accent = accent)
+        BrandHubSectionHeader(title = title, accent = accent)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),

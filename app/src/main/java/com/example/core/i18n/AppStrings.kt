@@ -1792,6 +1792,19 @@ interface AppStrings {
     val sharedLinkUnavailable: String
     val imageViewerCloseCd: String
     val imageViewerTitle: String
+    // Step 3 Synnera native hub UI labels
+    val synneraSectionAbout: String
+    val synneraSectionProducts: String
+    val synneraSectionEducation: String
+    val synneraSectionDesigns: String
+    val synneraSectionOffers: String
+    val synneraSectionBrochures: String
+    val synneraSectionContact: String
+    val synneraProductAllProducts: String
+    val synneraProductMoreOnWebsite: String
+    val synneraProductFeaturesTitle: String
+    val synneraEducationManufacturingFallback: String
+    val synneraEducationCapabilitiesFallback: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -3570,6 +3583,19 @@ object GujaratiStrings : AppStrings {
     override val sharedLinkUnavailable = "આ શેર કરેલી લિંક ઉપલબ્ધ નથી."
     override val imageViewerCloseCd = "છબી બંધ કરો"
     override val imageViewerTitle = "છબી"
+    // Step 3 Synnera native hub UI labels
+    override val synneraSectionAbout = "અમારા વિશે"
+    override val synneraSectionProducts = "પ્રોડક્ટ્સ"
+    override val synneraSectionEducation = "ઉત્પાદન અને ક્ષમતા"
+    override val synneraSectionDesigns = "ડિઝાઇન્સ"
+    override val synneraSectionOffers = "ઓફર્સ"
+    override val synneraSectionBrochures = "બ્રોશર્સ"
+    override val synneraSectionContact = "સંપર્ક"
+    override val synneraProductAllProducts = "બધી પ્રોડક્ટ્સ"
+    override val synneraProductMoreOnWebsite = "સિનેરા વેબસાઇટ પર વધુ જુઓ"
+    override val synneraProductFeaturesTitle = "મુખ્ય વિશેષતાઓ"
+    override val synneraEducationManufacturingFallback = "ઉત્પાદન પ્રક્રિયા"
+    override val synneraEducationCapabilitiesFallback = "અમારી ક્ષમતાઓ"
 }
 
 object EnglishStrings : AppStrings {
@@ -5342,6 +5368,19 @@ object EnglishStrings : AppStrings {
     override val sharedLinkUnavailable = "This shared link is unavailable"
     override val imageViewerCloseCd = "Close image"
     override val imageViewerTitle = "Photo"
+    // Step 3 Synnera native hub UI labels
+    override val synneraSectionAbout = "About"
+    override val synneraSectionProducts = "Products"
+    override val synneraSectionEducation = "Manufacturing & Capabilities"
+    override val synneraSectionDesigns = "Designs"
+    override val synneraSectionOffers = "Offers"
+    override val synneraSectionBrochures = "Brochures"
+    override val synneraSectionContact = "Contact"
+    override val synneraProductAllProducts = "All products"
+    override val synneraProductMoreOnWebsite = "More on Synnera website"
+    override val synneraProductFeaturesTitle = "Features"
+    override val synneraEducationManufacturingFallback = "Manufacturing"
+    override val synneraEducationCapabilitiesFallback = "Capabilities"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

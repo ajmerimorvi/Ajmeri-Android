@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.preferences.AppLanguage
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,7 +115,7 @@ class SynneraPlacementViewModel(
 data class SynneraBrandHubUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
-    val hub: SynneraBrandHubResponse? = null,
+    val hub: SynneraMergedBrandHub? = null,
     val isUnavailable: Boolean = false,
 )
 
@@ -151,14 +152,21 @@ class SynneraBrandHubViewModel(
                 )
             }
 
-            val result = repository.getPublicBrandHub(language)
+            // Fetch website JSON and database hub concurrently; either may fail soft.
+            val dbDeferred = async { repository.getPublicBrandHub(language) }
+            val siteDeferred = async { repository.fetchWebsiteContent() }
+
+            val dbHub = dbDeferred.await()
+            val site = siteDeferred.await()
             if (seq != requestSeq) return@launch
 
-            if (result != null) {
+            val merged = mergeSynneraBrandHub(dbHub = dbHub, site = site)
+
+            if (merged != null) {
                 _uiState.value = SynneraBrandHubUiState(
                     isLoading = false,
                     isRefreshing = false,
-                    hub = result,
+                    hub = merged,
                     isUnavailable = false,
                 )
             } else {
