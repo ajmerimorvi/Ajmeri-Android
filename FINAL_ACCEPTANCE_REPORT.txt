@@ -1,0 +1,172 @@
+AJMERI COMMUNITY ANDROID APP - FINAL ACCEPTANCE PASS REPORT
+Date: 2026-12-20
+Scope: Read-only final acceptance audit + build/deliver APK (no features added, no code modified)
+
+========================================================================
+ACCEPTANCE CHECKLIST
+========================================================================
+
+1. Gujarati default and persisted language; every new string in both languages
+   Status: PASS
+   - Default language is AppLanguage.GUJARATI with DataStore persistence
+     (core/preferences/LanguagePreferences.kt:19,38-42,56).
+   - AppStrings.kt parity: 2,084 properties in GujaratiStrings and 2,084 in
+     EnglishStrings, 0 missing, 0 empty (roleLabel at line 2178 is a shared
+     interface default method).
+
+2. Role-based tabs (Visitor / Member / Sub-Admin / Super Admin)
+   Status: PARTIAL / FAIL (literal 3-tab wording)
+   - Member: Directory, Business, Chat, Synnera, More
+     (ui/navigation/AjmeriDestination.kt:104-110).
+   - Sub-Admin / Super Admin: Directory, Business, Chat, Dashboard, More
+     (ui/navigation/AjmeriDestination.kt:94-102).
+   - Visitor: currently 4 tabs - Directory, Business, Synnera, More
+     (ui/navigation/AjmeriDestination.kt:112-117), matching Step 2 / PWA V1.10.2
+     so guests can access Sign In and the language toggle in More.
+
+3. Back closes overlays first; Back at Directory exits
+   Status: PASS
+   - BackHandler is wired on all secondary screens, dialogs, and sheets:
+     LoginScreen.kt:89, FamilyProfileScreen.kt:117, PersonProfileScreen.kt:95,
+     BusinessDetailScreen.kt:130, BusinessFormScreen.kt:91,
+     MyBusinessesScreen.kt:139, EventDetailScreen.kt:102, EventFormScreen.kt:114,
+     EventsScreen.kt:197, InvitationCardSheet.kt:179, ChatScreen.kt:161,177,
+     ChatSheets.kt:93,245,539, MoreScreen.kt:234, AccountScreen.kt:110,
+     ChangePasswordScreen.kt:67, NotificationsScreen.kt:75, TrustScreen.kt:99,
+     TrustDonationReceiptScreen.kt:104, SynneraBrandHubScreen.kt:218,322,
+     SynneraAdminScreen.kt:101, and Admin screens.
+   - DirectoryScreen.kt uses ModalBottomSheet / dialogs and defines no root
+     BackHandler, so Back at Directory exits cleanly.
+
+4. Login (Person ID, mobile, email), forgot/change password, 5-minute re-verify,
+   session-ended banner
+   Status: PASS
+   - Member login via login-with-identifier (mobile / Member ID):
+     feature/auth/AuthRepository.kt:126-140.
+   - Admin login via email + password: feature/auth/AuthRepository.kt:199-205.
+   - Forgot password: sendPasswordResetEmail (AuthRepository.kt:286).
+   - Change password: changePassword (AuthRepository.kt:343).
+   - 5-minute re-verify interval: SESSION_REVERIFY_INTERVAL_MS = 5L * 60L * 1000L
+     (feature/auth/AuthViewModel.kt:19).
+   - Periodic + resume re-verify and session-ended banner:
+     ui/navigation/AjmeriApp.kt:177-197,284-322.
+
+5. Deep links and share for family, business, and event
+   Status: FAIL (Event share URL missing)
+   - Deep links: PASS
+     * autoVerify="true" on resplendent-pony-50f294.netlify.app
+       (app/src/main/AndroidManifest.xml:40-48).
+     * Parses ?family=, ?business=, ?v3event=, ?chat=, recovery
+       (core/navigation/DeepLinkRouter.kt:81-106).
+     * Routed in ui/navigation/AjmeriApp.kt:555-597.
+   - Share URLs: PARTIAL
+     * Family: core/config/SupabaseConfig.kt:41, FamilyModels.kt:180,
+       PersonModels.kt:179.
+     * Business: core/config/SupabaseConfig.kt:42, BusinessModels.kt:405.
+     * Event: EventDetail.shareText() omits the /?v3event=<id> URL
+       (feature/events/EventModels.kt:198-208).
+
+6. Synnera hub merges website content and database; "સિનેરા" spelling; offline fallback
+   Status: PASS (with note)
+   - Concurrent fetch of synnera_get_public_brand_hub (SynneraRepository.kt:90)
+     and https://www.synnera.com/content/site.json (SynneraRepository.kt:117-144,
+     10s timeout, useCaches = false, fail-soft returns null).
+   - Merged in SynneraViewModels.kt:156-179.
+   - "સિનેરા" appears 4 times in AppStrings.kt with 0 misspellings;
+     SynneraModels.kt:28 normalizes "સિન્નેરા" -> "સિનેરા".
+   - Note: because useCaches = false (no disk cache), offline falls back to
+     DB-only when Supabase is reachable, or shows BrandHubUnavailableView
+     (SynneraBrandHubScreen.kt:285-292) when both are unreachable.
+
+7. Events: Fateha / Majlis, families-only selected audience, invitation cards
+   Status: PASS
+   - Database key stays "besanu" (feature/events/EventModels.kt:39).
+   - Labels: "ફાતેહા / મજલિસ" / "Fateha / Majlis" (AppStrings.kt:2380,4535).
+   - Selected audience enforces families-only target_type = "family"
+     (EventModels.kt:502,522).
+   - Invitation cards rendered via InvitationCardRenderer.kt:98 and
+     InvitationCardSheet.kt:86 (opened from EventDetailScreen.kt:344).
+
+8. Business staged edit approve/reject; Trust filters and RPC reads with fallback
+   Status: PASS
+   - reject_my_business_edit, business_resolve_my_person_id,
+     list_business_listing_audit (feature/business/BusinessRepository.kt:338,350,478,605-610).
+   - Approve & Reject staged edit side-by-side with refreshAuditHistory(id)
+     (AdminBusinessModerationScreen.kt:381-382,424-470;
+     AdminBusinessModerationViewModel.kt:261-351).
+   - Trust filters (fund, category, FY, month): TrustScreen.kt:700-757.
+   - Trust RPC-first reads with table/view fallbacks:
+     TrustRepository.kt:28-213,352-368.
+
+9. Admin: Total persons, Member accounts tab, Sub-Admin password management, bulk import
+   Status: PASS
+   - total_persons stat (Super Admin only): AdminModels.kt:105-122.
+   - 4th archive tab ACCOUNTS via admin-account-lifecycle:
+     AdminArchiveBinScreen.kt:103,410,485; SuperAdminRepository.kt:515.
+   - Password management via admin-reset-password:
+     SuperAdminAccountsScreen.kt:295; SubAdminPasswordResetScreen.kt:167;
+     SuperAdminRepository.kt:116,208.
+   - Bulk import via bulk_create_family_records:
+     AdminRepository.kt:56-63,268; AdminBulkImportScreen.kt;
+     AdminBulkImportModels.kt.
+
+10. Push: platform "android" registration, tap opens event, token removed on logout
+    Status: PASS
+    - Registers with p_platform = "android" via register_v3_push_device
+      (core/push/PushNotificationsRepository.kt:72-85,162-163).
+    - EXTRA_EVENT_ID attached to tap intent
+      (core/push/PushNotificationHelper.kt:33,60-63,100-102).
+    - Opens event detail on tap (ui/navigation/AjmeriApp.kt:540-552).
+    - Unregisters via unregister_v3_push_device on logout
+      (feature/auth/AuthViewModel.kt:373).
+
+11. No secret keys anywhere; signingConfigs untouched; unit tests compile
+    Status: PASS
+    - No hardcoded secret keys found in app/src/main/, app/build.gradle.kts,
+      or .env.example.
+    - signingConfigs and buildTypes assignments untouched
+      (app/build.gradle.kts:26-56).
+    - Protected files intact: .env.example, app/google-services.json,
+      debug.keystore, debug.keystore.base64.
+    - Secrets verification (boolean only, values never printed):
+      * SUPABASE_URL: configured=True, in_dex=True
+      * SUPABASE_ANON_KEY: configured=True, in_dex=True
+      * LOGIN_ALLOWED_ORIGIN: configured=True, in_dex=True
+      * PWA_ORIGIN: configured=True, in_dex=True
+
+========================================================================
+FAILING ITEMS & SMALLEST FIXES
+========================================================================
+
+1. Event share text missing deep-link URL (feature/events/EventModels.kt:198-208)
+   Smallest fix: Add
+     fun eventShareUrl(eventId: String): String = "$PWA_ORIGIN/?v3event=${eventId.trim()}"
+   in core/config/SupabaseConfig.kt, and append
+     "\n${SupabaseConfig.eventShareUrl(id)}"
+   in EventDetail.shareText() when id is a valid UUID (matching Family and Business).
+
+2. Visitor tabs literally include More (4 tabs instead of 3)
+   (ui/navigation/AjmeriDestination.kt:112-117)
+   Smallest fix (only if you intentionally want 3 tabs): Remove AjmeriTab.MORE
+   from the null branch of visibleTabsFor() and move Sign In + Language toggle
+   into the top bar. Otherwise leave as-is for PWA V1.10.2 parity.
+
+3. Synnera offline fallback has no local disk cache
+   (feature/synnera/SynneraRepository.kt:128)
+   Smallest fix (only if offline-without-DB is required): Persist the last
+   successful site.json response string in DataStore and decode it as a fallback
+   when both fetchWebsiteContent() and getPublicBrandHub() return null.
+
+========================================================================
+BUILD & DELIVERED APK
+========================================================================
+
+Build succeeded: Yes (compile_applet)
+Files changed during acceptance pass: None (read-only audit + rebuild/cleanup)
+APK path: APK_DOWNLOAD/ajmeri-community.apk
+APK size: 32,149,136 bytes (31M)
+Old .apk files deleted: Yes (including .build-outputs/app-debug.apk)
+Total project size after cleanup (app/build, build, .gradle, .kotlin, .build-outputs removed): 40M
+Unit tests: 18 suites, 135 tests, 0 failures, 0 errors, 0 skipped
+Warnings / not doable: ExampleRobolectricTest was skipped because Maven dependencies
+  are offline in this environment. No other blockers.
