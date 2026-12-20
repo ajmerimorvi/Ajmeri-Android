@@ -1,5 +1,6 @@
 package com.example.feature.events
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
@@ -49,6 +51,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -101,6 +104,7 @@ fun EventsScreen(
     @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     userRole: UserRole = UserRole.MEMBER,
+    onBackClick: (() -> Unit)? = null,
     viewModel: EventsViewModel = viewModel(),
     formViewModel: EventFormViewModel = viewModel(),
 ) {
@@ -187,6 +191,10 @@ fun EventsScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var categoryMenuExpanded by remember { mutableStateOf(false) }
 
+    if (onBackClick != null) {
+        BackHandler(onBack = onBackClick)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -223,6 +231,19 @@ fun EventsScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
+                navigationIcon = {
+                    if (onBackClick != null) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.testTag("events_back_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = strings.profileBackCd,
+                            )
+                        }
+                    }
+                },
                 title = {
                     Text(
                         text = strings.eventsTitle,

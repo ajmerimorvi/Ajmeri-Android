@@ -279,6 +279,12 @@ fun DirectoryScreen(
                 } else {
                     { fid, details -> suggestingFor = fid to details }
                 },
+                isFromSharedLink = when (val s = activeDetail.state) {
+                    is FamilyProfileState.Error -> viewModel.isFromSharedLink(s.familyId)
+                    is FamilyProfileState.Loading -> viewModel.isFromSharedLink(s.familyId)
+                    is FamilyProfileState.Loaded -> viewModel.isFromSharedLink(s.familyId)
+                    FamilyProfileState.Closed -> false
+                },
                 modifier = modifier,
             )
             return

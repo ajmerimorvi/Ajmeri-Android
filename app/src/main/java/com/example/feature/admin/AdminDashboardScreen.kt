@@ -150,9 +150,10 @@ fun AdminDashboardScreen(
     onOpenSynnera: () -> Unit,
     onOpenCityModerators: () -> Unit,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
     viewModel: AdminDashboardViewModel = viewModel(),
 ) {
-    BackHandler(onBack = onBackClick)
+    BackHandler(enabled = showBackButton, onBack = onBackClick)
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
@@ -176,14 +177,16 @@ fun AdminDashboardScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.testTag("admin_dashboard_back"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = strings.profileBackCd,
-                        )
+                    if (showBackButton) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.testTag("admin_dashboard_back"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = strings.profileBackCd,
+                            )
+                        }
                     }
                 },
                 actions = {

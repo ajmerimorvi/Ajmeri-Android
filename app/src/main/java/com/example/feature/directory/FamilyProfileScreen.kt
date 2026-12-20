@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -84,6 +86,7 @@ import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.FullScreenImageViewer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,6 +110,7 @@ fun FamilyProfileScreen(
     onArchiveFamily: ((String) -> Unit)? = null,
     onSoftDeleteFamily: ((String) -> Unit)? = null,
     onSuggestCorrection: ((String, FamilyDetails) -> Unit)? = null,
+    isFromSharedLink: Boolean = false,
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -254,7 +258,7 @@ fun FamilyProfileScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedDetails.shareText(currentLanguage),
+                                    text = loadedDetails.shareText(currentLanguage, loadedFamilyId),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -445,19 +449,21 @@ fun FamilyProfileScreen(
                                 )
                             }
                             Text(
-                                text = strings.profileErrorTitle,
+                                text = if (isFromSharedLink) strings.sharedLinkUnavailable else strings.profileErrorTitle,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = profileState.message,
+                                text = if (isFromSharedLink) strings.sharedLinkUnavailable else profileState.message,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.testTag("profile_error_message"),
                             )
-                            CopyErrorButton(errorText = profileState.message)
+                            if (!isFromSharedLink) {
+                                CopyErrorButton(errorText = profileState.message)
+                            }
                             Button(
                                 onClick = onRetryClick,
                                 shape = RoundedCornerShape(12.dp),
@@ -516,6 +522,15 @@ private fun FamilyProfileContent(
     val address = details.displayAddress(currentLanguage)
     val mapUrl = details.safeHttpsMapUrl
     val mobiles = details.cleanMobileNumbers
+    var viewerPhotoUrl by remember(details.safePhotoUrl) { mutableStateOf<String?>(null) }
+
+    viewerPhotoUrl?.let { url ->
+        FullScreenImageViewer(
+            imageUrl = url,
+            title = headName,
+            onDismiss = { viewerPhotoUrl = null },
+        )
+    }
 
     val infoItems = buildList {
         if (fatherName != null) add(Triple(Icons.Outlined.Person, strings.profileFatherName, fatherName))
@@ -608,6 +623,7 @@ private fun FamilyProfileContent(
                     photoUrl = details.safePhotoUrl,
                     initial = details.avatarInitial(currentLanguage),
                     contentDescription = headName,
+                    onPhotoClick = details.safePhotoUrl?.let { url -> { viewerPhotoUrl = url } },
                 )
 
                 Text(
@@ -663,7 +679,7 @@ private fun FamilyProfileContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = details.shareText(currentLanguage),
+                                text = details.shareText(currentLanguage, familyId),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },
@@ -848,15 +864,24 @@ private fun ProfileAvatarLarge(
     photoUrl: String?,
     initial: String,
     contentDescription: String,
+    onPhotoClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var imageFailed by remember(photoUrl) { mutableStateOf(false) }
+    val canOpenViewer = photoUrl != null && !imageFailed && onPhotoClick != null
 
     Box(
         modifier = Modifier
             .size(92.dp)
             .clip(CircleShape)
-            .background(colorScheme.primaryContainer),
+            .background(colorScheme.primaryContainer)
+            .then(
+                if (canOpenViewer) {
+                    Modifier.clickable(role = Role.Image) { onPhotoClick?.invoke() }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(

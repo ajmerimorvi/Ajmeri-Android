@@ -102,6 +102,7 @@ import coil.request.ImageRequest
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.FullScreenImageViewer
 import com.example.feature.directory.dialIndianMobile
 import com.example.feature.directory.openHttpsUrl
 import com.example.feature.directory.openWhatsAppIndianMobile
@@ -194,7 +195,7 @@ fun BusinessDetailScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedState.detail.shareText(currentLanguage, strings),
+                                    text = loadedState.detail.shareText(currentLanguage, strings, loadedState.businessId),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -367,6 +368,15 @@ private fun BusinessDetailLoadedContent(
     val mapUrl = detail.safeHttpsMapUrl
     val websiteUrl = detail.safeHttpWebsiteUrl
     val emailAddress = detail.cleanEmail
+    var viewerImage by remember(state.businessId) { mutableStateOf<Pair<String, String>?>(null) }
+
+    viewerImage?.let { (url, title) ->
+        FullScreenImageViewer(
+            imageUrl = url,
+            title = title,
+            onDismiss = { viewerImage = null },
+        )
+    }
 
     val hasAnyBadge = detail.isVerified == true ||
         detail.isEmergency24x7 == true ||
@@ -513,11 +523,19 @@ private fun BusinessDetailLoadedContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val heroImageUrl = detail.cardImageUrl
                 BusinessLogoAvatar(
-                    logoUrl = detail.cardImageUrl,
+                    logoUrl = heroImageUrl,
                     initial = detail.avatarInitial(currentLanguage),
                     contentDescription = name,
                     size = 84.dp,
+                    modifier = if (!heroImageUrl.isNullOrBlank()) {
+                        Modifier.clickable(role = Role.Image) {
+                            viewerImage = heroImageUrl to name
+                        }
+                    } else {
+                        Modifier
+                    },
                 )
 
                 Text(
@@ -764,7 +782,7 @@ private fun BusinessDetailLoadedContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = detail.shareText(currentLanguage, strings),
+                                text = detail.shareText(currentLanguage, strings, state.businessId),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },
@@ -817,7 +835,10 @@ private fun BusinessDetailLoadedContent(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(width = 220.dp, height = 156.dp)
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(role = Role.Image) {
+                                    viewerImage = photoUrl to "$name ${index + 1}"
+                                },
                         )
                     }
                 }

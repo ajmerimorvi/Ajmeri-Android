@@ -1773,6 +1773,25 @@ interface AppStrings {
     val changePasswordSuccess: String
     val changePasswordErrorGeneric: String
     val recoveryLinkInvalidError: String
+    // Step 2 V1.10.2 navigation, share, deep links & image viewer
+    val tabSynnera: String
+    val tabDashboard: String
+    val moreGroupCommunity: String
+    val moreGroupMyTools: String
+    val moreGroupPreferences: String
+    val moreMenuEvents: String
+    val moreMenuEventsSubtitle: String
+    val moreMenuFamilyTree: String
+    val moreMenuFamilyTreeSubtitle: String
+    val moreMenuCorrections: String
+    val moreMenuCorrectionsSubtitle: String
+    val moreMenuSynneraAdmin: String
+    val moreMenuSynneraAdminSubtitle: String
+    val moreMenuSettings: String
+    val moreMenuSettingsSubtitle: String
+    val sharedLinkUnavailable: String
+    val imageViewerCloseCd: String
+    val imageViewerTitle: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -3532,6 +3551,25 @@ object GujaratiStrings : AppStrings {
     override val changePasswordSuccess = "પાસવર્ડ સફળતાપૂર્વક બદલાઈ ગયો છે."
     override val changePasswordErrorGeneric = "પાસવર્ડ બદલી શકાયો નથી. કૃપા કરીને તમારો વર્તમાન પાસવર્ડ ચકાસો અને ફરી પ્રયાસ કરો."
     override val recoveryLinkInvalidError = "આ પાસવર્ડ રીસેટ લિંક અમાન્ય છે અથવા સમાપ્ત થઈ ગઈ છે."
+    // Step 2 V1.10.2 navigation, share, deep links & image viewer
+    override val tabSynnera = "સિનેરા"
+    override val tabDashboard = "ડેશબોર્ડ"
+    override val moreGroupCommunity = "સમાજ"
+    override val moreGroupMyTools = "મારા સાધનો"
+    override val moreGroupPreferences = "પસંદગીઓ"
+    override val moreMenuEvents = "કાર્યક્રમો"
+    override val moreMenuEventsSubtitle = "સમાજના કાર્યક્રમો અને RSVP જુઓ"
+    override val moreMenuFamilyTree = "કુટુંબ વૃક્ષ"
+    override val moreMenuFamilyTreeSubtitle = "તમારું કુટુંબ વૃક્ષ જુઓ"
+    override val moreMenuCorrections = "સુધારા વિનંતીઓ"
+    override val moreMenuCorrectionsSubtitle = "કુટુંબ સુધારા અને સંબંધ સૂચનો તપાસો"
+    override val moreMenuSynneraAdmin = "સિનેરા એડમિન"
+    override val moreMenuSynneraAdminSubtitle = "સિનેરા હબ, જાહેરાતો અને સામગ્રી સંચાલન"
+    override val moreMenuSettings = "સેટિંગ્સ"
+    override val moreMenuSettingsSubtitle = "એપ અને સમાજના વૈશ્વિક સેટિંગ્સ"
+    override val sharedLinkUnavailable = "આ શેર કરેલી લિંક ઉપલબ્ધ નથી."
+    override val imageViewerCloseCd = "છબી બંધ કરો"
+    override val imageViewerTitle = "છબી"
 }
 
 object EnglishStrings : AppStrings {
@@ -5285,6 +5323,25 @@ object EnglishStrings : AppStrings {
     override val changePasswordSuccess = "Password changed successfully."
     override val changePasswordErrorGeneric = "Could not change password. Please check your current password and try again."
     override val recoveryLinkInvalidError = "This password reset link is invalid or has expired."
+    // Step 2 V1.10.2 navigation, share, deep links & image viewer
+    override val tabSynnera = "Synnera"
+    override val tabDashboard = "Dashboard"
+    override val moreGroupCommunity = "Community"
+    override val moreGroupMyTools = "My tools"
+    override val moreGroupPreferences = "Preferences"
+    override val moreMenuEvents = "Events"
+    override val moreMenuEventsSubtitle = "Community events and RSVPs"
+    override val moreMenuFamilyTree = "Family Tree"
+    override val moreMenuFamilyTreeSubtitle = "Open your family tree"
+    override val moreMenuCorrections = "Correction requests"
+    override val moreMenuCorrectionsSubtitle = "Review family edits and relationship suggestions"
+    override val moreMenuSynneraAdmin = "Synnera Admin"
+    override val moreMenuSynneraAdminSubtitle = "Manage Synnera hub, banners and content"
+    override val moreMenuSettings = "Settings"
+    override val moreMenuSettingsSubtitle = "Global app and community settings"
+    override val sharedLinkUnavailable = "This shared link is unavailable"
+    override val imageViewerCloseCd = "Close image"
+    override val imageViewerTitle = "Photo"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

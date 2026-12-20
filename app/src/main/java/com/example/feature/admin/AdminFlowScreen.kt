@@ -27,6 +27,13 @@ import com.example.feature.synnera.admin.SynneraAdminScreen
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+enum class AdminEntryRoute {
+    DASHBOARD,
+    CORRECTIONS,
+    SYNNERA_ADMIN,
+    GLOBAL_SETTINGS,
+}
+
 private enum class AdminScreenRoute {
     DASHBOARD,
     ADD_FAMILY,
@@ -55,6 +62,8 @@ fun AdminFlowScreen(
     onBackToMore: () -> Unit,
     onDirectoryDataChanged: () -> Unit,
     modifier: Modifier = Modifier,
+    initialRoute: AdminEntryRoute = AdminEntryRoute.DASHBOARD,
+    showDashboardBackButton: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -63,7 +72,15 @@ fun AdminFlowScreen(
     val photoUploadService = remember { PhotoUploadService() }
     val dashboardViewModel: AdminDashboardViewModel = viewModel(key = "admin_dashboard_vm")
 
-    var route by rememberSaveable { mutableStateOf(AdminScreenRoute.DASHBOARD) }
+    val resolvedInitial = remember(initialRoute) {
+        when (initialRoute) {
+            AdminEntryRoute.DASHBOARD -> AdminScreenRoute.DASHBOARD
+            AdminEntryRoute.CORRECTIONS -> AdminScreenRoute.CORRECTIONS
+            AdminEntryRoute.SYNNERA_ADMIN -> AdminScreenRoute.SYNNERA_ADMIN
+            AdminEntryRoute.GLOBAL_SETTINGS -> AdminScreenRoute.GLOBAL_SETTINGS
+        }
+    }
+    var route by rememberSaveable(initialRoute) { mutableStateOf(resolvedInitial) }
     var createFormInstance by rememberSaveable { mutableStateOf(0) }
 
     // Newly created family profile state (opened right after Add family succeeds)
@@ -222,6 +239,7 @@ fun AdminFlowScreen(
                     }
                 },
                 viewModel = dashboardViewModel,
+                showBackButton = showDashboardBackButton,
                 modifier = modifier,
             )
         }
@@ -363,7 +381,11 @@ fun AdminFlowScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = {
                     dashboardViewModel.loadSummary()
-                    route = AdminScreenRoute.DASHBOARD
+                    if (initialRoute == AdminEntryRoute.CORRECTIONS) {
+                        onBackToMore()
+                    } else {
+                        route = AdminScreenRoute.DASHBOARD
+                    }
                 },
                 onActionCompleted = { approved ->
                     dashboardViewModel.loadSummary()
@@ -557,7 +579,11 @@ fun AdminFlowScreen(
             SuperAdminGlobalSettingsScreen(
                 onBackClick = {
                     dashboardViewModel.loadSummary()
-                    route = AdminScreenRoute.DASHBOARD
+                    if (initialRoute == AdminEntryRoute.GLOBAL_SETTINGS) {
+                        onBackToMore()
+                    } else {
+                        route = AdminScreenRoute.DASHBOARD
+                    }
                 },
                 modifier = modifier,
             )
@@ -569,7 +595,11 @@ fun AdminFlowScreen(
                     currentLanguage = currentLanguage,
                     onBackClick = {
                         dashboardViewModel.loadSummary()
-                        route = AdminScreenRoute.DASHBOARD
+                        if (initialRoute == AdminEntryRoute.SYNNERA_ADMIN) {
+                            onBackToMore()
+                        } else {
+                            route = AdminScreenRoute.DASHBOARD
+                        }
                     },
                     modifier = modifier,
                 )

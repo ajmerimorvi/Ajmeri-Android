@@ -375,7 +375,11 @@ data class BusinessListingDetail(
             }
         }
 
-    fun shareText(language: AppLanguage, strings: AppStrings): String = buildString {
+    fun shareText(
+        language: AppLanguage,
+        strings: AppStrings,
+        businessId: String? = id,
+    ): String = buildString {
         append(displayName(language))
         BusinessCategoryOption.localizedCategoryLabel(category, strings)?.let {
             append("\n")
@@ -384,6 +388,13 @@ data class BusinessListingDetail(
         formattedPhoneDisplay?.let {
             append("\n")
             append(it)
+        }
+        val validId = businessId?.trim()?.takeIf {
+            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
+        }
+        if (validId != null) {
+            append("\n")
+            append(com.example.core.config.SupabaseConfig.businessShareUrl(validId))
         }
     }
 }

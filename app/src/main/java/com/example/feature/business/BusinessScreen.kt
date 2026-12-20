@@ -879,10 +879,11 @@ internal fun BusinessLogoAvatar(
                     .crossfade(true)
                     .build(),
                 contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 onError = { imageFailed = true },
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(4.dp)
                     .clip(shape),
             )
         }

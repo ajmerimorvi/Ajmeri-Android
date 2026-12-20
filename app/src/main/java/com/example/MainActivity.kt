@@ -13,6 +13,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.config.SupabaseConfig
+import com.example.core.navigation.AppDeepLink
+import com.example.core.navigation.DeepLinkRouter
 import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.ThemePreferences
 import com.example.core.preferences.ThemeViewModel
@@ -28,10 +31,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 private val DefaultNavLightScrim = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DefaultNavDarkScrim = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 
+data class PendingDeepLinkEvent(
+    val id: Long,
+    val link: AppDeepLink,
+)
+
 class MainActivity : ComponentActivity() {
 
     private val pendingPushTap = MutableStateFlow<PushTapDestination?>(null)
-    private val pendingRecoveryUrl = MutableStateFlow<String?>(null)
+    private val pendingDeepLink = MutableStateFlow<PendingDeepLinkEvent?>(null)
+    private var nextDeepLinkId = 1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +66,7 @@ class MainActivity : ComponentActivity() {
             val themeViewModel: ThemeViewModel = viewModel()
             val savedThemeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
             val activePushTap by pendingPushTap.collectAsStateWithLifecycle()
-            val activeRecoveryUrl by pendingRecoveryUrl.collectAsStateWithLifecycle()
+            val activeDeepLink by pendingDeepLink.collectAsStateWithLifecycle()
             val resolvedThemeMode = savedThemeMode ?: initialThemeMode
             val isThemeReady = resolvedThemeMode != null
             val effectiveThemeMode = resolvedThemeMode ?: AppThemeMode.SYSTEM
@@ -79,8 +88,8 @@ class MainActivity : ComponentActivity() {
                     onSelectThemeMode = themeViewModel::setThemeMode,
                     pendingPushTap = activePushTap,
                     onConsumePushTap = { pendingPushTap.value = null },
-                    pendingRecoveryUrl = activeRecoveryUrl,
-                    onConsumeRecoveryUrl = { pendingRecoveryUrl.value = null },
+                    pendingDeepLink = activeDeepLink,
+                    onConsumeDeepLink = { pendingDeepLink.value = null },
                 )
             }
         }
@@ -95,7 +104,13 @@ class MainActivity : ComponentActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         val dataUrl = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         if (!dataUrl.isNullOrBlank()) {
-            pendingRecoveryUrl.value = dataUrl
+            val parsed = DeepLinkRouter.parse(dataUrl, expectedHost = SupabaseConfig.PWA_HOST)
+            if (parsed != null) {
+                pendingDeepLink.value = PendingDeepLinkEvent(
+                    id = nextDeepLinkId++,
+                    link = parsed,
+                )
+            }
             intent.data = null
             return
         }

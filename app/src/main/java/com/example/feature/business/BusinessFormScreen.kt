@@ -802,8 +802,10 @@ fun BusinessFormScreen(
                                     AsyncImage(
                                         model = form.logoUrl,
                                         contentDescription = strings.businessFormLogoLabel,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(4.dp),
                                     )
                                 } else {
                                     Icon(

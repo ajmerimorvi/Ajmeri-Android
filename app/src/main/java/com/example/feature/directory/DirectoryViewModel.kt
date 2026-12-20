@@ -132,6 +132,9 @@ class DirectoryViewModel(
     private val detailStack = mutableListOf<DetailEntry>()
     private val familyCache = mutableMapOf<String, FamilyProfileState.Loaded>()
     private val personCache = mutableMapOf<String, PersonProfileState.Loaded>()
+    private val sharedLinkFamilyIds = mutableSetOf<String>()
+
+    fun isFromSharedLink(familyId: String): Boolean = familyId in sharedLinkFamilyIds
 
     init {
         loadFirstFamiliesPage()
@@ -553,10 +556,21 @@ class DirectoryViewModel(
     fun openFamilyProfile(familyId: String) {
         val trimmedId = familyId.trim()
         if (trimmedId.isEmpty()) return
+        sharedLinkFamilyIds.remove(trimmedId)
         val top = detailStack.lastOrNull()
         if (top is DetailEntry.Family && top.id == trimmedId) return
 
         _familyAdminState.value = FamilyProfileAdminState()
+        detailStack.add(DetailEntry.Family(trimmedId))
+        loadFamilyDetail(trimmedId, useCache = false)
+    }
+
+    fun openFamilyProfileFromSharedLink(familyId: String) {
+        val trimmedId = familyId.trim()
+        if (trimmedId.isEmpty()) return
+        sharedLinkFamilyIds.add(trimmedId)
+        _familyAdminState.value = FamilyProfileAdminState()
+        detailStack.clear()
         detailStack.add(DetailEntry.Family(trimmedId))
         loadFamilyDetail(trimmedId, useCache = false)
     }

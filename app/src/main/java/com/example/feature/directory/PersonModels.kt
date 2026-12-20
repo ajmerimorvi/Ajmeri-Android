@@ -168,10 +168,18 @@ data class PersonProfileDetails(
     val cleanMobileNumbers: List<FamilyMobileNumber>
         get() = mobileNumbers.orEmpty().filter { !it.mobileNumber.isNullOrBlank() }
 
-    fun shareText(language: AppLanguage): String {
+    fun shareText(language: AppLanguage, familyId: String? = null): String {
         val name = displayFullName(language)
         val code = personCode?.trim()?.takeIf { it.isNotEmpty() }
-        return if (code != null) "$name ($code)" else name
+        val header = if (code != null) "$name ($code)" else name
+        val validFamilyId = familyId?.trim()?.takeIf {
+            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
+        }
+        return if (validFamilyId != null) {
+            "$header\n${com.example.core.config.SupabaseConfig.familyShareUrl(validFamilyId)}"
+        } else {
+            header
+        }
     }
 }
 

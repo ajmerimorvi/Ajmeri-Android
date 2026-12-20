@@ -74,10 +74,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.PendingDeepLinkEvent
 import com.example.R
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.i18n.stringsFor
 import com.example.core.model.UserProfile
+import com.example.core.navigation.AppDeepLink
 import com.example.core.preferences.AppLanguage
 import com.example.core.preferences.AppThemeMode
 import com.example.core.preferences.LanguageViewModel
@@ -85,6 +87,7 @@ import com.example.core.preferences.PushPreferences
 import com.example.core.push.PushNotificationHelper
 import com.example.core.push.PushNotificationsRepository
 import com.example.core.push.PushTapDestination
+import com.example.feature.admin.AdminFlowScreen
 import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
@@ -94,9 +97,9 @@ import com.example.feature.business.BusinessScreen
 import com.example.feature.business.BusinessViewModel
 import com.example.feature.business.MyBusinessesScreen
 import com.example.feature.directory.DirectoryScreen
+import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
 import com.example.feature.events.EventDetailUiState
-import com.example.feature.events.EventsScreen
 import com.example.feature.events.EventsViewModel
 import com.example.feature.more.MoreScreen
 import com.example.feature.more.NotificationsViewModel
@@ -115,8 +118,8 @@ fun AjmeriApp(
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     pendingPushTap: PushTapDestination? = null,
     onConsumePushTap: () -> Unit = {},
-    pendingRecoveryUrl: String? = null,
-    onConsumeRecoveryUrl: () -> Unit = {},
+    pendingDeepLink: PendingDeepLinkEvent? = null,
+    onConsumeDeepLink: () -> Unit = {},
     languageViewModel: LanguageViewModel = viewModel(),
     authViewModel: AuthViewModel = viewModel(),
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
@@ -200,11 +203,26 @@ fun AjmeriApp(
         }
     }
 
-    // Handle incoming Supabase password-recovery callback URL
-    LaunchedEffect(pendingRecoveryUrl) {
-        val url = pendingRecoveryUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        authViewModel.handleRecoveryLink(url)
-        onConsumeRecoveryUrl()
+    // Handle incoming recovery deep link immediately; shell deep links are forwarded below
+    var pendingShellDeepLink by remember { mutableStateOf<PendingDeepLinkEvent?>(null) }
+    var pendingEventDeepLinkId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(pendingDeepLink?.id) {
+        val event = pendingDeepLink ?: return@LaunchedEffect
+        when (val link = event.link) {
+            is AppDeepLink.Recovery -> authViewModel.handleRecoveryLink(link.rawUrl)
+            is AppDeepLink.V3Event -> {
+                pendingEventDeepLinkId = link.eventId
+                pendingShellDeepLink = event
+            }
+            is AppDeepLink.Family,
+            is AppDeepLink.Business,
+            -> pendingShellDeepLink = event
+            is AppDeepLink.ChatReserved -> {
+                // Reserved for Step 8 (Chat); safely ignored for now.
+            }
+        }
+        onConsumeDeepLink()
     }
 
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
@@ -240,6 +258,10 @@ fun AjmeriApp(
                             },
                             pendingPushTap = pendingPushTap,
                             onConsumePushTap = onConsumePushTap,
+                            pendingShellDeepLink = pendingShellDeepLink,
+                            onConsumeShellDeepLink = { pendingShellDeepLink = null },
+                            pendingEventDeepLinkId = pendingEventDeepLinkId,
+                            onConsumeEventDeepLinkId = { pendingEventDeepLinkId = null },
                             synneraPlacementViewModel = synneraPlacementViewModel,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -423,18 +445,18 @@ private fun MainAppShell(
     onSignOut: () -> Unit,
     pendingPushTap: PushTapDestination?,
     onConsumePushTap: () -> Unit,
+    pendingShellDeepLink: PendingDeepLinkEvent?,
+    onConsumeShellDeepLink: () -> Unit,
+    pendingEventDeepLinkId: String?,
+    onConsumeEventDeepLinkId: () -> Unit,
     synneraPlacementViewModel: SynneraPlacementViewModel,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
     val isGuest = userProfile == null
     val sessionKey = userProfile?.id ?: "guest"
-    val visibleTabs = remember(isGuest) {
-        if (isGuest) {
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.MORE)
-        } else {
-            AjmeriTab.entries
-        }
+    val visibleTabs = remember(userProfile?.role) {
+        visibleTabsFor(userProfile?.role)
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -488,6 +510,9 @@ private fun MainAppShell(
         }
     }
 
+    val sharedDirectoryVm: DirectoryViewModel = viewModel(key = "directory_$sessionKey")
+    val sharedBusinessVm: BusinessViewModel = viewModel(key = "business_$sessionKey")
+
     // Handle push notification taps (cold start & onNewIntent)
     LaunchedEffect(pendingPushTap?.tapId, userProfile?.id) {
         val tap = pendingPushTap ?: return@LaunchedEffect
@@ -501,6 +526,41 @@ private fun MainAppShell(
             onSelectTab(AjmeriTab.MORE)
         }
         onConsumePushTap()
+    }
+
+    // Handle incoming HTTPS deep links (family & business)
+    LaunchedEffect(pendingShellDeepLink?.id) {
+        val event = pendingShellDeepLink ?: return@LaunchedEffect
+        when (val link = event.link) {
+            is AppDeepLink.Family -> {
+                onSelectTab(AjmeriTab.DIRECTORY)
+                sharedDirectoryVm.openFamilyProfileFromSharedLink(link.familyId)
+                onConsumeShellDeepLink()
+            }
+            is AppDeepLink.Business -> {
+                onSelectTab(AjmeriTab.BUSINESS)
+                sharedBusinessVm.openListingDetail(
+                    businessId = link.businessId,
+                    isGuest = isGuest,
+                )
+                onConsumeShellDeepLink()
+            }
+            is AppDeepLink.V3Event -> {
+                // Handled once signed in by the effect below
+                onConsumeShellDeepLink()
+            }
+            is AppDeepLink.Recovery,
+            is AppDeepLink.ChatReserved,
+            -> onConsumeShellDeepLink()
+        }
+    }
+
+    // Open event deep link once after sign-in
+    LaunchedEffect(pendingEventDeepLinkId, userProfile?.id) {
+        val targetEventId = pendingEventDeepLinkId?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        if (userProfile == null) return@LaunchedEffect
+        pushEventViewModel?.openEventDetail(targetEventId)
+        onConsumeEventDeepLinkId()
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -550,22 +610,18 @@ private fun MainAppShell(
                                 onSelectLanguage = onSelectLanguage,
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
-                                onOpenBrandHub = { showBrandHub = true },
+                                onOpenBrandHub = {
+                                    if (AjmeriTab.SYNNERA in visibleTabs) {
+                                        onSelectTab(AjmeriTab.SYNNERA)
+                                    } else {
+                                        showBrandHub = true
+                                    }
+                                },
                                 synneraPlacementViewModel = synneraPlacementViewModel,
                                 directoryRefreshSignal = directoryRefreshSignal,
-                                viewModel = viewModel(key = "directory_$sessionKey"),
+                                viewModel = sharedDirectoryVm,
                                 familyTreeViewModel = viewModel(key = "family_tree_$sessionKey"),
                             )
-                        }
-                        if (userProfile != null) {
-                            composable(route = ROUTE_EVENTS) {
-                                EventsScreen(
-                                    currentLanguage = currentLanguage,
-                                    onSelectLanguage = onSelectLanguage,
-                                    onSignOut = onSignOut,
-                                    userRole = userProfile.role,
-                                )
-                            }
                         }
                         composable(route = ROUTE_BUSINESS) {
                             BusinessScreen(
@@ -574,15 +630,42 @@ private fun MainAppShell(
                                 onSelectLanguage = onSelectLanguage,
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
-                                onOpenBrandHub = { showBrandHub = true },
+                                onOpenBrandHub = {
+                                    if (AjmeriTab.SYNNERA in visibleTabs) {
+                                        onSelectTab(AjmeriTab.SYNNERA)
+                                    } else {
+                                        showBrandHub = true
+                                    }
+                                },
                                 onOpenMyBusinesses = openMyBusinesses,
                                 synneraPlacementViewModel = synneraPlacementViewModel,
-                                viewModel = viewModel(key = "business_$sessionKey"),
+                                viewModel = sharedBusinessVm,
                             )
+                        }
+                        if (AjmeriTab.SYNNERA in visibleTabs) {
+                            composable(route = ROUTE_SYNNERA) {
+                                SynneraBrandHubScreen(
+                                    currentLanguage = currentLanguage,
+                                    onBackClick = { onSelectTab(AjmeriTab.DIRECTORY) },
+                                    showBackButton = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                        if (userProfile != null && userProfile.role.isAdmin) {
+                            composable(route = ROUTE_DASHBOARD) {
+                                AdminFlowScreen(
+                                    userRole = userProfile.role,
+                                    currentLanguage = currentLanguage,
+                                    onBackToMore = { onSelectTab(AjmeriTab.DIRECTORY) },
+                                    onDirectoryDataChanged = { directoryRefreshSignal++ },
+                                    showDashboardBackButton = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                         if (userProfile != null) {
                             composable(route = ROUTE_MY_BUSINESSES) {
-                                val sharedBusinessVm: BusinessViewModel = viewModel(key = "business_$sessionKey")
                                 MyBusinessesScreen(
                                     currentLanguage = currentLanguage,
                                     onBackClick = { navController.popBackStack() },
@@ -603,11 +686,14 @@ private fun MainAppShell(
                                 onSelectThemeMode = onSelectThemeMode,
                                 onOpenLogin = onOpenLogin,
                                 onSignOut = onSignOut,
-                                onOpenBrandHub = { showBrandHub = true },
                                 onOpenMyBusinesses = { openMyBusinesses(false) },
                                 notificationsViewModel = notificationsViewModel,
                                 openNotificationsSignal = openNotificationsSignal,
                                 onDirectoryDataChanged = { directoryRefreshSignal++ },
+                                onOpenPersonProfile = { personId ->
+                                    onSelectTab(AjmeriTab.DIRECTORY)
+                                    sharedDirectoryVm.openPersonProfile(personId)
+                                },
                             )
                         }
                     }

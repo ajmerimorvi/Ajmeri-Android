@@ -180,9 +180,10 @@ fun SynneraBrandHubScreen(
     currentLanguage: AppLanguage,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
     viewModel: SynneraBrandHubViewModel = viewModel(),
 ) {
-    BackHandler(onBack = onBackClick)
+    BackHandler(enabled = showBackButton, onBack = onBackClick)
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
@@ -209,14 +210,16 @@ fun SynneraBrandHubScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.testTag("brand_hub_back_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = strings.profileBackCd,
-                        )
+                    if (showBackButton) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.testTag("brand_hub_back_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = strings.profileBackCd,
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

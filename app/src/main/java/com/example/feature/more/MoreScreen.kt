@@ -1,5 +1,6 @@
 package com.example.feature.more
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,18 +13,18 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Login
@@ -34,15 +35,19 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,20 +83,32 @@ import com.example.core.model.UserProfile
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
 import com.example.core.preferences.AppThemeMode
+import com.example.feature.admin.AdminEntryRoute
 import com.example.feature.admin.AdminFlowScreen
 import com.example.feature.admin.SuperAdminRepository
+import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
 import com.example.feature.events.EventDetailUiState
+import com.example.feature.events.EventsScreen
 import com.example.feature.events.EventsViewModel
+import com.example.feature.tree.FamilyTreeRepository
+import com.example.feature.tree.FamilyTreeScreen
+import com.example.feature.tree.FamilyTreeViewModel
+import com.example.feature.tree.TreeSearchScreen
+import kotlinx.coroutines.launch
 
 private enum class MoreDestination {
     MENU,
-    ADMIN,
+    EVENTS,
+    FAMILY_TREE,
+    TRUST,
+    CORRECTIONS,
     SUGGEST_RELATIONSHIP,
     NOTIFICATIONS,
-    TRUST,
     ACCOUNT,
     CHANGE_PASSWORD,
+    SYNNERA_ADMIN,
+    SETTINGS,
 }
 
 @Composable
@@ -100,13 +118,14 @@ fun MoreScreen(
     onSelectLanguage: (AppLanguage) -> Unit,
     onOpenLogin: () -> Unit,
     onSignOut: () -> Unit,
-    onOpenBrandHub: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenBrandHub: () -> Unit = {},
     onOpenMyBusinesses: () -> Unit = {},
     notificationsViewModel: NotificationsViewModel?,
     openNotificationsSignal: Int = 0,
     currentThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     onDirectoryDataChanged: () -> Unit = {},
+    onOpenPersonProfile: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (userProfile == null) {
@@ -116,17 +135,24 @@ fun MoreScreen(
             currentThemeMode = currentThemeMode,
             onSelectThemeMode = onSelectThemeMode,
             onOpenLogin = onOpenLogin,
-            onOpenBrandHub = onOpenBrandHub,
             modifier = modifier,
         )
         return
     }
 
+    val scope = rememberCoroutineScope()
     var activeDestination by rememberSaveable { mutableStateOf(MoreDestination.MENU) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var canSuggestRelationship by remember(userProfile.id, userProfile.role) { mutableStateOf(false) }
     var suggestFormInstance by rememberSaveable { mutableStateOf(0) }
+
+    // Family Tree state when launched from More ("me" via get_my_tree_person_phase5)
+    val familyTreeRepository = remember { FamilyTreeRepository() }
+    val familyTreeViewModel: FamilyTreeViewModel = viewModel(key = "more_family_tree_${userProfile.id}")
+    var treeRootPersonId by rememberSaveable { mutableStateOf<String?>(null) }
+    var treeLookupInProgress by remember { mutableStateOf(false) }
+    var treeLookupDone by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(openNotificationsSignal) {
         if (openNotificationsSignal > 0) {
@@ -148,7 +174,7 @@ fun MoreScreen(
 
     val notificationsState = notificationsViewModel?.uiState?.collectAsStateWithLifecycle()?.value
 
-    // Dedicated EventsViewModel for opening v3_event links from Notifications without altering the Events tab
+    // Dedicated EventsViewModel for opening v3_event links from Notifications
     val linkedEventViewModel: EventsViewModel = viewModel(key = "more_notification_linked_event_${userProfile.id}")
     val linkedEventDetailState by linkedEventViewModel.detailState.collectAsStateWithLifecycle()
 
@@ -169,13 +195,91 @@ fun MoreScreen(
     }
 
     when (activeDestination) {
-        MoreDestination.ADMIN -> {
+        MoreDestination.EVENTS -> {
+            EventsScreen(
+                currentLanguage = currentLanguage,
+                onSelectLanguage = onSelectLanguage,
+                onSignOut = onSignOut,
+                userRole = userProfile.role,
+                onBackClick = { activeDestination = MoreDestination.MENU },
+                viewModel = viewModel(key = "more_events_${userProfile.id}"),
+                formViewModel = viewModel(key = "more_events_form_${userProfile.id}"),
+                modifier = modifier,
+            )
+            return
+        }
+
+        MoreDestination.FAMILY_TREE -> {
+            val resolvedRootId = treeRootPersonId
+            when {
+                treeLookupInProgress -> {
+                    BackHandler { activeDestination = MoreDestination.MENU }
+                    Box(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                !resolvedRootId.isNullOrBlank() -> {
+                    FamilyTreeScreen(
+                        rootPersonId = resolvedRootId,
+                        currentLanguage = currentLanguage,
+                        viewModel = familyTreeViewModel,
+                        onBackClick = { activeDestination = MoreDestination.MENU },
+                        onOpenPersonProfile = { personId ->
+                            activeDestination = MoreDestination.MENU
+                            onOpenPersonProfile?.invoke(personId)
+                        },
+                        onMakeRoot = { newRootId ->
+                            treeRootPersonId = newRootId
+                            familyTreeViewModel.loadTree(newRootId, forceRefresh = true)
+                        },
+                        userRole = userProfile.role,
+                        isGuest = false,
+                        modifier = modifier,
+                    )
+                }
+
+                else -> {
+                    TreeSearchScreen(
+                        viewModel = familyTreeViewModel,
+                        onBackClick = { activeDestination = MoreDestination.MENU },
+                        onSelectPerson = { personId ->
+                            treeRootPersonId = personId
+                            familyTreeViewModel.loadTree(personId, forceRefresh = true)
+                        },
+                        isGuest = false,
+                        modifier = modifier,
+                    )
+                }
+            }
+            return
+        }
+
+        MoreDestination.TRUST -> {
+            TrustScreen(
+                currentLanguage = currentLanguage,
+                onBackClick = { activeDestination = MoreDestination.MENU },
+                userRole = userProfile.role,
+                userDisplayName = userProfile.fullName,
+                modifier = modifier,
+            )
+            return
+        }
+
+        MoreDestination.CORRECTIONS -> {
             if (userProfile.role.isAdmin) {
                 AdminFlowScreen(
                     userRole = userProfile.role,
                     currentLanguage = currentLanguage,
                     onBackToMore = { activeDestination = MoreDestination.MENU },
                     onDirectoryDataChanged = onDirectoryDataChanged,
+                    initialRoute = AdminEntryRoute.CORRECTIONS,
+                    showDashboardBackButton = false,
                     modifier = modifier,
                 )
                 return
@@ -218,26 +322,19 @@ fun MoreScreen(
             }
         }
 
-        MoreDestination.TRUST -> {
-            TrustScreen(
-                currentLanguage = currentLanguage,
-                onBackClick = { activeDestination = MoreDestination.MENU },
-                userRole = userProfile.role,
-                userDisplayName = userProfile.fullName,
-                modifier = modifier,
-            )
-            return
-        }
-
         MoreDestination.ACCOUNT -> {
-            AccountScreen(
-                userProfile = userProfile,
-                currentLanguage = currentLanguage,
-                onProfilePhotoChanged = onDirectoryDataChanged,
-                onBackClick = { activeDestination = MoreDestination.MENU },
-                modifier = modifier,
-            )
-            return
+            if (userProfile.role == UserRole.MEMBER) {
+                AccountScreen(
+                    userProfile = userProfile,
+                    currentLanguage = currentLanguage,
+                    onProfilePhotoChanged = onDirectoryDataChanged,
+                    onBackClick = { activeDestination = MoreDestination.MENU },
+                    modifier = modifier,
+                )
+                return
+            } else {
+                activeDestination = MoreDestination.MENU
+            }
         }
 
         MoreDestination.CHANGE_PASSWORD -> {
@@ -247,6 +344,40 @@ fun MoreScreen(
                 modifier = modifier,
             )
             return
+        }
+
+        MoreDestination.SYNNERA_ADMIN -> {
+            if (userProfile.role.isSuperAdmin) {
+                AdminFlowScreen(
+                    userRole = userProfile.role,
+                    currentLanguage = currentLanguage,
+                    onBackToMore = { activeDestination = MoreDestination.MENU },
+                    onDirectoryDataChanged = onDirectoryDataChanged,
+                    initialRoute = AdminEntryRoute.SYNNERA_ADMIN,
+                    showDashboardBackButton = false,
+                    modifier = modifier,
+                )
+                return
+            } else {
+                activeDestination = MoreDestination.MENU
+            }
+        }
+
+        MoreDestination.SETTINGS -> {
+            if (userProfile.role.isSuperAdmin) {
+                AdminFlowScreen(
+                    userRole = userProfile.role,
+                    currentLanguage = currentLanguage,
+                    onBackToMore = { activeDestination = MoreDestination.MENU },
+                    onDirectoryDataChanged = onDirectoryDataChanged,
+                    initialRoute = AdminEntryRoute.GLOBAL_SETTINGS,
+                    showDashboardBackButton = false,
+                    modifier = modifier,
+                )
+                return
+            } else {
+                activeDestination = MoreDestination.MENU
+            }
         }
 
         MoreDestination.MENU -> Unit
@@ -301,7 +432,7 @@ fun MoreScreen(
                 )
             }
 
-            // Role header card
+            // Role chip header card for signed-in users
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -348,112 +479,74 @@ fun MoreScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Surface(
+                            shape = CircleShape,
+                            color = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary,
+                            modifier = Modifier.testTag("more_role_badge"),
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = colorScheme.primary,
-                                contentColor = colorScheme.onPrimary,
-                                modifier = Modifier.testTag("more_role_badge"),
-                            ) {
-                                Text(
-                                    text = "${strings.roleLabel(userProfile.role)} (${userProfile.role.dbValue})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
+                            Text(
+                                text = "${strings.roleLabel(userProfile.role)} (${userProfile.role.dbValue})",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
                         }
                     }
                 }
             }
 
-            // Primary navigation rows: Admin (if admin), Notifications, Trust, Account, Synnera
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLowest,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (userProfile.role.isAdmin) {
-                        MoreMenuRow(
-                            icon = Icons.Outlined.AdminPanelSettings,
-                            title = strings.moreMenuAdmin,
-                            subtitle = strings.moreMenuAdminSubtitle,
-                            onClick = { activeDestination = MoreDestination.ADMIN },
-                            testTag = "more_row_admin",
-                        )
+            // GROUP 1: Community (Events, Family Tree, Trust)
+            MoreSectionHeader(title = strings.moreGroupCommunity)
+            MoreGroupCard {
+                // Step 7 slot: Community Rules row (visible to everyone) goes at the top of Community.
 
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant,
-                        )
-                    }
+                MoreMenuRow(
+                    icon = Icons.Outlined.Event,
+                    title = strings.moreMenuEvents,
+                    subtitle = strings.moreMenuEventsSubtitle,
+                    onClick = { activeDestination = MoreDestination.EVENTS },
+                    testTag = "more_row_events",
+                )
 
-                    if (userProfile.role == UserRole.MEMBER && canSuggestRelationship) {
-                        MoreMenuRow(
-                            icon = Icons.Outlined.AccountTree,
-                            title = strings.moreMenuSuggestRelationship,
-                            subtitle = strings.moreMenuSuggestRelationshipSubtitle,
-                            onClick = {
-                                suggestFormInstance++
-                                activeDestination = MoreDestination.SUGGEST_RELATIONSHIP
-                            },
-                            testTag = "more_row_suggest_relationship",
-                        )
+                MoreGroupDivider()
 
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant,
-                        )
-                    }
+                MoreMenuRow(
+                    icon = Icons.Outlined.AccountTree,
+                    title = strings.moreMenuFamilyTree,
+                    subtitle = strings.moreMenuFamilyTreeSubtitle,
+                    onClick = {
+                        activeDestination = MoreDestination.FAMILY_TREE
+                        if (!treeLookupDone && !treeLookupInProgress) {
+                            treeLookupInProgress = true
+                            scope.launch {
+                                val myId = familyTreeRepository.getMyTreePerson().getOrNull()
+                                treeRootPersonId = myId
+                                treeLookupDone = true
+                                treeLookupInProgress = false
+                                if (!myId.isNullOrBlank()) {
+                                    familyTreeViewModel.loadTree(myId, forceRefresh = true)
+                                }
+                            }
+                        }
+                    },
+                    testTag = "more_row_family_tree",
+                )
 
-                    MoreMenuRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = strings.moreMenuNotifications,
-                        subtitle = strings.moreMenuNotificationsSubtitle,
-                        badgeCount = unreadCount,
-                        onClick = {
-                            notificationsViewModel?.refresh()
-                            activeDestination = MoreDestination.NOTIFICATIONS
-                        },
-                        testTag = "more_row_notifications",
-                    )
+                MoreGroupDivider()
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
+                MoreMenuRow(
+                    icon = Icons.Outlined.AccountBalance,
+                    title = strings.moreMenuTrust,
+                    subtitle = strings.moreMenuTrustSubtitle,
+                    onClick = { activeDestination = MoreDestination.TRUST },
+                    testTag = "more_row_trust",
+                )
+            }
 
-                    MoreMenuRow(
-                        icon = Icons.Outlined.AccountBalance,
-                        title = strings.moreMenuTrust,
-                        subtitle = strings.moreMenuTrustSubtitle,
-                        onClick = { activeDestination = MoreDestination.TRUST },
-                        testTag = "more_row_trust",
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
-
-                    MoreMenuRow(
-                        icon = Icons.Outlined.Storefront,
-                        title = strings.myBusinessesTitle,
-                        subtitle = strings.myBusinessesSubtitle,
-                        onClick = onOpenMyBusinesses,
-                        testTag = "more_row_my_businesses",
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
-
+            // GROUP 2: My tools (signed-in, role-gated, zero duplicates with bottom tabs)
+            MoreSectionHeader(title = strings.moreGroupMyTools)
+            MoreGroupCard {
+                if (userProfile.role == UserRole.MEMBER) {
                     MoreMenuRow(
                         icon = Icons.Outlined.Person,
                         title = strings.moreMenuAccount,
@@ -461,76 +554,117 @@ fun MoreScreen(
                         onClick = { activeDestination = MoreDestination.ACCOUNT },
                         testTag = "more_row_account",
                     )
+                    MoreGroupDivider()
+                }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
+                if (userProfile.role.isAdmin) {
+                    MoreMenuRow(
+                        icon = Icons.Outlined.EditNote,
+                        title = strings.moreMenuCorrections,
+                        subtitle = strings.moreMenuCorrectionsSubtitle,
+                        onClick = { activeDestination = MoreDestination.CORRECTIONS },
+                        testTag = "more_row_corrections",
                     )
+                    MoreGroupDivider()
+                } else if (userProfile.role == UserRole.MEMBER && canSuggestRelationship) {
+                    MoreMenuRow(
+                        icon = Icons.Outlined.AccountTree,
+                        title = strings.moreMenuSuggestRelationship,
+                        subtitle = strings.moreMenuSuggestRelationshipSubtitle,
+                        onClick = {
+                            suggestFormInstance++
+                            activeDestination = MoreDestination.SUGGEST_RELATIONSHIP
+                        },
+                        testTag = "more_row_suggest_relationship",
+                    )
+                    MoreGroupDivider()
+                }
+
+                MoreMenuRow(
+                    icon = Icons.Outlined.LockReset,
+                    title = strings.moreMenuChangePassword,
+                    subtitle = strings.moreMenuChangePasswordSubtitle,
+                    onClick = { activeDestination = MoreDestination.CHANGE_PASSWORD },
+                    testTag = "more_row_change_password",
+                )
+
+                MoreGroupDivider()
+
+                MoreMenuRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = strings.moreMenuNotifications,
+                    subtitle = strings.moreMenuNotificationsSubtitle,
+                    badgeCount = unreadCount,
+                    onClick = {
+                        notificationsViewModel?.refresh()
+                        activeDestination = MoreDestination.NOTIFICATIONS
+                    },
+                    testTag = "more_row_notifications",
+                )
+
+                MoreGroupDivider()
+
+                MoreMenuRow(
+                    icon = Icons.Outlined.Storefront,
+                    title = strings.myBusinessesTitle,
+                    subtitle = strings.myBusinessesSubtitle,
+                    onClick = onOpenMyBusinesses,
+                    testTag = "more_row_my_businesses",
+                )
+
+                // Step 6 slot: Sub-Admin Member password management (Sub-Admin only) goes here.
+
+                if (userProfile.role.isSuperAdmin) {
+                    MoreGroupDivider()
 
                     MoreMenuRow(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = strings.moreMenuSynnera,
-                        subtitle = strings.moreMenuSynneraSubtitle,
-                        onClick = onOpenBrandHub,
-                        testTag = "more_row_synnera",
+                        title = strings.moreMenuSynneraAdmin,
+                        subtitle = strings.moreMenuSynneraAdminSubtitle,
+                        onClick = { activeDestination = MoreDestination.SYNNERA_ADMIN },
+                        testTag = "more_row_synnera_admin",
+                    )
+
+                    MoreGroupDivider()
+
+                    MoreMenuRow(
+                        icon = Icons.Outlined.Settings,
+                        title = strings.moreMenuSettings,
+                        subtitle = strings.moreMenuSettingsSubtitle,
+                        onClick = { activeDestination = MoreDestination.SETTINGS },
+                        testTag = "more_row_settings",
                     )
                 }
             }
 
-            // Preferences & Logout card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLowest,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    LanguageSwitchMoreRow(
-                        currentLanguage = currentLanguage,
-                        onSelectLanguage = onSelectLanguage,
-                    )
+            // GROUP 3: Preferences
+            MoreSectionHeader(title = strings.moreGroupPreferences)
+            MoreGroupCard {
+                LanguageSwitchMoreRow(
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = onSelectLanguage,
+                )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
+                MoreGroupDivider()
 
-                    ThemeSwitchMoreRow(
-                        currentThemeMode = currentThemeMode,
-                        onClick = { showThemeDialog = true },
-                    )
+                ThemeSwitchMoreRow(
+                    currentThemeMode = currentThemeMode,
+                    onClick = { showThemeDialog = true },
+                )
+            }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
-
-                    MoreMenuRow(
-                        icon = Icons.Outlined.LockReset,
-                        title = strings.moreMenuChangePassword,
-                        subtitle = strings.moreMenuChangePasswordSubtitle,
-                        onClick = { activeDestination = MoreDestination.CHANGE_PASSWORD },
-                        testTag = "more_row_change_password",
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
-
-                    // Logout row
-                    MoreMenuRow(
-                        icon = Icons.AutoMirrored.Outlined.Logout,
-                        title = strings.moreMenuLogout,
-                        subtitle = strings.moreMenuLogoutSubtitle,
-                        iconContainerColor = colorScheme.errorContainer,
-                        iconTint = colorScheme.error,
-                        titleColor = colorScheme.error,
-                        onClick = { showLogoutDialog = true },
-                        testTag = "more_row_logout",
-                    )
-                }
+            // Logout last, danger style (detaches push token first via AuthViewModel.signOut)
+            MoreGroupCard {
+                MoreMenuRow(
+                    icon = Icons.AutoMirrored.Outlined.Logout,
+                    title = strings.moreMenuLogout,
+                    subtitle = strings.moreMenuLogoutSubtitle,
+                    iconContainerColor = colorScheme.errorContainer,
+                    iconTint = colorScheme.error,
+                    titleColor = colorScheme.error,
+                    onClick = { showLogoutDialog = true },
+                    testTag = "more_row_logout",
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -581,8 +715,8 @@ fun MoreScreen(
 }
 
 /**
- * Guest More tab: shows ONLY Language switch, Theme switch, Login, and Synnera.
- * Hides Notifications, Trust, Account, Admin, and Logout.
+ * Guest More tab: Login plus Preferences only.
+ * Synnera is a bottom tab for visitors (no duplicate entry here).
  */
 @Composable
 private fun GuestMoreScreen(
@@ -591,7 +725,6 @@ private fun GuestMoreScreen(
     currentThemeMode: AppThemeMode,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onOpenLogin: () -> Unit,
-    onOpenBrandHub: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -642,55 +775,31 @@ private fun GuestMoreScreen(
                 )
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colorScheme.surfaceContainerLowest,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    LanguageSwitchMoreRow(
-                        currentLanguage = currentLanguage,
-                        onSelectLanguage = onSelectLanguage,
-                    )
+            // Step 7 slot: Community Rules row (visible to everyone, including visitors).
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
+            MoreGroupCard {
+                MoreMenuRow(
+                    icon = Icons.AutoMirrored.Outlined.Login,
+                    title = strings.guestLoginButton,
+                    subtitle = strings.guestLoginSubtitle,
+                    onClick = onOpenLogin,
+                    testTag = "more_row_login",
+                )
+            }
 
-                    ThemeSwitchMoreRow(
-                        currentThemeMode = currentThemeMode,
-                        onClick = { showThemeDialog = true },
-                    )
+            MoreSectionHeader(title = strings.moreGroupPreferences)
+            MoreGroupCard {
+                LanguageSwitchMoreRow(
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = onSelectLanguage,
+                )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
+                MoreGroupDivider()
 
-                    MoreMenuRow(
-                        icon = Icons.AutoMirrored.Outlined.Login,
-                        title = strings.guestLoginButton,
-                        subtitle = strings.guestLoginSubtitle,
-                        onClick = onOpenLogin,
-                        testTag = "more_row_login",
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colorScheme.outlineVariant,
-                    )
-
-                    MoreMenuRow(
-                        icon = Icons.Outlined.AutoAwesome,
-                        title = strings.moreMenuSynnera,
-                        subtitle = strings.moreMenuSynneraSubtitle,
-                        onClick = onOpenBrandHub,
-                        testTag = "more_row_synnera",
-                    )
-                }
+                ThemeSwitchMoreRow(
+                    currentThemeMode = currentThemeMode,
+                    onClick = { showThemeDialog = true },
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -707,6 +816,40 @@ private fun GuestMoreScreen(
             onDismiss = { showThemeDialog = false },
         )
     }
+}
+
+@Composable
+private fun MoreSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+private fun MoreGroupCard(content: @Composable () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MoreGroupDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable
@@ -879,6 +1022,7 @@ private fun MoreMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag(testTag),

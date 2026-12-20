@@ -3,6 +3,7 @@ package com.example.feature.directory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +78,7 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.FullScreenImageViewer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +97,12 @@ fun PersonProfileScreen(
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val loadedDetails = (profileState as? PersonProfileState.Loaded)?.details
+    val loadedState = profileState as? PersonProfileState.Loaded
+    val loadedDetails = loadedState?.details
+    val linkedFamilyId = loadedState?.families
+        ?.sortedByDescending { it.isPrimary == true }
+        ?.firstOrNull { !it.familyRecordId.isNullOrBlank() }
+        ?.familyRecordId
 
     Scaffold(
         modifier = modifier
@@ -126,7 +134,7 @@ fun PersonProfileScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedDetails.shareText(currentLanguage),
+                                    text = loadedDetails.shareText(currentLanguage, linkedFamilyId),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -301,6 +309,19 @@ private fun PersonProfileLoadedContent(
     val biography = details.displayBiography(currentLanguage)
     val mapUrl = details.safeHttpsMapUrl
     val mobiles = details.cleanMobileNumbers
+    val linkedFamilyId = state.families
+        .sortedByDescending { it.isPrimary == true }
+        .firstOrNull { !it.familyRecordId.isNullOrBlank() }
+        ?.familyRecordId
+    var viewerPhotoUrl by remember(details.safePhotoUrl) { mutableStateOf<String?>(null) }
+
+    viewerPhotoUrl?.let { url ->
+        FullScreenImageViewer(
+            imageUrl = url,
+            title = fullName,
+            onDismiss = { viewerPhotoUrl = null },
+        )
+    }
 
     val infoItems = buildList {
         details.displayFatherName(currentLanguage)?.let {
@@ -359,6 +380,7 @@ private fun PersonProfileLoadedContent(
                     photoUrl = details.safePhotoUrl,
                     initial = details.avatarInitial(currentLanguage),
                     contentDescription = fullName,
+                    onPhotoClick = details.safePhotoUrl?.let { url -> { viewerPhotoUrl = url } },
                 )
 
                 Text(
@@ -467,7 +489,7 @@ private fun PersonProfileLoadedContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = details.shareText(currentLanguage),
+                                text = details.shareText(currentLanguage, linkedFamilyId),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },
@@ -974,15 +996,24 @@ private fun PersonAvatarLarge(
     photoUrl: String?,
     initial: String,
     contentDescription: String,
+    onPhotoClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var imageFailed by remember(photoUrl) { mutableStateOf(false) }
+    val canOpenViewer = photoUrl != null && !imageFailed && onPhotoClick != null
 
     Box(
         modifier = Modifier
             .size(92.dp)
             .clip(CircleShape)
-            .background(colorScheme.primaryContainer),
+            .background(colorScheme.primaryContainer)
+            .then(
+                if (canOpenViewer) {
+                    Modifier.clickable(role = Role.Image) { onPhotoClick?.invoke() }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(

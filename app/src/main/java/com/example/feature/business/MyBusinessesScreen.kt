@@ -625,7 +625,11 @@ private fun MyBusinessCard(
                                     } else {
                                         "${strings.businessFormPhotosLabel} ${idx + 1}"
                                     },
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = if (idx == 0 && displayLogo != null) {
+                                        ContentScale.Fit
+                                    } else {
+                                        ContentScale.Crop
+                                    },
                                     modifier = Modifier
                                         .size(54.dp)
                                         .clip(RoundedCornerShape(8.dp))
