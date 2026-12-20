@@ -87,8 +87,8 @@ enum class AjmeriTab(
  *
  * - Visitor (`role == null`): Directory, Business, Synnera, More
  * - Member (`UserRole.MEMBER`): Directory, Business, Chat, Synnera, More
- * - Sub-Admin (`UserRole.SUB_ADMIN`): Directory, Business, Chat, Dashboard, More
- * - Super Admin (`UserRole.SUPER_ADMIN`): Directory, Business, Chat, Dashboard, More
+ * - Sub-Admin (`UserRole.SUB_ADMIN`): Directory, Business, Dashboard, Chat, More
+ * - Super Admin (`UserRole.SUPER_ADMIN`): Directory, Business, Dashboard, Chat, More
  */
 fun visibleTabsFor(role: UserRole?): List<AjmeriTab> = when (role) {
     UserRole.SUB_ADMIN,
@@ -96,8 +96,8 @@ fun visibleTabsFor(role: UserRole?): List<AjmeriTab> = when (role) {
     -> listOf(
         AjmeriTab.DIRECTORY,
         AjmeriTab.BUSINESS,
-        AjmeriTab.CHAT,
         AjmeriTab.DASHBOARD,
+        AjmeriTab.CHAT,
         AjmeriTab.MORE,
     )
 

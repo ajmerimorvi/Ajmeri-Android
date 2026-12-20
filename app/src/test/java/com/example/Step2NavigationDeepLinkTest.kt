@@ -10,6 +10,7 @@ import com.example.core.preferences.AppLanguage
 import com.example.feature.business.BusinessListingDetail
 import com.example.feature.directory.FamilyDetails
 import com.example.feature.directory.PersonProfileDetails
+import com.example.feature.events.EventDetail
 import com.example.ui.navigation.AjmeriTab
 import com.example.ui.navigation.visibleTabsFor
 import org.junit.Assert.assertEquals
@@ -35,11 +36,11 @@ class Step2NavigationDeepLinkTest {
             visibleTabsFor(UserRole.MEMBER),
         )
         assertEquals(
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.CHAT, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.DASHBOARD, AjmeriTab.CHAT, AjmeriTab.MORE),
             visibleTabsFor(UserRole.SUB_ADMIN),
         )
         assertEquals(
-            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.CHAT, AjmeriTab.DASHBOARD, AjmeriTab.MORE),
+            listOf(AjmeriTab.DIRECTORY, AjmeriTab.BUSINESS, AjmeriTab.DASHBOARD, AjmeriTab.CHAT, AjmeriTab.MORE),
             visibleTabsFor(UserRole.SUPER_ADMIN),
         )
     }
@@ -122,6 +123,16 @@ class Step2NavigationDeepLinkTest {
         val business = BusinessListingDetail(id = validUuid, nameEn = "Ajmeri Store")
         val businessShare = business.shareText(AppLanguage.ENGLISH, EnglishStrings)
         assertTrue(businessShare.contains("${SupabaseConfig.PWA_ORIGIN}/?business=$validUuid"))
+
+        val event = EventDetail(id = validUuid, titleEn = "Community Gathering", venueEn = "Main Hall")
+        val eventShare = event.shareText(AppLanguage.ENGLISH)
+        assertTrue(eventShare.endsWith("\n${SupabaseConfig.PWA_ORIGIN}/?v3event=$validUuid"))
+
+        val eventInvalidId = EventDetail(id = "not-a-uuid", titleEn = "Community Gathering")
+        assertFalse(eventInvalidId.shareText(AppLanguage.ENGLISH).contains("?v3event="))
+
+        val eventNullId = EventDetail(id = null, titleEn = "Community Gathering")
+        assertFalse(eventNullId.shareText(AppLanguage.ENGLISH).contains("https://"))
     }
 
     @Test

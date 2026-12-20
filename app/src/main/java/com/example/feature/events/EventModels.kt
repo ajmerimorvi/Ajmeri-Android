@@ -195,7 +195,7 @@ data class EventDetail(
         }
     }
 
-    fun shareText(language: AppLanguage): String = buildString {
+    fun shareText(language: AppLanguage, eventId: String? = id): String = buildString {
         append(displayTitle(language))
         formatEventDateTimeRange(startAt, endAt, language)?.let {
             append("\n")
@@ -204,6 +204,13 @@ data class EventDetail(
         displayVenue(language)?.let {
             append("\n")
             append(it)
+        }
+        val validId = eventId?.trim()?.takeIf {
+            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
+        }
+        if (validId != null) {
+            append("\n")
+            append(com.example.core.config.SupabaseConfig.eventShareUrl(validId))
         }
     }
 

@@ -40,6 +40,7 @@ object SupabaseConfig {
 
     fun familyShareUrl(familyId: String): String = "$PWA_ORIGIN/?family=${familyId.trim()}"
     fun businessShareUrl(businessId: String): String = "$PWA_ORIGIN/?business=${businessId.trim()}"
+    fun eventShareUrl(eventId: String): String = "$PWA_ORIGIN/?v3event=${eventId.trim()}"
 
     val supabaseUrl: String = BuildConfig.SUPABASE_URL.ifBlank { PLACEHOLDER_SUPABASE_URL }
     val supabaseAnonKey: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank { PLACEHOLDER_SUPABASE_ANON_KEY }
