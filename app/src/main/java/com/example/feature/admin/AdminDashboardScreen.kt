@@ -149,6 +149,7 @@ fun AdminDashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenSynnera: () -> Unit,
     onOpenCityModerators: () -> Unit,
+    onOpenBulkImport: () -> Unit = {},
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     viewModel: AdminDashboardViewModel = viewModel(),
@@ -540,11 +541,13 @@ fun AdminDashboardScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 color = colorScheme.outlineVariant,
                             )
-                            AdminInfoRow(
+                            AdminActionTileRow(
                                 icon = Icons.Outlined.UploadFile,
-                                title = strings.adminInfoBulkImportTitle,
-                                subtitle = strings.adminInfoBulkImportSubtitle,
-                                testTag = "admin_info_bulk_import",
+                                title = strings.adminTileBulkImport,
+                                subtitle = strings.adminTileBulkImportSubtitle,
+                                badgeCount = 0,
+                                onClick = onOpenBulkImport,
+                                testTag = "admin_tile_bulk_import",
                             )
                         }
                     }

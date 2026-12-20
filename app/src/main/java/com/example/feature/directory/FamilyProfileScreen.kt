@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Call
@@ -110,6 +111,7 @@ fun FamilyProfileScreen(
     onArchiveFamily: ((String) -> Unit)? = null,
     onSoftDeleteFamily: ((String) -> Unit)? = null,
     onSuggestCorrection: ((String, FamilyDetails) -> Unit)? = null,
+    onViewFamilyTree: ((String) -> Unit)? = null,
     isFromSharedLink: Boolean = false,
 ) {
     BackHandler(onBack = onBackClick)
@@ -486,6 +488,7 @@ fun FamilyProfileScreen(
                         adminBusyMessage = adminBusyMessage,
                         adminActionError = adminActionError,
                         onSuggestCorrection = if (isGuest) null else onSuggestCorrection,
+                        onViewFamilyTree = onViewFamilyTree,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxSize(),
@@ -507,6 +510,7 @@ private fun FamilyProfileContent(
     adminBusyMessage: String?,
     adminActionError: String?,
     onSuggestCorrection: ((String, FamilyDetails) -> Unit)?,
+    onViewFamilyTree: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -696,6 +700,25 @@ private fun FamilyProfileContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(strings.profileShareLabel)
+                    }
+                }
+
+                if (onViewFamilyTree != null) {
+                    FilledTonalButton(
+                        onClick = { onViewFamilyTree(familyId) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("profile_family_tree_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountTree,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.viewFamilyTreeButton)
                     }
                 }
             }

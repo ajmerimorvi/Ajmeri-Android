@@ -53,6 +53,25 @@ class FamilyTreeRepository(
     }
 
     /**
+     * Calls RPC `get_family_people_phase5` with `p_family_id`.
+     */
+    suspend fun getFamilyPeoplePhase5(
+        familyId: String,
+    ): Result<List<FamilyPersonOption>> = runSuspendCatching {
+        ensureConfigured()
+
+        val rpcParams = buildJsonObject {
+            put("p_family_id", familyId.trim())
+        }
+
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_GET_FAMILY_PEOPLE, parameters = rpcParams)
+            .decodeAs<JsonElement>()
+
+        parseFamilyPeoplePhase5(element)
+    }
+
+    /**
      * Calls RPC `get_family_tree_generations_phase5` with `p_root`, `p_up`, `p_down`,
      * `p_side`, and `p_node_limit = 200`.
      */
@@ -155,6 +174,7 @@ class FamilyTreeRepository(
 
         private const val RPC_SEARCH_TREE_PEOPLE = "search_tree_people_phase5"
         private const val RPC_GET_MY_TREE_PERSON = "get_my_tree_person_phase5"
+        private const val RPC_GET_FAMILY_PEOPLE = "get_family_people_phase5"
         private const val RPC_GET_TREE_GENERATIONS = "get_family_tree_generations_phase5"
         private const val RPC_EXPORT_COMMUNITY_TREE = "export_community_tree_phase5"
     }

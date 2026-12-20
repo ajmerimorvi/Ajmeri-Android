@@ -1892,6 +1892,44 @@ interface AppStrings {
     val subAdminPwdDoneButton: String
     val subAdminPwdResetSuccessBanner: String
 
+    // Step 6B: Family -> Tree picker & CSV Bulk Import
+    val familyTreePickerTitle: String
+    val familyTreePickerSubtitle: String
+    val familyTreeEmptyPeopleMessage: String
+    val familyTreeMarkerHead: String
+    val familyTreeMarkerDeceased: String
+    val familyTreeLoadingPeople: String
+
+    val adminTileBulkImport: String
+    val adminTileBulkImportSubtitle: String
+    val bulkImportScreenTitle: String
+    val bulkImportPickCsvButton: String
+    val bulkImportFormatNote: String
+    val bulkImportColumnsHint: String
+    val bulkImportSummaryFormat: String
+    val bulkImportValidChipFormat: String
+    val bulkImportInvalidChipFormat: String
+    val bulkImportDuplicateWarningFormat: String
+    val bulkImportRowNumberFormat: String
+    val bulkImportConfirmDuplicatesLabel: String
+    val bulkImportSubmitButtonFormat: String
+    val bulkImportConfirmTitle: String
+    val bulkImportConfirmMessageFormat: String
+    val bulkImportConfirmAction: String
+    val bulkImportResultTitle: String
+    val bulkImportResultCreatedFormat: String
+    val bulkImportResultSkippedFormat: String
+    val bulkImportResultDuplicatesFormat: String
+    val bulkImportResultFailedFormat: String
+    val bulkImportEmptyFileError: String
+    val bulkImportNoValidRowsError: String
+    val bulkImportReadError: String
+    val bulkImportResetButton: String
+    val bulkImportErrMissingHeadName: String
+    val bulkImportErrInvalidMapUrl: String
+    val bulkImportErrInvalidMobile: String
+    val bulkImportWarnPossibleDuplicate: String
+
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
         UserRole.SUB_ADMIN -> roleSubAdmin
@@ -3769,6 +3807,44 @@ object GujaratiStrings : AppStrings {
     override val subAdminPwdCopiedMessage = "પાસવર્ડ કૉપી થયો."
     override val subAdminPwdDoneButton = "બંધ કરો"
     override val subAdminPwdResetSuccessBanner = "પાસવર્ડ સફળતાપૂર્વક રીસેટ થયો."
+
+    // Step 6B: Family -> Tree picker & CSV Bulk Import
+    override val familyTreePickerTitle = "કોનું કુટુંબ વૃક્ષ?"
+    override val familyTreePickerSubtitle = "વૃક્ષ જોવા માટે આ કુટુંબની વ્યક્તિ પસંદ કરો."
+    override val familyTreeEmptyPeopleMessage = "આ કુટુંબ સાથે હજુ કોઈ દૃશ્યમાન વ્યક્તિ જોડાયેલ નથી. પહેલા મુખ્ય સભ્યને વ્યક્તિ તરીકે ઉમેરો."
+    override val familyTreeMarkerHead = "મુખ્ય"
+    override val familyTreeMarkerDeceased = "સ્વર્ગસ્થ"
+    override val familyTreeLoadingPeople = "કુટુંબના સભ્યો લોડ થઈ રહ્યા છે..."
+
+    override val adminTileBulkImport = "બલ્ક ઇમ્પોર્ટ (CSV)"
+    override val adminTileBulkImportSubtitle = "CSV ફાઇલમાંથી એકસાથે અનેક કુટુંબ રેકોર્ડ ઉમેરો"
+    override val bulkImportScreenTitle = "બલ્ક ઇમ્પોર્ટ"
+    override val bulkImportPickCsvButton = "CSV ફાઇલ પસંદ કરો"
+    override val bulkImportFormatNote = "એપને હળવી રાખવા માટે હાલમાં CSV ફોર્મેટ સપોર્ટેડ છે (XLSX નથી). Excel માંથી \"Save as CSV (UTF-8)\" કરીને પસંદ કરો."
+    override val bulkImportColumnsHint = "કૉલમ: head_name_gu, head_name_en, father_name_gu, father_name_en, sub_caste_gu, sub_caste_en, village_city_gu, village_city_en, area_gu, area_en, address_gu, address_en, home_map_url, mobile_number"
+    override val bulkImportSummaryFormat = "કુલ %d હરોળ"
+    override val bulkImportValidChipFormat = "માન્ય: %d"
+    override val bulkImportInvalidChipFormat = "અમાન્ય: %d"
+    override val bulkImportDuplicateWarningFormat = "ડુપ્લિકેટ ચેતવણી: %d"
+    override val bulkImportRowNumberFormat = "હરોળ %d"
+    override val bulkImportConfirmDuplicatesLabel = "ડુપ્લિકેટ મળે તો પણ ઇમ્પોર્ટ કરવાની પુષ્ટિ કરો"
+    override val bulkImportSubmitButtonFormat = "%d માન્ય રેકોર્ડ ઇમ્પોર્ટ કરો"
+    override val bulkImportConfirmTitle = "બલ્ક ઇમ્પોર્ટની પુષ્ટિ કરો"
+    override val bulkImportConfirmMessageFormat = "%d માન્ય કુટુંબ રેકોર્ડ સર્વર પર મોકલવામાં આવશે. અમાન્ય હરોળ છોડી દેવામાં આવશે."
+    override val bulkImportConfirmAction = "ઇમ્પોર્ટ કરો"
+    override val bulkImportResultTitle = "ઇમ્પોર્ટ પરિણામ"
+    override val bulkImportResultCreatedFormat = "બનેલા રેકોર્ડ: %d"
+    override val bulkImportResultSkippedFormat = "છોડેલા: %d"
+    override val bulkImportResultDuplicatesFormat = "ડુપ્લિકેટ: %d"
+    override val bulkImportResultFailedFormat = "નિષ્ફળ: %d"
+    override val bulkImportEmptyFileError = "પસંદ કરેલી CSV ફાઇલ ખાલી છે અથવા તેમાં ડેટા હરોળ નથી."
+    override val bulkImportNoValidRowsError = "ઇમ્પોર્ટ કરવા માટે કોઈ માન્ય હરોળ નથી."
+    override val bulkImportReadError = "CSV ફાઇલ વાંચી શકાઈ નથી."
+    override val bulkImportResetButton = "બીજી ફાઇલ પસંદ કરો"
+    override val bulkImportErrMissingHeadName = "head_name_gu અથવા head_name_en જરૂરી છે."
+    override val bulkImportErrInvalidMapUrl = "home_map_url https:// થી શરૂ થવું જોઈએ."
+    override val bulkImportErrInvalidMobile = "અમાન્ય મોબાઇલ નંબર."
+    override val bulkImportWarnPossibleDuplicate = "આ ફાઇલમાં સંભવિત ડુપ્લિકેટ"
 }
 
 object EnglishStrings : AppStrings {
@@ -5641,6 +5717,44 @@ object EnglishStrings : AppStrings {
     override val subAdminPwdCopiedMessage = "Password copied."
     override val subAdminPwdDoneButton = "Close"
     override val subAdminPwdResetSuccessBanner = "Password reset successfully."
+
+    // Step 6B: Family -> Tree picker & CSV Bulk Import
+    override val familyTreePickerTitle = "Whose tree?"
+    override val familyTreePickerSubtitle = "Select a family member to open their tree."
+    override val familyTreeEmptyPeopleMessage = "No visible people are linked to this family yet. Add the head as a person first."
+    override val familyTreeMarkerHead = "Head"
+    override val familyTreeMarkerDeceased = "Deceased"
+    override val familyTreeLoadingPeople = "Loading family members..."
+
+    override val adminTileBulkImport = "Bulk import (CSV)"
+    override val adminTileBulkImportSubtitle = "Validate and import multiple family records from a CSV file"
+    override val bulkImportScreenTitle = "Bulk import"
+    override val bulkImportPickCsvButton = "Pick CSV file"
+    override val bulkImportFormatNote = "CSV is supported to keep the app lightweight (XLSX is omitted to avoid heavy dependencies). In Excel, use \"Save as CSV (UTF-8)\"."
+    override val bulkImportColumnsHint = "Columns: head_name_gu, head_name_en, father_name_gu, father_name_en, sub_caste_gu, sub_caste_en, village_city_gu, village_city_en, area_gu, area_en, address_gu, address_en, home_map_url, mobile_number"
+    override val bulkImportSummaryFormat = "%d rows parsed"
+    override val bulkImportValidChipFormat = "Valid: %d"
+    override val bulkImportInvalidChipFormat = "Invalid: %d"
+    override val bulkImportDuplicateWarningFormat = "Duplicates: %d"
+    override val bulkImportRowNumberFormat = "Row %d"
+    override val bulkImportConfirmDuplicatesLabel = "Confirm import even if duplicates are found"
+    override val bulkImportSubmitButtonFormat = "Import %d valid rows"
+    override val bulkImportConfirmTitle = "Confirm bulk import"
+    override val bulkImportConfirmMessageFormat = "%d valid family records will be sent to the server. Invalid rows will be skipped."
+    override val bulkImportConfirmAction = "Import"
+    override val bulkImportResultTitle = "Import summary"
+    override val bulkImportResultCreatedFormat = "Created: %d"
+    override val bulkImportResultSkippedFormat = "Skipped: %d"
+    override val bulkImportResultDuplicatesFormat = "Duplicates: %d"
+    override val bulkImportResultFailedFormat = "Failed: %d"
+    override val bulkImportEmptyFileError = "The selected CSV file is empty or has no data rows."
+    override val bulkImportNoValidRowsError = "There are no valid rows to import."
+    override val bulkImportReadError = "Could not read the selected CSV file."
+    override val bulkImportResetButton = "Pick another file"
+    override val bulkImportErrMissingHeadName = "head_name_gu or head_name_en is required."
+    override val bulkImportErrInvalidMapUrl = "home_map_url must start with https://."
+    override val bulkImportErrInvalidMobile = "Invalid mobile number."
+    override val bulkImportWarnPossibleDuplicate = "Possible duplicate in file"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

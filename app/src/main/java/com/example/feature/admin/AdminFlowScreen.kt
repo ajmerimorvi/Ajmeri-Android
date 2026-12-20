@@ -53,6 +53,7 @@ private enum class AdminScreenRoute {
     GLOBAL_SETTINGS,
     SYNNERA_ADMIN,
     CITY_MODERATORS,
+    BULK_IMPORT,
 }
 
 @Composable
@@ -236,6 +237,11 @@ fun AdminFlowScreen(
                 onOpenCityModerators = {
                     if (userRole.isSuperAdmin) {
                         route = AdminScreenRoute.CITY_MODERATORS
+                    }
+                },
+                onOpenBulkImport = {
+                    if (userRole.isSuperAdmin) {
+                        route = AdminScreenRoute.BULK_IMPORT
                     }
                 },
                 viewModel = dashboardViewModel,
@@ -614,6 +620,24 @@ fun AdminFlowScreen(
                     onBackClick = {
                         dashboardViewModel.loadSummary()
                         route = AdminScreenRoute.DASHBOARD
+                    },
+                    modifier = modifier,
+                )
+            } else {
+                route = AdminScreenRoute.DASHBOARD
+            }
+        }
+
+        AdminScreenRoute.BULK_IMPORT -> {
+            if (userRole.isSuperAdmin) {
+                AdminBulkImportScreen(
+                    onBackClick = {
+                        dashboardViewModel.loadSummary()
+                        route = AdminScreenRoute.DASHBOARD
+                    },
+                    onImportCompleted = {
+                        dashboardViewModel.loadSummary()
+                        onDirectoryDataChanged()
                     },
                     modifier = modifier,
                 )

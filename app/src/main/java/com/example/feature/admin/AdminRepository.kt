@@ -49,6 +49,22 @@ class AdminRepository(
         parseCreateFamilyResult(element)
     }
 
+    // 2b. Bulk Create Family Records (Super Admin only)
+    suspend fun bulkCreateFamilyRecords(
+        rows: JsonArray,
+        confirmDuplicates: Boolean,
+    ): Result<BulkImportResultSummary> = runSuspendCatching {
+        ensureConfigured()
+        val params = buildJsonObject {
+            put("p_rows", rows)
+            put("p_confirm_duplicates", confirmDuplicates)
+        }
+        val element = clientProvider().postgrest
+            .rpc(function = RPC_BULK_CREATE_FAMILIES, parameters = params)
+            .decodeAs<JsonElement>()
+        parseBulkCreateResult(element)
+    }
+
     // 3. Get Family Details (delegated for consistent parsing)
     suspend fun getFamilyDetails(familyId: String): Result<FamilyDetails> =
         directoryRepository.getFamilyDetails(familyId)
@@ -249,6 +265,7 @@ class AdminRepository(
 
         private const val RPC_DASHBOARD_SUMMARY = "get_admin_dashboard_summary"
         private const val RPC_CREATE_FAMILY = "create_family_record"
+        private const val RPC_BULK_CREATE_FAMILIES = "bulk_create_family_records"
         private const val RPC_UPDATE_FAMILY = "update_family_record"
         private const val RPC_ARCHIVE_FAMILY = "archive_family_record"
         private const val RPC_SOFT_DELETE_FAMILY = "soft_delete_family_record"

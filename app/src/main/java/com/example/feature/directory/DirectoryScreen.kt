@@ -106,8 +106,16 @@ import com.example.feature.synnera.SynneraPlacement
 import com.example.feature.synnera.SynneraPlacementViewModel
 import com.example.feature.synnera.SynneraRepository
 import com.example.feature.synnera.SynneraSponsoredCard
+import com.example.feature.tree.FamilyPeoplePickerDialog
+import com.example.feature.tree.FamilyTreeOpenResult
+import com.example.feature.tree.FamilyTreePickerDialogState
+import com.example.feature.tree.FamilyTreeRepository
 import com.example.feature.tree.FamilyTreeScreen
 import com.example.feature.tree.FamilyTreeViewModel
+import com.example.feature.tree.resolveFamilyTreeOpenResult
+import com.example.core.config.formatCleanSupabaseError
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.feature.tree.TreeSearchScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,6 +158,36 @@ fun DirectoryScreen(
     var suggestingFor by remember { mutableStateOf<Pair<String, FamilyDetails>?>(null) }
     var visibilityFor by remember { mutableStateOf<Pair<String, FamilyDetails>?>(null) }
     var pendingPhotoFamilyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var treePickerState by remember { mutableStateOf<FamilyTreePickerDialogState>(FamilyTreePickerDialogState.Closed) }
+    val treePickerScope = rememberCoroutineScope()
+    val familyTreeRepository = remember { FamilyTreeRepository() }
+    val treeLookupLauncher: (String) -> Unit = { familyId ->
+        treePickerState = FamilyTreePickerDialogState.Loading(familyId)
+        treePickerScope.launch {
+            familyTreeRepository.getFamilyPeoplePhase5(familyId).fold(
+                onSuccess = { people ->
+                    when (val resolved = resolveFamilyTreeOpenResult(people)) {
+                        FamilyTreeOpenResult.Empty -> {
+                            treePickerState = FamilyTreePickerDialogState.Empty(familyId)
+                        }
+                        is FamilyTreeOpenResult.Single -> {
+                            treePickerState = FamilyTreePickerDialogState.Closed
+                            viewModel.openFamilyTree(resolved.personId)
+                        }
+                        is FamilyTreeOpenResult.Multiple -> {
+                            treePickerState = FamilyTreePickerDialogState.Picking(familyId, resolved.people)
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    treePickerState = FamilyTreePickerDialogState.Error(
+                        familyId = familyId,
+                        message = formatCleanSupabaseError(error),
+                    )
+                },
+            )
+        }
+    }
 
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -279,6 +317,9 @@ fun DirectoryScreen(
                 } else {
                     { fid, details -> suggestingFor = fid to details }
                 },
+                onViewFamilyTree = { fid ->
+                    treeLookupLauncher(fid)
+                },
                 isFromSharedLink = when (val s = activeDetail.state) {
                     is FamilyProfileState.Error -> viewModel.isFromSharedLink(s.familyId)
                     is FamilyProfileState.Loading -> viewModel.isFromSharedLink(s.familyId)
@@ -286,6 +327,16 @@ fun DirectoryScreen(
                     FamilyProfileState.Closed -> false
                 },
                 modifier = modifier,
+            )
+            FamilyPeoplePickerDialog(
+                state = treePickerState,
+                currentLanguage = currentLanguage,
+                onSelectPerson = { person ->
+                    treePickerState = FamilyTreePickerDialogState.Closed
+                    viewModel.openFamilyTree(person.id)
+                },
+                onRetry = { fid -> treeLookupLauncher(fid) },
+                onDismiss = { treePickerState = FamilyTreePickerDialogState.Closed },
             )
             return
         }
