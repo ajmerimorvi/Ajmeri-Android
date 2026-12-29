@@ -1,5 +1,6 @@
 package com.example.feature.synnera
 
+import com.example.core.preferences.AppLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -11,6 +12,7 @@ import java.util.Locale
 
 const val SYNNERA_WEBSITE_ORIGIN = "https://www.synnera.com"
 const val SYNNERA_SITE_JSON_URL = "$SYNNERA_WEBSITE_ORIGIN/content/site.json"
+const val SYNNERA_SITE_GU_JSON_URL = "$SYNNERA_WEBSITE_ORIGIN/content/site.gu.json"
 const val SYNNERA_DEFAULT_PHONE = "8866670222"
 const val SYNNERA_DEFAULT_WHATSAPP = "8866670222"
 const val SYNNERA_DEFAULT_WEBSITE = SYNNERA_WEBSITE_ORIGIN
@@ -441,12 +443,18 @@ data class SynneraMergedBrandHub(
 )
 
 /**
- * Pure merge function matching PWA V1.10.2 rules:
- * - Returns null ONLY if both website JSON and database hub are unavailable.
+ * Pure merge function matching PWA V1.10.2 rules plus Gujarati website overlay (V1.11.0):
+ * - Returns null ONLY if website JSON (site / siteGu) and database hub are all unavailable.
  * - Section order: hero, about, products, education, designs, offers, brochures, contact.
  * - designs, offers, and brochures ALWAYS come strictly from the database (hidden if none).
- * - If website JSON fails, falls back to database hub alone.
- * - Applies brand-text normalizer ("સિન્નેરા" -> "સિનેરા") to ALL text from both sources.
+ * - When language is GUJARATI:
+ *   - Uses site.gu.json text for brand, home, about, products, manufacturing, capabilities.
+ *   - Matches products by slug (or slugified English title if English product has no slug).
+ *   - Always takes images, links, phone, WhatsApp, email, website, and colours from site.json.
+ *   - Falls back to Gujarati database content when Gujarati website text is missing or site.gu.json fails.
+ *   - A product with no Gujarati entry in site.gu.json may stay in English.
+ * - When language is ENGLISH: ignores siteGu; existing English behaviour is unchanged.
+ * - Applies brand-text normalizer ("સિન્નેરા" -> "સિનેરા") to ALL text from all sources.
  * - Enforces HTTPS-only images (prefixing "/" paths with https://www.synnera.com).
  * - Defaults: primary #330066, gold #FFD700, tagline "Let your Life Flow",
  *   phone/WhatsApp 8866670222, website https://www.synnera.com.
@@ -454,8 +462,12 @@ data class SynneraMergedBrandHub(
 fun mergeSynneraBrandHub(
     dbHub: SynneraBrandHubResponse?,
     site: SynneraSiteJson?,
+    siteGu: SynneraSiteJson? = null,
+    language: AppLanguage = AppLanguage.ENGLISH,
 ): SynneraMergedBrandHub? {
-    if (dbHub == null && site == null) return null
+    val isGujarati = language == AppLanguage.GUJARATI
+    val effectiveSiteGu = if (isGujarati) siteGu else null
+    if (dbHub == null && site == null && effectiveSiteGu == null) return null
 
     val dbSections = dbHub?.sections.orEmpty().filter { it.isEnabled }
     fun findDbSection(type: String): SynneraBrandHubSection? =
@@ -463,15 +475,31 @@ fun mergeSynneraBrandHub(
 
     val dbBrand = dbHub?.brand
     val siteBrand = site?.brand
+    val guBrand = effectiveSiteGu?.brand
+
+    fun pickLocalized(guText: String?, dbText: String?, enText: String?): String? = if (isGujarati) {
+        normalizeSynneraBrandTextOrNull(guText)
+            ?: normalizeSynneraBrandTextOrNull(dbText)
+            ?: normalizeSynneraBrandTextOrNull(enText)
+    } else {
+        normalizeSynneraBrandTextOrNull(enText)
+            ?: normalizeSynneraBrandTextOrNull(dbText)
+    }
+
+    val mergedBrandName = if (isGujarati) {
+        normalizeSynneraBrandTextOrNull(guBrand?.name)
+            ?: normalizeSynneraBrandTextOrNull(dbBrand?.name)
+            ?: "સિનેરા"
+    } else {
+        normalizeSynneraBrandTextOrNull(siteBrand?.name)
+            ?: normalizeSynneraBrandTextOrNull(dbBrand?.name)
+            ?: "Synnera"
+    }
 
     val mergedBrand = SynneraBrandInfo(
-        name = normalizeSynneraBrandTextOrNull(siteBrand?.name)
-            ?: normalizeSynneraBrandTextOrNull(dbBrand?.name)
-            ?: "Synnera",
-        legalName = normalizeSynneraBrandTextOrNull(siteBrand?.legalName)
-            ?: normalizeSynneraBrandTextOrNull(dbBrand?.legalName),
-        tagline = normalizeSynneraBrandTextOrNull(siteBrand?.tagline)
-            ?: normalizeSynneraBrandTextOrNull(dbBrand?.tagline)
+        name = mergedBrandName,
+        legalName = pickLocalized(guBrand?.legalName, dbBrand?.legalName, siteBrand?.legalName),
+        tagline = pickLocalized(guBrand?.tagline, dbBrand?.tagline, siteBrand?.tagline)
             ?: SYNNERA_FALLBACK_TAGLINE,
         primaryColor = validHexOrNull(siteBrand?.primaryColor)
             ?: validHexOrNull(dbBrand?.primaryColor)
@@ -480,29 +508,26 @@ fun mergeSynneraBrandHub(
             ?: SYNNERA_FALLBACK_GOLD_HEX,
     )
 
-    // 1. Hero
+    // 1. Hero (image ALWAYS from site.json)
     val dbHero = findDbSection("hero")
     val hero = SynneraHeroContent(
-        headline = normalizeSynneraBrandTextOrNull(site?.home?.headline)
-            ?: dbHero?.resolvedTitle
+        headline = pickLocalized(effectiveSiteGu?.home?.headline, dbHero?.resolvedTitle, site?.home?.headline)
             ?: mergedBrand.resolvedName,
-        subheadline = normalizeSynneraBrandTextOrNull(site?.home?.subheadline)
-            ?: normalizeSynneraBrandTextOrNull(dbHero?.subtitle)
+        subheadline = pickLocalized(effectiveSiteGu?.home?.subheadline, dbHero?.subtitle, site?.home?.subheadline)
             ?: mergedBrand.resolvedTagline,
-        body = normalizeSynneraBrandTextOrNull(site?.home?.body)
-            ?: dbHero?.resolvedBody,
+        body = pickLocalized(effectiveSiteGu?.home?.body, dbHero?.resolvedBody, site?.home?.body),
         heroImageUrl = resolveSynneraHttpsImageUrl(site?.home?.heroImage),
-        ctaPrimary = normalizeSynneraBrandTextOrNull(site?.home?.ctaPrimary),
+        ctaPrimary = pickLocalized(effectiveSiteGu?.home?.ctaPrimary, null, site?.home?.ctaPrimary),
         legalName = mergedBrand.legalName?.takeIf { !it.equals(mergedBrand.resolvedName, ignoreCase = true) },
     )
 
-    // 2. About
+    // 2. About (image ALWAYS from site.json)
     val dbAbout = findDbSection("about")
-    val about = if (site?.about != null) {
+    val about = if (site?.about != null || effectiveSiteGu?.about != null) {
         SynneraAboutContent(
-            title = normalizeSynneraBrandTextOrNull(site.about.title) ?: dbAbout?.resolvedTitle,
-            body = normalizeSynneraBrandTextOrNull(site.about.body) ?: dbAbout?.resolvedBody,
-            imageUrl = resolveSynneraHttpsImageUrl(site.about.image),
+            title = pickLocalized(effectiveSiteGu?.about?.title, dbAbout?.resolvedTitle, site?.about?.title),
+            body = pickLocalized(effectiveSiteGu?.about?.body, dbAbout?.resolvedBody, site?.about?.body),
+            imageUrl = resolveSynneraHttpsImageUrl(site?.about?.image),
         ).takeIf { it.hasContent }
     } else if (dbAbout != null) {
         SynneraAboutContent(
@@ -513,58 +538,154 @@ fun mergeSynneraBrandHub(
         null
     }
 
-    // 3. Products
+    // 3. Products (match by slug; fallback to slugified English title; images & links ALWAYS from site.json)
     val dbProductsSection = findDbSection("products")
+    val dbProducts = dbProductsSection?.resolvedItemObjects()?.map { it.toProductItem() }.orEmpty()
+
+    fun productMatchKey(product: SynneraSiteProduct): String? =
+        product.slug?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let(::slugifySynneraProductTitle)
+            ?.takeIf { it.isNotEmpty() }
+            ?: product.title?.let(::slugifySynneraProductTitle)?.takeIf { it.isNotEmpty() }
+
+    val guProductsBySlug: Map<String, SynneraSiteProduct> = if (isGujarati) {
+        effectiveSiteGu?.products.orEmpty()
+            .mapNotNull { gp -> productMatchKey(gp)?.let { key -> key to gp } }
+            .toMap()
+    } else {
+        emptyMap()
+    }
+
     val siteProducts = site?.products.orEmpty()
         .mapNotNull { p ->
-            val title = normalizeSynneraBrandTextOrNull(p.title)
+            val enTitle = normalizeSynneraBrandTextOrNull(p.title)
             val slug = p.slug?.trim()?.takeIf { it.isNotEmpty() }
-            val description = normalizeSynneraBrandTextOrNull(p.description)
+            val matchKey = productMatchKey(p)
+            val guMatch = if (isGujarati && matchKey != null) guProductsBySlug[matchKey] else null
+
+            val title = normalizeSynneraBrandTextOrNull(guMatch?.title) ?: enTitle
+            val description = normalizeSynneraBrandTextOrNull(guMatch?.description)
+                ?: normalizeSynneraBrandTextOrNull(p.description)
+            val category = normalizeSynneraBrandTextOrNull(guMatch?.category)
+                ?: normalizeSynneraBrandTextOrNull(p.category)
+            val guFeatures = guMatch?.features.orEmpty().mapNotNull(::normalizeSynneraBrandTextOrNull)
+            val enFeatures = p.features.orEmpty().mapNotNull(::normalizeSynneraBrandTextOrNull)
+            val features = if (guFeatures.isNotEmpty()) guFeatures else enFeatures
+
+            // Images and links always come from site.json
             val image = resolveSynneraHttpsImageUrl(p.image)
-            val features = p.features.orEmpty()
-                .mapNotNull(::normalizeSynneraBrandTextOrNull)
+            val productUrl = buildSynneraProductUrl(pageUrl = p.pageUrl, slug = slug, title = enTitle)
+
             if (title == null && slug == null && description == null) {
                 null
             } else {
                 SynneraProductItem(
-                    id = slug ?: title?.let(::slugifySynneraProductTitle),
+                    id = slug ?: enTitle?.let(::slugifySynneraProductTitle) ?: title?.let(::slugifySynneraProductTitle),
                     name = title,
                     slug = slug,
-                    category = normalizeSynneraBrandTextOrNull(p.category),
+                    category = category,
                     description = description,
                     primaryImageUrl = image,
-                    productUrl = buildSynneraProductUrl(pageUrl = p.pageUrl, slug = slug, title = title),
+                    productUrl = productUrl,
                     features = features,
                 )
             }
         }
-    val products = if (siteProducts.isNotEmpty()) {
-        siteProducts
-    } else {
-        dbProductsSection?.resolvedItemObjects()?.map { it.toProductItem() }.orEmpty()
+
+    val products = when {
+        isGujarati && effectiveSiteGu == null && dbProducts.isNotEmpty() -> {
+            // site.gu.json failed/missing -> prefer Gujarati DB products, filling images/links from site.json when slugs match
+            val siteBySlug = site?.products.orEmpty()
+                .mapNotNull { sp -> productMatchKey(sp)?.let { key -> key to sp } }
+                .toMap()
+            dbProducts.map { dbProd ->
+                val dbKey = dbProd.slug?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.let(::slugifySynneraProductTitle)
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: dbProd.name?.let(::slugifySynneraProductTitle)?.takeIf { it.isNotEmpty() }
+                val sp = dbKey?.let { siteBySlug[it] }
+                if (sp != null) {
+                    val enSlug = sp.slug?.trim()?.takeIf { it.isNotEmpty() } ?: dbProd.slug
+                    dbProd.copy(
+                        primaryImageUrl = resolveSynneraHttpsImageUrl(sp.image) ?: dbProd.primaryImageUrl,
+                        productUrl = buildSynneraProductUrl(
+                            pageUrl = sp.pageUrl,
+                            slug = enSlug,
+                            title = sp.title ?: dbProd.name,
+                        ) ?: dbProd.productUrl,
+                    )
+                } else {
+                    dbProd
+                }
+            }
+        }
+        siteProducts.isNotEmpty() -> siteProducts
+        else -> dbProducts
     }
 
-    // 4. Education (manufacturing steps + capabilities from website, fallback to DB education)
+    // 4. Education (manufacturing steps + capabilities)
     val dbEducationSection = findDbSection("education")
-    val mfgSteps = site?.manufacturing?.steps.orEmpty()
-        .mapIndexedNotNull { idx, step ->
+    val dbEducationItems = dbEducationSection?.resolvedItemObjects()
+        ?.map { it.toEducationItem() }
+        ?.filter { it.title != null || it.body != null }
+        .orEmpty()
+
+    fun mapSteps(raw: List<SynneraSiteStep>?): List<SynneraEducationItem> =
+        raw.orEmpty().mapIndexedNotNull { idx, step ->
             val title = normalizeSynneraBrandTextOrNull(step.title)
             val text = normalizeSynneraBrandTextOrNull(step.text)
             if (title == null && text == null) null
             else SynneraEducationItem(id = "mfg_$idx", title = title, body = text)
         }
-    val capItems = site?.capabilities?.items.orEmpty()
-        .mapNotNull(::normalizeSynneraBrandTextOrNull)
-    val mfgTitle = normalizeSynneraBrandTextOrNull(site?.manufacturing?.title)
-    val mfgBody = normalizeSynneraBrandTextOrNull(site?.manufacturing?.body)
-    val capTitle = normalizeSynneraBrandTextOrNull(site?.capabilities?.title)
-    val capBody = normalizeSynneraBrandTextOrNull(site?.capabilities?.body)
-    val hasSiteEducation = mfgSteps.isNotEmpty() || mfgBody != null || capItems.isNotEmpty() || capBody != null
 
-    val dbEducationItems = dbEducationSection?.resolvedItemObjects()
-        ?.map { it.toEducationItem() }
-        ?.filter { it.title != null || it.body != null }
-        .orEmpty()
+    val guMfgSteps = mapSteps(effectiveSiteGu?.manufacturing?.steps)
+    val guCapItems = effectiveSiteGu?.capabilities?.items.orEmpty().mapNotNull(::normalizeSynneraBrandTextOrNull)
+    val guMfgTitle = normalizeSynneraBrandTextOrNull(effectiveSiteGu?.manufacturing?.title)
+    val guMfgBody = normalizeSynneraBrandTextOrNull(effectiveSiteGu?.manufacturing?.body)
+    val guCapTitle = normalizeSynneraBrandTextOrNull(effectiveSiteGu?.capabilities?.title)
+    val guCapBody = normalizeSynneraBrandTextOrNull(effectiveSiteGu?.capabilities?.body)
+
+    val enMfgSteps = mapSteps(site?.manufacturing?.steps)
+    val enCapItems = site?.capabilities?.items.orEmpty().mapNotNull(::normalizeSynneraBrandTextOrNull)
+    val enMfgTitle = normalizeSynneraBrandTextOrNull(site?.manufacturing?.title)
+    val enMfgBody = normalizeSynneraBrandTextOrNull(site?.manufacturing?.body)
+    val enCapTitle = normalizeSynneraBrandTextOrNull(site?.capabilities?.title)
+    val enCapBody = normalizeSynneraBrandTextOrNull(site?.capabilities?.body)
+
+    val hasGuSiteEducation = guMfgSteps.isNotEmpty() || guMfgBody != null || guCapItems.isNotEmpty() || guCapBody != null
+    val preferDbOverEnglishSite = isGujarati && !hasGuSiteEducation && dbEducationItems.isNotEmpty()
+
+    val mfgSteps = when {
+        isGujarati && guMfgSteps.isNotEmpty() -> guMfgSteps
+        preferDbOverEnglishSite -> emptyList()
+        else -> enMfgSteps
+    }
+    val mfgBody = when {
+        isGujarati && guMfgBody != null -> guMfgBody
+        preferDbOverEnglishSite -> null
+        else -> enMfgBody
+    }
+    val mfgTitle = when {
+        isGujarati && guMfgTitle != null -> guMfgTitle
+        preferDbOverEnglishSite -> null
+        else -> enMfgTitle
+    }
+    val capItems = when {
+        isGujarati && guCapItems.isNotEmpty() -> guCapItems
+        preferDbOverEnglishSite -> emptyList()
+        else -> enCapItems
+    }
+    val capBody = when {
+        isGujarati && guCapBody != null -> guCapBody
+        preferDbOverEnglishSite -> null
+        else -> enCapBody
+    }
+    val capTitle = when {
+        isGujarati && guCapTitle != null -> guCapTitle
+        preferDbOverEnglishSite -> null
+        else -> enCapTitle
+    }
+    val hasSiteEducation = mfgSteps.isNotEmpty() || mfgBody != null || capItems.isNotEmpty() || capBody != null
 
     val education = SynneraEducationContent(
         title = dbEducationSection?.resolvedTitle,
@@ -596,15 +717,26 @@ fun mergeSynneraBrandHub(
         ?.filter { it.title != null || it.description != null }
         .orEmpty()
 
-    // 8. Contact (site defaults: phone/WhatsApp 8866670222, website https://www.synnera.com, note = address + email)
+    // 8. Contact (phone, WhatsApp, email, website ALWAYS from site.json; address localized in Gujarati)
     val dbContactSection = findDbSection("contact")
     val dbContact = dbContactSection?.resolvedContact()
-    val siteNoteParts = listOfNotNull(
-        normalizeSynneraBrandTextOrNull(siteBrand?.address),
-        normalizeSynneraBrandTextOrNull(siteBrand?.email),
-    )
-    val contactNote = siteNoteParts.takeIf { it.isNotEmpty() }?.joinToString("\n")
-        ?: dbContact?.note
+    val siteEmail = normalizeSynneraBrandTextOrNull(siteBrand?.email)
+    val guAddress = normalizeSynneraBrandTextOrNull(guBrand?.address)
+    val enAddress = normalizeSynneraBrandTextOrNull(siteBrand?.address)
+
+    val contactNote = if (isGujarati) {
+        when {
+            guAddress != null -> listOfNotNull(guAddress, siteEmail).joinToString("\n")
+            !dbContact?.note.isNullOrBlank() -> listOfNotNull(dbContact?.note, siteEmail)
+                .distinct()
+                .joinToString("\n")
+            enAddress != null -> listOfNotNull(enAddress, siteEmail).joinToString("\n")
+            else -> siteEmail
+        }
+    } else {
+        val siteNoteParts = listOfNotNull(enAddress, siteEmail)
+        siteNoteParts.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: dbContact?.note
+    }
 
     val contact = SynneraContactInfo(
         title = dbContactSection?.resolvedTitle,
@@ -645,7 +777,7 @@ fun mergeSynneraBrandHub(
         brochuresTitle = dbBrochuresSection?.resolvedTitle,
         brochures = brochures,
         contact = contact,
-        usedWebsiteContent = site != null,
+        usedWebsiteContent = site != null || effectiveSiteGu != null,
         usedDatabaseContent = dbHub != null,
         sectionOrder = sectionOrder,
     )

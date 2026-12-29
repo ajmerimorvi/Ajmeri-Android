@@ -143,6 +143,14 @@ class SynneraRepository(
         }
     }
 
+    /**
+     * Fetches https://www.synnera.com/content/site.gu.json (Gujarati text only)
+     * with the same 10-second timeout, no cache, and fail-soft handling.
+     */
+    suspend fun fetchGujaratiWebsiteContent(
+        url: String = SYNNERA_SITE_GU_JSON_URL,
+    ): SynneraSiteJson? = fetchWebsiteContent(url)
+
     private fun JsonObjectBuilder.putNullableString(key: String, value: String?) {
         if (value == null) {
             put(key, JsonNull)

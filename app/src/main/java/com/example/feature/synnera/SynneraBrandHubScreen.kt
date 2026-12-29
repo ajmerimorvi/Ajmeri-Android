@@ -201,6 +201,7 @@ fun SynneraBrandHubScreen(
     var selectedProduct by remember { mutableStateOf<SynneraProductItem?>(null) }
 
     LaunchedEffect(currentLanguage) {
+        selectedProduct = null
         viewModel.ensureLoaded(currentLanguage)
     }
 

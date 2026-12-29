@@ -141,26 +141,48 @@ class SynneraBrandHubViewModel(
     }
 
     private fun load(language: AppLanguage, isRefresh: Boolean) {
+        val languageChanged = loadedLanguage != null && loadedLanguage != language
         val seq = ++requestSeq
         loadedLanguage = language
         viewModelScope.launch {
             _uiState.update { current ->
-                current.copy(
-                    isLoading = !isRefresh && current.hub == null,
-                    isRefreshing = isRefresh,
-                    isUnavailable = if (!isRefresh) false else current.isUnavailable,
-                )
+                if (languageChanged) {
+                    SynneraBrandHubUiState(
+                        isLoading = true,
+                        isRefreshing = false,
+                        hub = null,
+                        isUnavailable = false,
+                    )
+                } else {
+                    current.copy(
+                        isLoading = !isRefresh && current.hub == null,
+                        isRefreshing = isRefresh,
+                        isUnavailable = if (!isRefresh) false else current.isUnavailable,
+                    )
+                }
             }
 
-            // Fetch website JSON and database hub concurrently; either may fail soft.
+            // Fetch website JSON (plus site.gu.json in Gujarati) and database hub concurrently;
+            // any source may fail soft.
             val dbDeferred = async { repository.getPublicBrandHub(language) }
             val siteDeferred = async { repository.fetchWebsiteContent() }
+            val siteGuDeferred = if (language == AppLanguage.GUJARATI) {
+                async { repository.fetchGujaratiWebsiteContent() }
+            } else {
+                null
+            }
 
             val dbHub = dbDeferred.await()
             val site = siteDeferred.await()
+            val siteGu = siteGuDeferred?.await()
             if (seq != requestSeq) return@launch
 
-            val merged = mergeSynneraBrandHub(dbHub = dbHub, site = site)
+            val merged = mergeSynneraBrandHub(
+                dbHub = dbHub,
+                site = site,
+                siteGu = siteGu,
+                language = language,
+            )
 
             if (merged != null) {
                 _uiState.value = SynneraBrandHubUiState(
