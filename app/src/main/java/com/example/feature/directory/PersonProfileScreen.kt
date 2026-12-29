@@ -89,7 +89,7 @@ fun PersonProfileScreen(
     onRetryClick: () -> Unit,
     onRelativeClick: (String) -> Unit,
     onFamilyClick: (String) -> Unit,
-    onViewFamilyTree: (String) -> Unit,
+    onViewFamilyTree: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBackClick)
@@ -294,7 +294,7 @@ private fun PersonProfileLoadedContent(
     currentLanguage: AppLanguage,
     onRelativeClick: (String) -> Unit,
     onFamilyClick: (String) -> Unit,
-    onViewFamilyTree: (String) -> Unit,
+    onViewFamilyTree: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -442,23 +442,25 @@ private fun PersonProfileLoadedContent(
                     }
                 }
 
-                // View family tree entry point
-                Button(
-                    onClick = { onViewFamilyTree(state.personId) },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .height(48.dp)
-                        .testTag("person_profile_view_tree_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AccountTree,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.viewFamilyTreeButton)
+                // View family tree entry point (hidden for visitors)
+                if (onViewFamilyTree != null) {
+                    Button(
+                        onClick = { onViewFamilyTree(state.personId) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .height(48.dp)
+                            .testTag("person_profile_view_tree_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountTree,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.viewFamilyTreeButton)
+                    }
                 }
 
                 // Optional Maps + Share actions

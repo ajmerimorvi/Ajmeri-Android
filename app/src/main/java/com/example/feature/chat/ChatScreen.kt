@@ -87,6 +87,7 @@ import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserProfile
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.FullScreenImageViewer
+import com.example.core.ui.HeaderProfileButton
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -99,6 +100,8 @@ fun ChatScreen(
     onSelectLanguage: (AppLanguage) -> Unit,
     viewModel: ChatViewModel,
     onLeaveChat: () -> Unit,
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
@@ -291,6 +294,15 @@ fun ChatScreen(
     ) {
         // Header kept visible (no global footer/version line on Chat)
         TopAppBar(
+            navigationIcon = {
+                HeaderProfileButton(
+                    isSignedIn = true,
+                    onOpenLogin = {},
+                    onOpenMyProfile = onOpenMyProfile,
+                    onSignOut = onSignOut,
+                    testTag = "chat_profile_button",
+                )
+            },
             title = {
                 Text(
                     text = strings.chatScreenTitle,

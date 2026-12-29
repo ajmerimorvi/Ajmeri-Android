@@ -78,8 +78,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.i18n.CompactLanguageToggleButton
 import com.example.core.i18n.LanguageTogglePill
 import com.example.core.i18n.LocalAppStrings
+import com.example.core.ui.HeaderProfileButton
 import com.example.core.model.UserProfile
 import com.example.core.model.UserRole
 import com.example.core.preferences.AppLanguage
@@ -122,6 +124,7 @@ fun MoreScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     onOpenLogin: () -> Unit,
+    onOpenMyProfile: (() -> Unit)? = null,
     onSignOut: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenBrandHub: () -> Unit = {},
     onOpenMyBusinesses: () -> Unit = {},
@@ -456,17 +459,47 @@ fun MoreScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Header
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = strings.appName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.primary,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HeaderProfileButton(
+                    isSignedIn = true,
+                    onOpenLogin = onOpenLogin,
+                    onOpenMyProfile = {
+                        if (onOpenMyProfile != null) {
+                            onOpenMyProfile()
+                        } else {
+                            activeDestination = MoreDestination.ACCOUNT
+                        }
+                    },
+                    onSignOut = onSignOut,
+                    testTag = "more_profile_button",
                 )
-                Text(
-                    text = strings.moreTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colorScheme.onBackground,
-                    modifier = Modifier.testTag("more_title"),
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = strings.appName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = strings.moreTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("more_title"),
+                    )
+                }
+                CompactLanguageToggleButton(
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = onSelectLanguage,
                 )
             }
 
@@ -833,17 +866,41 @@ private fun GuestMoreScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = strings.appName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.primary,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HeaderProfileButton(
+                    isSignedIn = false,
+                    onOpenLogin = onOpenLogin,
+                    onOpenMyProfile = {},
+                    onSignOut = {},
+                    testTag = "more_profile_button",
                 )
-                Text(
-                    text = strings.moreTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colorScheme.onBackground,
-                    modifier = Modifier.testTag("more_title"),
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = strings.appName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = strings.moreTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("more_title"),
+                    )
+                }
+                CompactLanguageToggleButton(
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = onSelectLanguage,
                 )
             }
 

@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
@@ -94,6 +93,7 @@ import com.example.core.ui.CleanErrorBox
 import com.example.core.ui.CompactHeaderActionButton
 import com.example.core.ui.CompactSearchField
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.HeaderProfileButton
 import com.example.feature.synnera.SynneraPlacementViewModel
 import com.example.feature.synnera.SynneraRepository
 import com.example.feature.synnera.SynneraSponsoredCard
@@ -108,7 +108,8 @@ fun BusinessScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     onOpenLogin: () -> Unit = {},
-    @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit = {},
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onOpenBrandHub: () -> Unit = {},
     onOpenMyBusinesses: (showEditBanner: Boolean) -> Unit = {},
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
@@ -227,6 +228,15 @@ fun BusinessScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
+                navigationIcon = {
+                    HeaderProfileButton(
+                        isSignedIn = !isGuest,
+                        onOpenLogin = onOpenLogin,
+                        onOpenMyProfile = onOpenMyProfile,
+                        onSignOut = onSignOut,
+                        testTag = "business_profile_button",
+                    )
+                },
                 title = {
                     Text(
                         text = strings.businessTitle,
@@ -242,20 +252,7 @@ fun BusinessScreen(
                         currentLanguage = currentLanguage,
                         onSelectLanguage = onSelectLanguage,
                     )
-                    if (isGuest) {
-                        IconButton(
-                            onClick = onOpenLogin,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("business_login_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Login,
-                                contentDescription = strings.guestLoginButton,
-                                tint = colorScheme.primary,
-                            )
-                        }
-                    } else {
+                    if (!isGuest) {
                         IconButton(
                             onClick = { onOpenMyBusinesses(false) },
                             modifier = Modifier

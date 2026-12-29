@@ -68,9 +68,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.config.formatCleanSupabaseError
+import com.example.core.i18n.CompactLanguageToggleButton
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.model.UserRole
+import com.example.core.preferences.AppLanguage
 import com.example.core.ui.CleanErrorBox
+import com.example.core.ui.HeaderProfileButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -155,6 +158,10 @@ fun AdminDashboardScreen(
     onOpenCommunityRules: () -> Unit = {},
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
+    currentLanguage: AppLanguage = AppLanguage.GUJARATI,
+    onSelectLanguage: ((AppLanguage) -> Unit)? = null,
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     viewModel: AdminDashboardViewModel = viewModel(),
 ) {
     BackHandler(enabled = showBackButton, onBack = onBackClick)
@@ -191,9 +198,23 @@ fun AdminDashboardScreen(
                                 contentDescription = strings.profileBackCd,
                             )
                         }
+                    } else {
+                        HeaderProfileButton(
+                            isSignedIn = true,
+                            onOpenLogin = {},
+                            onOpenMyProfile = onOpenMyProfile,
+                            onSignOut = onSignOut,
+                            testTag = "dashboard_profile_button",
+                        )
                     }
                 },
                 actions = {
+                    if (!showBackButton && onSelectLanguage != null) {
+                        CompactLanguageToggleButton(
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = onSelectLanguage,
+                        )
+                    }
                     IconButton(
                         onClick = viewModel::loadSummary,
                         enabled = !uiState.isLoading,

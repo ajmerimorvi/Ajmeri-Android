@@ -2174,6 +2174,9 @@ interface AppStrings {
     val chatDeleteOwnDone: String
     val chatActionSuccess: String
     val chatReactionPickerLabel: String
+    val headerProfileCd: String
+    val headerProfileMyProfile: String
+    val headerProfileLoginCd: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -4335,6 +4338,9 @@ object GujaratiStrings : AppStrings {
     override val chatDeleteOwnDone = "સંદેશ કાઢી નાખ્યો."
     override val chatActionSuccess = "ફેરફાર સાચવાયો."
     override val chatReactionPickerLabel = "પ્રતિક્રિયા આપો"
+    override val headerProfileCd = "પ્રોફાઇલ"
+    override val headerProfileMyProfile = "મારી પ્રોફાઇલ"
+    override val headerProfileLoginCd = "લૉગિન કરો"
 }
 
 object EnglishStrings : AppStrings {
@@ -6490,6 +6496,9 @@ object EnglishStrings : AppStrings {
     override val chatDeleteOwnDone = "Message deleted."
     override val chatActionSuccess = "Saved."
     override val chatReactionPickerLabel = "React"
+    override val headerProfileCd = "Profile"
+    override val headerProfileMyProfile = "My Profile"
+    override val headerProfileLoginCd = "Sign in"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

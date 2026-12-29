@@ -69,6 +69,9 @@ fun AdminFlowScreen(
     modifier: Modifier = Modifier,
     initialRoute: AdminEntryRoute = AdminEntryRoute.DASHBOARD,
     showDashboardBackButton: Boolean = true,
+    onSelectLanguage: ((AppLanguage) -> Unit)? = null,
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -273,6 +276,10 @@ fun AdminFlowScreen(
                 },
                 viewModel = dashboardViewModel,
                 showBackButton = showDashboardBackButton,
+                currentLanguage = currentLanguage,
+                onSelectLanguage = onSelectLanguage,
+                onOpenMyProfile = onOpenMyProfile,
+                onSignOut = onSignOut,
                 modifier = modifier,
             )
         }

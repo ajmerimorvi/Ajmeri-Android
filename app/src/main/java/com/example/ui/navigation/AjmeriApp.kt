@@ -103,6 +103,7 @@ import com.example.feature.directory.DirectoryViewModel
 import com.example.feature.events.EventDetailScreen
 import com.example.feature.events.EventDetailUiState
 import com.example.feature.events.EventsViewModel
+import com.example.feature.more.AccountScreen
 import com.example.feature.more.MoreScreen
 import com.example.feature.more.NotificationsViewModel
 import com.example.feature.synnera.SynneraBrandHubScreen
@@ -500,6 +501,7 @@ private fun MainAppShell(
 
     var directoryRefreshSignal by remember { mutableIntStateOf(0) }
     var showBrandHub by rememberSaveable { mutableStateOf(false) }
+    var showMyProfileScreen by rememberSaveable { mutableStateOf(false) }
     var pendingMyBusinessesEditBanner by rememberSaveable { mutableStateOf(false) }
     var openNotificationsSignal by remember { mutableIntStateOf(0) }
 
@@ -644,6 +646,7 @@ private fun MainAppShell(
                                 currentLanguage = currentLanguage,
                                 onSelectLanguage = onSelectLanguage,
                                 onOpenLogin = onOpenLogin,
+                                onOpenMyProfile = { showMyProfileScreen = true },
                                 onSignOut = onSignOut,
                                 onOpenBrandHub = {
                                     if (AjmeriTab.SYNNERA in visibleTabs) {
@@ -664,6 +667,7 @@ private fun MainAppShell(
                                 currentLanguage = currentLanguage,
                                 onSelectLanguage = onSelectLanguage,
                                 onOpenLogin = onOpenLogin,
+                                onOpenMyProfile = { showMyProfileScreen = true },
                                 onSignOut = onSignOut,
                                 onOpenBrandHub = {
                                     if (AjmeriTab.SYNNERA in visibleTabs) {
@@ -685,6 +689,8 @@ private fun MainAppShell(
                                     onSelectLanguage = onSelectLanguage,
                                     viewModel = chatViewModel,
                                     onLeaveChat = { onSelectTab(AjmeriTab.DIRECTORY) },
+                                    onOpenMyProfile = { showMyProfileScreen = true },
+                                    onSignOut = onSignOut,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -695,6 +701,11 @@ private fun MainAppShell(
                                     currentLanguage = currentLanguage,
                                     onBackClick = { onSelectTab(AjmeriTab.DIRECTORY) },
                                     showBackButton = false,
+                                    isSignedIn = !isGuest,
+                                    onSelectLanguage = onSelectLanguage,
+                                    onOpenLogin = onOpenLogin,
+                                    onOpenMyProfile = { showMyProfileScreen = true },
+                                    onSignOut = onSignOut,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -707,6 +718,9 @@ private fun MainAppShell(
                                     onBackToMore = { onSelectTab(AjmeriTab.DIRECTORY) },
                                     onDirectoryDataChanged = { directoryRefreshSignal++ },
                                     showDashboardBackButton = false,
+                                    onSelectLanguage = onSelectLanguage,
+                                    onOpenMyProfile = { showMyProfileScreen = true },
+                                    onSignOut = onSignOut,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -732,6 +746,7 @@ private fun MainAppShell(
                                 currentThemeMode = currentThemeMode,
                                 onSelectThemeMode = onSelectThemeMode,
                                 onOpenLogin = onOpenLogin,
+                                onOpenMyProfile = { showMyProfileScreen = true },
                                 onSignOut = onSignOut,
                                 onOpenMyBusinesses = { openMyBusinesses(false) },
                                 notificationsViewModel = notificationsViewModel,
@@ -752,6 +767,16 @@ private fun MainAppShell(
             SynneraBrandHubScreen(
                 currentLanguage = currentLanguage,
                 onBackClick = { showBrandHub = false },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        if (showMyProfileScreen && userProfile != null) {
+            AccountScreen(
+                userProfile = userProfile,
+                currentLanguage = currentLanguage,
+                onProfilePhotoChanged = { directoryRefreshSignal++ },
+                onBackClick = { showMyProfileScreen = false },
                 modifier = Modifier.fillMaxSize(),
             )
         }

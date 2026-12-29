@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.AccountTree
@@ -97,6 +96,8 @@ import com.example.core.ui.CollapsibleScrollAwayBox
 import com.example.core.ui.CompactHeaderActionButton
 import com.example.core.ui.CompactSearchField
 import com.example.core.ui.CopyErrorButton
+import com.example.core.ui.HeaderProfileButton
+import com.example.core.ui.shouldShowFamilyTreeEntryPoints
 import com.example.feature.admin.AdminFamilyFormScreen
 import com.example.feature.admin.FamilyFormMode
 import com.example.feature.admin.FamilyVisibilityScreen
@@ -125,7 +126,8 @@ fun DirectoryScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     onOpenLogin: () -> Unit = {},
-    @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit = {},
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onOpenBrandHub: () -> Unit = {},
     synneraPlacementViewModel: SynneraPlacementViewModel = viewModel(),
     modifier: Modifier = Modifier,
@@ -317,8 +319,10 @@ fun DirectoryScreen(
                 } else {
                     { fid, details -> suggestingFor = fid to details }
                 },
-                onViewFamilyTree = { fid ->
-                    treeLookupLauncher(fid)
+                onViewFamilyTree = if (shouldShowFamilyTreeEntryPoints(isGuest)) {
+                    { fid -> treeLookupLauncher(fid) }
+                } else {
+                    null
                 },
                 isFromSharedLink = when (val s = activeDetail.state) {
                     is FamilyProfileState.Error -> viewModel.isFromSharedLink(s.familyId)
@@ -348,12 +352,20 @@ fun DirectoryScreen(
                 onRetryClick = viewModel::retryActiveDetail,
                 onRelativeClick = viewModel::openPersonProfile,
                 onFamilyClick = viewModel::openFamilyProfile,
-                onViewFamilyTree = viewModel::openFamilyTree,
+                onViewFamilyTree = if (shouldShowFamilyTreeEntryPoints(isGuest)) {
+                    viewModel::openFamilyTree
+                } else {
+                    null
+                },
                 modifier = modifier,
             )
             return
         }
         DirectoryDetailState.TreeSearch -> {
+            if (!shouldShowFamilyTreeEntryPoints(isGuest)) {
+                LaunchedEffect(Unit) { viewModel.navigateBackFromDetail() }
+                return
+            }
             TreeSearchScreen(
                 viewModel = familyTreeViewModel,
                 onBackClick = viewModel::navigateBackFromDetail,
@@ -364,6 +376,10 @@ fun DirectoryScreen(
             return
         }
         is DirectoryDetailState.FamilyTree -> {
+            if (!shouldShowFamilyTreeEntryPoints(isGuest)) {
+                LaunchedEffect(Unit) { viewModel.navigateBackFromDetail() }
+                return
+            }
             FamilyTreeScreen(
                 rootPersonId = activeDetail.rootPersonId,
                 currentLanguage = currentLanguage,
@@ -423,6 +439,15 @@ fun DirectoryScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
+                navigationIcon = {
+                    HeaderProfileButton(
+                        isSignedIn = !isGuest,
+                        onOpenLogin = onOpenLogin,
+                        onOpenMyProfile = onOpenMyProfile,
+                        onSignOut = onSignOut,
+                        testTag = "directory_profile_button",
+                    )
+                },
                 title = {
                     Text(
                         text = strings.appName,
@@ -434,36 +459,24 @@ fun DirectoryScreen(
                     )
                 },
                 actions = {
-                    IconButton(
-                        onClick = viewModel::openTreeSearch,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("directory_family_tree_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AccountTree,
-                            contentDescription = strings.familyTreeButton,
-                            tint = colorScheme.primary,
-                        )
+                    if (shouldShowFamilyTreeEntryPoints(isGuest)) {
+                        IconButton(
+                            onClick = viewModel::openTreeSearch,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("directory_family_tree_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountTree,
+                                contentDescription = strings.familyTreeButton,
+                                tint = colorScheme.primary,
+                            )
+                        }
                     }
                     CompactLanguageToggleButton(
                         currentLanguage = currentLanguage,
                         onSelectLanguage = onSelectLanguage,
                     )
-                    if (isGuest) {
-                        IconButton(
-                            onClick = onOpenLogin,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("directory_login_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Login,
-                                contentDescription = strings.guestLoginButton,
-                                tint = colorScheme.primary,
-                            )
-                        }
-                    }
                 },
             )
 

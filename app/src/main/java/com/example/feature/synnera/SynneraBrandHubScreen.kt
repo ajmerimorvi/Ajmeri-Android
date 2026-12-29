@@ -81,10 +81,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.core.i18n.CompactLanguageToggleButton
 import com.example.core.i18n.LocalAppStrings
 import com.example.core.preferences.AppLanguage
 import com.example.core.ui.AjmeriCardDefaults
 import com.example.core.ui.FullScreenImageViewer
+import com.example.core.ui.HeaderProfileButton
 import com.example.ui.theme.LocalAjmeriExtendedColors
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -192,6 +194,11 @@ fun SynneraBrandHubScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
+    isSignedIn: Boolean = false,
+    onSelectLanguage: ((AppLanguage) -> Unit)? = null,
+    onOpenLogin: () -> Unit = {},
+    onOpenMyProfile: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     viewModel: SynneraBrandHubViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -244,6 +251,22 @@ fun SynneraBrandHubScreen(
                                 contentDescription = strings.profileBackCd,
                             )
                         }
+                    } else {
+                        HeaderProfileButton(
+                            isSignedIn = isSignedIn,
+                            onOpenLogin = onOpenLogin,
+                            onOpenMyProfile = onOpenMyProfile,
+                            onSignOut = onSignOut,
+                            testTag = "synnera_profile_button",
+                        )
+                    }
+                },
+                actions = {
+                    if (!showBackButton && onSelectLanguage != null) {
+                        CompactLanguageToggleButton(
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = onSelectLanguage,
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
