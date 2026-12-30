@@ -134,6 +134,7 @@ fun DirectoryScreen(
     directoryRefreshSignal: Int = 0,
     viewModel: DirectoryViewModel = viewModel(),
     familyTreeViewModel: FamilyTreeViewModel = viewModel(),
+    onTreeFullScreenChanged: (Boolean) -> Unit = {},
 ) {
     val isGuest = userProfile == null
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -392,6 +393,7 @@ fun DirectoryScreen(
                 },
                 userRole = userProfile?.role,
                 isGuest = isGuest,
+                onFullScreenChanged = onTreeFullScreenChanged,
                 modifier = modifier,
             )
             return

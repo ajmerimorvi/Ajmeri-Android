@@ -1,5 +1,8 @@
 package com.example.feature.tree
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -12,9 +15,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,6 +66,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -72,22 +78,26 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.config.formatCleanSupabaseError
 import com.example.core.i18n.LocalAppStrings
@@ -109,19 +119,23 @@ fun FamilyTreeScreen(
     modifier: Modifier = Modifier,
     userRole: UserRole? = null,
     isGuest: Boolean = userRole == null,
+    onFullScreenChanged: (Boolean) -> Unit = {},
 ) {
     val uiState by viewModel.treeState.collectAsStateWithLifecycle()
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val view = LocalView.current
+    val hostActivity = remember(view) { view.context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
 
     val treePrefs = remember(context) { TreePreferences(context.applicationContext) }
     var prefsLoaded by remember { mutableStateOf(false) }
     var displayType by remember { mutableStateOf(TreeDisplayType.TREE) }
     var orientation by remember { mutableStateOf(TreeOrientation.HORIZONTAL) }
-    var isFullScreen by remember { mutableStateOf(false) }
+    var isFullScreen by rememberSaveable { mutableStateOf(false) }
+    var pendingFocusMeId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var selectedNode by remember { mutableStateOf<FamilyTreeNode?>(null) }
     var focusedNodeId by remember { mutableStateOf<String?>(null) }
@@ -132,6 +146,38 @@ fun FamilyTreeScreen(
     var showExportMenu by remember { mutableStateOf(false) }
     var exportProgressMessage by remember { mutableStateOf<String?>(null) }
     var exportErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    val activeFullScreen = isFullScreen && displayType == TreeDisplayType.TREE
+    val latestOnFullScreenChanged by rememberUpdatedState(onFullScreenChanged)
+
+    LaunchedEffect(activeFullScreen) {
+        latestOnFullScreenChanged(activeFullScreen)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            latestOnFullScreenChanged(false)
+        }
+    }
+
+    DisposableEffect(activeFullScreen, hostActivity, view) {
+        val window = hostActivity?.window
+        val controller = if (window != null) {
+            WindowInsetsControllerCompat(window, view)
+        } else {
+            null
+        }
+        if (activeFullScreen && controller != null) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (activeFullScreen && controller != null) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
     BackHandler {
         if (isFullScreen) {
@@ -208,6 +254,17 @@ fun FamilyTreeScreen(
         coroutineScope.launch { treePrefs.saveViewMode(TreeViewMode.FULL) }
     }
 
+    LaunchedEffect(treeLayout, pendingFocusMeId) {
+        val pendingId = pendingFocusMeId ?: return@LaunchedEffect
+        val layout = treeLayout ?: return@LaunchedEffect
+        if (pendingId in layout.nodeById) {
+            focusedNodeId = pendingId
+            focusNonce++
+            focusRequest = FocusRequest(nodeId = pendingId, nonce = focusNonce)
+            pendingFocusMeId = null
+        }
+    }
+
     fun handleGoToMe() {
         val meId = myTreePersonId?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val inCurrentTree = treeLayout?.nodeById?.containsKey(meId) == true
@@ -216,7 +273,8 @@ fun FamilyTreeScreen(
             focusNonce++
             focusRequest = FocusRequest(nodeId = meId, nonce = focusNonce)
         } else {
-            isFullScreen = false
+            // Stay in full screen and reload the tree centered on the current user.
+            pendingFocusMeId = meId
             onMakeRoot(meId)
         }
     }
@@ -352,9 +410,11 @@ fun FamilyTreeScreen(
             .fillMaxSize()
             .testTag("screen_family_tree"),
         containerColor = colorScheme.background,
+        contentWindowInsets = if (activeFullScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            TopAppBar(
-                title = {
+            if (!activeFullScreen) {
+                TopAppBar(
+                    title = {
                     Text(
                         text = strings.treeScreenTitle,
                         style = MaterialTheme.typography.titleLarge,
@@ -437,20 +497,28 @@ fun FamilyTreeScreen(
                     navigationIconContentColor = colorScheme.onBackground,
                     actionIconContentColor = colorScheme.primary,
                 ),
-            )
+                )
+            }
         },
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .navigationBarsPadding(),
+                .then(
+                    if (activeFullScreen) {
+                        Modifier.testTag("family_tree_fullscreen_container")
+                    } else {
+                        Modifier
+                            .padding(innerPadding)
+                            .navigationBarsPadding()
+                    },
+                ),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
                 modifier = Modifier
                     .then(
-                        if (displayType == TreeDisplayType.LIST) {
+                        if (!activeFullScreen && displayType == TreeDisplayType.LIST) {
                             Modifier.widthIn(max = 760.dp)
                         } else {
                             Modifier
@@ -458,24 +526,26 @@ fun FamilyTreeScreen(
                     )
                     .fillMaxSize(),
             ) {
-                // Tree / List toggle + View mode dropdown + Range chips
-                TreeControlsHeader(
-                    displayType = displayType,
-                    selectedRange = uiState.selectedRange,
-                    selectedViewMode = uiState.viewMode,
-                    onSelectDisplayType = ::handleSelectDisplayType,
-                    onSelectRange = ::handleSelectRange,
-                    onSelectViewMode = ::handleSelectViewMode,
-                )
-
-                // Limit warning banner when 200 nodes reached
-                if (organizedTree?.isLimitReached == true) {
-                    TreeLimitWarningBanner(
-                        message = strings.treeLimitWarning,
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp, vertical = 6.dp)
-                            .testTag("family_tree_limit_warning"),
+                if (!activeFullScreen) {
+                    // Tree / List toggle + View mode dropdown + Range chips
+                    TreeControlsHeader(
+                        displayType = displayType,
+                        selectedRange = uiState.selectedRange,
+                        selectedViewMode = uiState.viewMode,
+                        onSelectDisplayType = ::handleSelectDisplayType,
+                        onSelectRange = ::handleSelectRange,
+                        onSelectViewMode = ::handleSelectViewMode,
                     )
+
+                    // Limit warning banner when 200 nodes reached
+                    if (organizedTree?.isLimitReached == true) {
+                        TreeLimitWarningBanner(
+                            message = strings.treeLimitWarning,
+                            modifier = Modifier
+                                .padding(horizontal = 20.dp, vertical = 6.dp)
+                                .testTag("family_tree_limit_warning"),
+                        )
+                    }
                 }
 
                 // Body states
@@ -530,12 +600,12 @@ fun FamilyTreeScreen(
                             currentLanguage = currentLanguage,
                             myTreePersonId = myTreePersonId,
                             orientation = orientation,
-                            isFullScreen = false,
+                            isFullScreen = activeFullScreen,
                             focusedNodeId = focusedNodeId,
                             focusRequest = focusRequest,
                             avatarBitmaps = avatarBitmaps,
                             onToggleOrientation = ::handleToggleOrientation,
-                            onToggleFullScreen = { isFullScreen = true },
+                            onToggleFullScreen = { isFullScreen = !isFullScreen },
                             onGoToMe = ::handleGoToMe,
                             onTapNode = { tapped -> selectedNode = tapped },
                             modifier = Modifier
@@ -599,84 +669,27 @@ fun FamilyTreeScreen(
         }
     }
 
-    // Full-screen overlay dialog (hides both TopAppBar and Bottom Navigation; Back exits full screen)
-    if (isFullScreen && displayType == TreeDisplayType.TREE && treeLayout != null && organizedTree != null) {
-        Dialog(
-            onDismissRequest = { isFullScreen = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-                dismissOnBackPress = true,
-                dismissOnClickOutside = false,
-            ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colorScheme.background)
-                    .testTag("family_tree_fullscreen_dialog"),
-            ) {
-                FamilyTreeCanvasView(
-                    layout = treeLayout,
-                    currentLanguage = currentLanguage,
-                    myTreePersonId = myTreePersonId,
-                    orientation = orientation,
-                    isFullScreen = true,
-                    focusedNodeId = focusedNodeId,
-                    focusRequest = focusRequest,
-                    avatarBitmaps = avatarBitmaps,
-                    onToggleOrientation = ::handleToggleOrientation,
-                    onToggleFullScreen = { isFullScreen = false },
-                    onGoToMe = ::handleGoToMe,
-                    onTapNode = { tapped -> selectedNode = tapped },
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-                val fsSheetNode = selectedNode
-                if (fsSheetNode != null) {
-                    TreePersonDetailSheetHost(
-                        node = fsSheetNode,
-                        organizedTree = organizedTree,
-                        rootPersonId = rootPersonId,
-                        myTreePersonId = myTreePersonId,
-                        currentLanguage = currentLanguage,
-                        onFocusRelative = ::handleFocusRelative,
-                        onOpenProfile = { id ->
-                            selectedNode = null
-                            isFullScreen = false
-                            onOpenPersonProfile(id)
-                        },
-                        onMakeRoot = { id ->
-                            selectedNode = null
-                            onMakeRoot(id)
-                        },
-                        onDismiss = { selectedNode = null },
-                    )
-                }
-            }
-        }
-    } else {
-        // Person details bottom sheet (normal non-fullscreen mode)
-        val activeSheetNode = selectedNode
-        if (activeSheetNode != null && organizedTree != null) {
-            TreePersonDetailSheetHost(
-                node = activeSheetNode,
-                organizedTree = organizedTree,
-                rootPersonId = rootPersonId,
-                myTreePersonId = myTreePersonId,
-                currentLanguage = currentLanguage,
-                onFocusRelative = ::handleFocusRelative,
-                onOpenProfile = { id ->
-                    selectedNode = null
-                    onOpenPersonProfile(id)
-                },
-                onMakeRoot = { id ->
-                    selectedNode = null
-                    onMakeRoot(id)
-                },
-                onDismiss = { selectedNode = null },
-            )
-        }
+    // Person details bottom sheet (shared for both normal and in-screen full-screen modes)
+    val activeSheetNode = selectedNode
+    if (activeSheetNode != null && organizedTree != null) {
+        TreePersonDetailSheetHost(
+            node = activeSheetNode,
+            organizedTree = organizedTree,
+            rootPersonId = rootPersonId,
+            myTreePersonId = myTreePersonId,
+            currentLanguage = currentLanguage,
+            onFocusRelative = ::handleFocusRelative,
+            onOpenProfile = { id ->
+                selectedNode = null
+                isFullScreen = false
+                onOpenPersonProfile(id)
+            },
+            onMakeRoot = { id ->
+                selectedNode = null
+                onMakeRoot(id)
+            },
+            onDismiss = { selectedNode = null },
+        )
     }
 
     // Export progress dialog
@@ -1237,6 +1250,7 @@ private fun TreePersonDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colorScheme.surface,
+        contentWindowInsets = { WindowInsets.navigationBars },
         modifier = Modifier.testTag("tree_person_bottom_sheet"),
     ) {
         Column(
@@ -1244,8 +1258,7 @@ private fun TreePersonDetailSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 28.dp)
-                .navigationBarsPadding(),
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Person Header
@@ -1505,4 +1518,10 @@ private fun RelativeChipGroup(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

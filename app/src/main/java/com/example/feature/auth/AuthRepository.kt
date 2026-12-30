@@ -29,6 +29,8 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -229,9 +231,43 @@ internal fun isAccessTokenExpiringSoon(
 internal const val TOKEN_EXPIRY_REFRESH_THRESHOLD_MS = 60_000L
 internal const val MISSING_PROFILE_RETRY_DELAY_MS = 2_000L
 
+internal data class SessionTokenSnapshot(
+    val accessToken: String?,
+    val refreshToken: String?,
+)
+
+/**
+ * Serializes explicit session refresh attempts with [mutex].
+ * - Re-reads the current session inside the lock.
+ * - If [failedSnapshot] was supplied (401 retry path) and either accessToken or refreshToken
+ *   has already changed, returns false without refreshing so the caller simply retries.
+ * - Only calls [performRefresh] when the token is expired or within the expiry threshold.
+ * Returns true if [performRefresh] was invoked, false otherwise.
+ */
+internal suspend fun refreshSessionIfNeededSerialized(
+    mutex: Mutex,
+    failedSnapshot: SessionTokenSnapshot?,
+    readCurrentSession: () -> SessionTokenSnapshot?,
+    isExpiringSoon: (accessToken: String?) -> Boolean,
+    performRefresh: suspend () -> Unit,
+): Boolean = mutex.withLock {
+    val current = readCurrentSession() ?: return@withLock false
+    if (failedSnapshot != null &&
+        (current.accessToken != failedSnapshot.accessToken ||
+            current.refreshToken != failedSnapshot.refreshToken)
+    ) {
+        return@withLock false
+    }
+    if (!isExpiringSoon(current.accessToken)) {
+        return@withLock false
+    }
+    performRefresh()
+    true
+}
+
 /**
  * Pure, unit-testable profile verification flow implementing:
- * - Single refresh-and-retry on HTTP 401
+ * - Single refresh-and-retry on HTTP 401 (passing the failed request's token snapshot)
  * - Fallback to `profiles` table when `get_my_profile` returns null/empty/undecodable or non-transiently fails
  * - One 2-second delayed full retry when both RPC and `profiles` return no row
  * - Immediate `Invalid` for inactive accounts or invalid roles
@@ -241,10 +277,24 @@ internal suspend fun executeVerifyProfileWithRetry(
     readProfilesTable: suspend () -> ProfileRow?,
     refreshSession: suspend () -> Result<Unit>,
     delayMs: suspend (Long) -> Unit = { delay(it) },
+): ProfileVerificationResult = executeVerifyProfileWithRetry(
+    callRpc = callRpc,
+    readProfilesTable = readProfilesTable,
+    captureTokenSnapshot = { null },
+    refreshSessionWithSnapshot = { _ -> refreshSession() },
+    delayMs = delayMs,
+)
+
+internal suspend fun executeVerifyProfileWithRetry(
+    callRpc: suspend () -> ProfileRow?,
+    readProfilesTable: suspend () -> ProfileRow?,
+    captureTokenSnapshot: () -> SessionTokenSnapshot?,
+    refreshSessionWithSnapshot: suspend (SessionTokenSnapshot?) -> Result<Unit>,
+    delayMs: suspend (Long) -> Unit = { delay(it) },
 ): ProfileVerificationResult {
     var refreshAttempted = false
 
-    suspend fun tryRefreshForUnauthorized(): ProfileVerificationResult? {
+    suspend fun tryRefreshForUnauthorized(failedSnapshot: SessionTokenSnapshot?): ProfileVerificationResult? {
         if (refreshAttempted) {
             return ProfileVerificationResult.Invalid(
                 reason = "Session unauthorized.",
@@ -253,7 +303,7 @@ internal suspend fun executeVerifyProfileWithRetry(
         }
         refreshAttempted = true
         val refreshResult = try {
-            refreshSession()
+            refreshSessionWithSnapshot(failedSnapshot)
         } catch (ce: CancellationException) {
             throw ce
         } catch (error: Throwable) {
@@ -276,6 +326,7 @@ internal suspend fun executeVerifyProfileWithRetry(
         var rpcAttemptedFallback = false
         var rpcRetryCount = 0
         while (true) {
+            val snapshotBeforeRpc = captureTokenSnapshot()
             try {
                 rpcRow = callRpc()
                 break
@@ -284,7 +335,7 @@ internal suspend fun executeVerifyProfileWithRetry(
             } catch (error: Throwable) {
                 if (isUnauthorizedError(error) && rpcRetryCount == 0) {
                     rpcRetryCount++
-                    val refreshFailure = tryRefreshForUnauthorized()
+                    val refreshFailure = tryRefreshForUnauthorized(snapshotBeforeRpc)
                     if (refreshFailure != null) return refreshFailure
                     continue
                 }
@@ -310,6 +361,7 @@ internal suspend fun executeVerifyProfileWithRetry(
         var tableRow: ProfileRow? = null
         var tableRetryCount = 0
         while (true) {
+            val snapshotBeforeTable = captureTokenSnapshot()
             try {
                 tableRow = readProfilesTable()
                 break
@@ -318,7 +370,7 @@ internal suspend fun executeVerifyProfileWithRetry(
             } catch (error: Throwable) {
                 if (isUnauthorizedError(error) && tableRetryCount == 0) {
                     tableRetryCount++
-                    val refreshFailure = tryRefreshForUnauthorized()
+                    val refreshFailure = tryRefreshForUnauthorized(snapshotBeforeTable)
                     if (refreshFailure != null) return refreshFailure
                     continue
                 }
@@ -368,6 +420,7 @@ private data class LoginWithIdentifierResponse(
 open class AuthRepository(
     private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
 ) {
+    private val refreshMutex = Mutex()
 
     /**
      * Signs in a member using mobile number or Member ID + password via the
@@ -551,23 +604,36 @@ open class AuthRepository(
         return runCatching { clientProvider().auth.sessionStatus }.getOrNull()
     }
 
+    private fun currentTokenSnapshot(supabase: SupabaseClient): SessionTokenSnapshot? {
+        val session = supabase.auth.currentSessionOrNull() ?: return null
+        return SessionTokenSnapshot(
+            accessToken = session.accessToken,
+            refreshToken = session.refreshToken,
+        )
+    }
+
     private suspend fun refreshSessionIfExpiringSoonInternal(
         supabase: SupabaseClient,
         thresholdMs: Long = TOKEN_EXPIRY_REFRESH_THRESHOLD_MS,
-    ): Throwable? {
-        val session = supabase.auth.currentSessionOrNull() ?: return null
-        val jwtExpMs = decodeJwtExpiryEpochMs(session.accessToken)
-        if (!isAccessTokenExpiringSoon(jwtExpMs, System.currentTimeMillis(), thresholdMs)) {
-            return null
-        }
-        return try {
-            supabase.auth.refreshCurrentSession()
-            null
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (error: Throwable) {
-            error
-        }
+        failedSnapshot: SessionTokenSnapshot? = null,
+    ): Throwable? = try {
+        refreshSessionIfNeededSerialized(
+            mutex = refreshMutex,
+            failedSnapshot = failedSnapshot,
+            readCurrentSession = { currentTokenSnapshot(supabase) },
+            isExpiringSoon = { accessToken ->
+                val jwtExpMs = decodeJwtExpiryEpochMs(accessToken)
+                isAccessTokenExpiringSoon(jwtExpMs, System.currentTimeMillis(), thresholdMs)
+            },
+            performRefresh = {
+                supabase.auth.refreshCurrentSession()
+            },
+        )
+        null
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (error: Throwable) {
+        error
     }
 
     /**
@@ -727,15 +793,14 @@ open class AuthRepository(
                 }
                 .decodeSingleOrNull<ProfileRow>()
         },
-        refreshSession = {
-            try {
-                supabase.auth.refreshCurrentSession()
-                Result.success(Unit)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (error: Throwable) {
-                Result.failure(error)
-            }
+        captureTokenSnapshot = { currentTokenSnapshot(supabase) },
+        refreshSessionWithSnapshot = { failedSnapshot ->
+            val err = refreshSessionIfExpiringSoonInternal(
+                supabase = supabase,
+                thresholdMs = TOKEN_EXPIRY_REFRESH_THRESHOLD_MS,
+                failedSnapshot = failedSnapshot,
+            )
+            if (err == null) Result.success(Unit) else Result.failure(err)
         },
     )
 

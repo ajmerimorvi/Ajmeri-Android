@@ -106,6 +106,7 @@ import com.example.feature.auth.AuthSessionState
 import com.example.feature.auth.AuthViewModel
 import com.example.feature.auth.LoginScreen
 import com.example.feature.auth.SESSION_REVERIFY_INTERVAL_MS
+import com.example.feature.auth.SessionEndReason
 import com.example.feature.auth.SetNewPasswordScreen
 import com.example.feature.business.BusinessScreen
 import com.example.feature.business.BusinessViewModel
@@ -350,7 +351,11 @@ fun AjmeriApp(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = appStrings.sessionEndedBannerMessage,
+                                        text = if (sessionEndReason == SessionEndReason.SIGNED_OUT_ELSEWHERE) {
+                                            appStrings.sessionEndedSignedOutElsewhereMessage
+                                        } else {
+                                            appStrings.sessionEndedBannerMessage
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     val reasonCode = sessionEndReason?.name
@@ -627,6 +632,13 @@ private fun MainAppShell(
     var showMyProfileScreen by rememberSaveable { mutableStateOf(false) }
     var pendingMyBusinessesEditBanner by rememberSaveable { mutableStateOf(false) }
     var openNotificationsSignal by remember { mutableIntStateOf(0) }
+    var isTreeFullScreen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != ROUTE_DIRECTORY && currentRoute != ROUTE_MORE) {
+            isTreeFullScreen = false
+        }
+    }
 
     val pushEventViewModel: EventsViewModel? = if (userProfile != null) {
         viewModel(key = "push_event_detail_${userProfile.id}")
@@ -730,7 +742,7 @@ private fun MainAppShell(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    if (!useNavigationRail) {
+                    if (!useNavigationRail && !isTreeFullScreen) {
                         AjmeriBottomBar(
                             tabs = visibleTabs,
                             currentRoute = currentRoute,
@@ -746,7 +758,7 @@ private fun MainAppShell(
                         .fillMaxSize()
                         .padding(innerPadding),
                 ) {
-                    if (useNavigationRail) {
+                    if (useNavigationRail && !isTreeFullScreen) {
                         AjmeriNavigationRail(
                             tabs = visibleTabs,
                             currentRoute = currentRoute,
@@ -782,6 +794,7 @@ private fun MainAppShell(
                                 directoryRefreshSignal = directoryRefreshSignal,
                                 viewModel = sharedDirectoryVm,
                                 familyTreeViewModel = viewModel(key = "family_tree_$sessionKey"),
+                                onTreeFullScreenChanged = { isTreeFullScreen = it },
                             )
                         }
                         composable(route = ROUTE_BUSINESS) {
@@ -879,6 +892,7 @@ private fun MainAppShell(
                                     onSelectTab(AjmeriTab.DIRECTORY)
                                     sharedDirectoryVm.openPersonProfile(personId)
                                 },
+                                onTreeFullScreenChanged = { isTreeFullScreen = it },
                             )
                         }
                     }

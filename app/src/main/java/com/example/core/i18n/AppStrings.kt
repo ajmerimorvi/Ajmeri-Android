@@ -2182,6 +2182,9 @@ interface AppStrings {
     val sessionReconnectingSignInAgainButton: String
     val loginAdminSwitchLink: String
     val loginBackToMemberLink: String
+    val sessionEndedSignedOutElsewhereMessage: String
+    val accountOpenByDefaultTitle: String
+    val accountOpenByDefaultSubtitle: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -4351,6 +4354,10 @@ object GujaratiStrings : AppStrings {
     override val sessionReconnectingSignInAgainButton = "ફરીથી લૉગિન કરો"
     override val loginAdminSwitchLink = "એડમિન લૉગિન માટે અહીં ટૅપ કરો"
     override val loginBackToMemberLink = "← સભ્ય લૉગિન પર પાછા જાઓ"
+    override val sessionEndedSignedOutElsewhereMessage =
+        "તમે લૉગ આઉટ થઈ ગયા છો કારણ કે આ ખાતું બીજા ડિવાઇસ પરથી લૉગ આઉટ થયું છે અથવા સત્ર સમાપ્ત થઈ ગયું છે. કૃપા કરીને ફરી લૉગિન કરો."
+    override val accountOpenByDefaultTitle = "બાય ડિફોલ્ટ ખોલો"
+    override val accountOpenByDefaultSubtitle = "આ એપમાં અજમેરી કોમ્યુનિટી લિંક્સ આપમેળે ખોલો"
 }
 
 object EnglishStrings : AppStrings {
@@ -6514,6 +6521,10 @@ object EnglishStrings : AppStrings {
     override val sessionReconnectingSignInAgainButton = "Sign in again"
     override val loginAdminSwitchLink = "For admin login, tap here"
     override val loginBackToMemberLink = "← Back to member login"
+    override val sessionEndedSignedOutElsewhereMessage =
+        "You were signed out because this account was logged out on another device or the session expired. Please sign in again."
+    override val accountOpenByDefaultTitle = "Open by default"
+    override val accountOpenByDefaultSubtitle = "Open Ajmeri Community links in this app"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

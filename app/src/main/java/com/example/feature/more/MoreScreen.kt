@@ -134,6 +134,7 @@ fun MoreScreen(
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     onDirectoryDataChanged: () -> Unit = {},
     onOpenPersonProfile: ((String) -> Unit)? = null,
+    onTreeFullScreenChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (userProfile == null) {
@@ -261,6 +262,7 @@ fun MoreScreen(
                         },
                         userRole = userProfile.role,
                         isGuest = false,
+                        onFullScreenChanged = onTreeFullScreenChanged,
                         modifier = modifier,
                     )
                 }
