@@ -7,6 +7,9 @@ import com.example.core.i18n.AppStrings
 import com.example.core.model.UserProfile
 import com.example.core.push.PushNotificationHelper
 import com.example.core.push.PushNotificationsRepository
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,7 @@ enum class LoginMode {
 
 sealed interface AuthSessionState {
     data object Checking : AuthSessionState
+    data object Reconnecting : AuthSessionState
     data object Unauthenticated : AuthSessionState
     data class Authenticated(val profile: UserProfile) : AuthSessionState
 }
@@ -74,6 +78,8 @@ data class PasswordRecoveryUiState(
 class AuthViewModel(
     private val authRepository: AuthRepository = AuthRepository(),
     private val pushRepository: PushNotificationsRepository = PushNotificationsRepository(),
+    private val isNetworkAvailable: () -> Boolean = { true },
+    private val autoStart: Boolean = true,
 ) : ViewModel() {
 
     private val _sessionState = MutableStateFlow<AuthSessionState>(AuthSessionState.Checking)
@@ -85,6 +91,9 @@ class AuthViewModel(
     private val _sessionEndedBanner = MutableStateFlow(false)
     val sessionEndedBanner: StateFlow<Boolean> = _sessionEndedBanner.asStateFlow()
 
+    private val _sessionEndReason = MutableStateFlow<SessionEndReason?>(null)
+    val sessionEndReason: StateFlow<SessionEndReason?> = _sessionEndReason.asStateFlow()
+
     private val _forgotPasswordState = MutableStateFlow(ForgotPasswordUiState())
     val forgotPasswordState: StateFlow<ForgotPasswordUiState> = _forgotPasswordState.asStateFlow()
 
@@ -92,32 +101,166 @@ class AuthViewModel(
     val recoveryState: StateFlow<PasswordRecoveryUiState> = _recoveryState.asStateFlow()
 
     private val reverifyMutex = Mutex()
+    private val restoreMutex = Mutex()
+    private var reconnectRetryJob: Job? = null
+    private var reconnectAttemptIndex = 0
+    @Volatile
+    private var isUserInitiatedSignOut = false
+
+    private var networkCheckProvider: () -> Boolean = isNetworkAvailable
 
     init {
-        restoreSession()
+        if (autoStart) {
+            observeSupabaseSessionStatus()
+            restoreSession()
+        }
     }
 
-    private fun restoreSession() {
+    fun setNetworkAvailabilityProvider(provider: () -> Boolean) {
+        networkCheckProvider = provider
+    }
+
+    private fun observeSupabaseSessionStatus() {
+        val statusFlow = authRepository.observeSessionStatus() ?: return
         viewModelScope.launch {
-            val profile = authRepository.restoreSession()
-            _sessionState.value = if (profile != null) {
-                AuthSessionState.Authenticated(profile)
-            } else {
-                AuthSessionState.Unauthenticated
+            statusFlow.collect { status ->
+                when (status) {
+                    is SessionStatus.NotAuthenticated -> {
+                        if (_sessionState.value is AuthSessionState.Authenticated &&
+                            !isUserInitiatedSignOut &&
+                            !_recoveryState.value.isActive
+                        ) {
+                            _sessionEndReason.value = SessionEndReason.SIGNED_OUT_ELSEWHERE
+                            _sessionEndedBanner.value = true
+                            _sessionState.value = AuthSessionState.Unauthenticated
+                        }
+                    }
+                    is SessionStatus.RefreshFailure -> {
+                        // Refresh failures from network/server errors are transient: stay signed in.
+                    }
+                    is SessionStatus.Authenticated -> {
+                        if (_sessionState.value is AuthSessionState.Reconnecting) {
+                            retryRestoreSession()
+                        }
+                    }
+                    SessionStatus.Initializing -> Unit
+                }
             }
+        }
+    }
+
+    internal fun restoreSession() {
+        viewModelScope.launch {
+            restoreSessionOnce()
+        }
+    }
+
+    private suspend fun restoreSessionOnce() {
+        restoreMutex.withLock {
+            when (val result = authRepository.restoreSessionResult()) {
+                is SessionRestoreResult.Authenticated -> {
+                    cancelReconnectBackoff()
+                    _sessionState.value = AuthSessionState.Authenticated(result.profile)
+                }
+                SessionRestoreResult.NoSession -> {
+                    cancelReconnectBackoff()
+                    _sessionState.value = AuthSessionState.Unauthenticated
+                }
+                is SessionRestoreResult.Invalid -> {
+                    cancelReconnectBackoff()
+                    _sessionEndReason.value = result.endReason
+                    _sessionEndedBanner.value = true
+                    _sessionState.value = AuthSessionState.Unauthenticated
+                }
+                is SessionRestoreResult.TransientError -> {
+                    _sessionState.value = AuthSessionState.Reconnecting
+                    scheduleReconnectRetry()
+                }
+            }
+        }
+    }
+
+    private fun scheduleReconnectRetry() {
+        reconnectRetryJob?.cancel()
+        val delayMs = RECONNECT_BACKOFF_MS[reconnectAttemptIndex.coerceAtMost(RECONNECT_BACKOFF_MS.lastIndex)]
+        reconnectAttemptIndex = (reconnectAttemptIndex + 1).coerceAtMost(RECONNECT_BACKOFF_MS.lastIndex)
+        reconnectRetryJob = viewModelScope.launch {
+            delay(delayMs)
+            if (_sessionState.value is AuthSessionState.Reconnecting) {
+                restoreSessionOnce()
+            }
+        }
+    }
+
+    private fun cancelReconnectBackoff() {
+        reconnectRetryJob?.cancel()
+        reconnectRetryJob = null
+        reconnectAttemptIndex = 0
+    }
+
+    fun retryRestoreSession() {
+        cancelReconnectBackoff()
+        if (_sessionState.value is AuthSessionState.Reconnecting || _sessionState.value is AuthSessionState.Checking) {
+            _sessionState.value = AuthSessionState.Reconnecting
+            restoreSession()
+        }
+    }
+
+    fun onNetworkAvailable() {
+        if (_sessionState.value is AuthSessionState.Reconnecting) {
+            retryRestoreSession()
+        }
+    }
+
+    fun onAppResumed() {
+        when (_sessionState.value) {
+            is AuthSessionState.Reconnecting -> retryRestoreSession()
+            is AuthSessionState.Authenticated -> reverifyCurrentSession()
+            else -> Unit
+        }
+    }
+
+    fun onSignInAgainFromReconnecting() {
+        cancelReconnectBackoff()
+        viewModelScope.launch {
+            isUserInitiatedSignOut = true
+            try {
+                authRepository.signOutLocally()
+            } finally {
+                isUserInitiatedSignOut = false
+            }
+            _sessionEndedBanner.value = false
+            _sessionEndReason.value = null
+            _sessionState.value = AuthSessionState.Unauthenticated
         }
     }
 
     /**
      * Re-verifies the active session against `get_my_profile` / `profiles`.
-     * Transient/network errors never sign the user out.
-     * If a previously valid session becomes invalid, signs out locally and raises the banner.
+     * Skips when offline, refreshes expiring tokens first, and never signs out on transient errors.
+     * If a previously valid session becomes definitively invalid, signs out locally and raises the banner.
      */
     fun reverifyCurrentSession() {
         val current = _sessionState.value as? AuthSessionState.Authenticated ?: return
+        if (!networkCheckProvider()) return
         viewModelScope.launch {
             reverifyMutex.withLock {
                 if (_sessionState.value !is AuthSessionState.Authenticated) return@withLock
+                if (!networkCheckProvider()) return@withLock
+
+                val refreshResult = authRepository.refreshSessionIfExpiringSoon(TOKEN_EXPIRY_REFRESH_THRESHOLD_MS)
+                val refreshErr = refreshResult.exceptionOrNull()
+                if (refreshErr != null) {
+                    if (isDefiniteAuthRejection(refreshErr)) {
+                        authRepository.signOutLocally()
+                        _sessionEndReason.value = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED
+                        _sessionEndedBanner.value = true
+                        _sessionState.value = AuthSessionState.Unauthenticated
+                    }
+                    // Transient refresh failure: keep user signed in.
+                    return@withLock
+                }
+
                 when (val result = authRepository.verifyActiveSession()) {
                     is ProfileVerificationResult.Valid -> {
                         if (result.profile != current.profile) {
@@ -129,6 +272,7 @@ class AuthViewModel(
                     }
                     is ProfileVerificationResult.Invalid -> {
                         authRepository.signOutLocally()
+                        _sessionEndReason.value = result.endReason
                         _sessionEndedBanner.value = true
                         _sessionState.value = AuthSessionState.Unauthenticated
                     }
@@ -139,12 +283,15 @@ class AuthViewModel(
 
     fun dismissSessionEndedBanner() {
         _sessionEndedBanner.value = false
+        _sessionEndReason.value = null
     }
 
     fun onModeSelected(mode: LoginMode) {
         _formState.update {
             it.copy(
                 mode = mode,
+                password = "",
+                passwordVisible = false,
                 errorType = null,
             )
         }
@@ -193,6 +340,7 @@ class AuthViewModel(
             result.fold(
                 onSuccess = { profile ->
                     _sessionEndedBanner.value = false
+                    _sessionEndReason.value = null
                     _formState.update {
                         it.copy(
                             isSubmitting = false,
@@ -364,17 +512,24 @@ class AuthViewModel(
     }
 
     fun signOut() {
+        cancelReconnectBackoff()
         viewModelScope.launch {
-            val fcmToken = withTimeoutOrNull(3_000L) {
-                PushNotificationHelper.fetchCurrentFcmToken()
-            }
-            if (!fcmToken.isNullOrBlank()) {
-                withTimeoutOrNull(4_000L) {
-                    pushRepository.unregisterDevice(fcmToken)
+            isUserInitiatedSignOut = true
+            try {
+                val fcmToken = withTimeoutOrNull(3_000L) {
+                    PushNotificationHelper.fetchCurrentFcmToken()
                 }
+                if (!fcmToken.isNullOrBlank()) {
+                    withTimeoutOrNull(4_000L) {
+                        pushRepository.unregisterDevice(fcmToken)
+                    }
+                }
+                authRepository.signOut()
+            } finally {
+                isUserInitiatedSignOut = false
             }
-            authRepository.signOut()
             _sessionEndedBanner.value = false
+            _sessionEndReason.value = null
             _formState.update {
                 it.copy(
                     password = "",
@@ -403,6 +558,7 @@ class AuthViewModel(
 
     companion object {
         private val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+        internal val RECONNECT_BACKOFF_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
     }
 }
 

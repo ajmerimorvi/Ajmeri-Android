@@ -185,6 +185,8 @@ fun AdminDashboardScreen(
                     Text(
                         text = strings.adminDashboardTitle,
                         style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -198,14 +200,6 @@ fun AdminDashboardScreen(
                                 contentDescription = strings.profileBackCd,
                             )
                         }
-                    } else {
-                        HeaderProfileButton(
-                            isSignedIn = true,
-                            onOpenLogin = {},
-                            onOpenMyProfile = onOpenMyProfile,
-                            onSignOut = onSignOut,
-                            testTag = "dashboard_profile_button",
-                        )
                     }
                 },
                 actions = {
@@ -223,6 +217,15 @@ fun AdminDashboardScreen(
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = strings.adminDashboardRefreshCd,
+                        )
+                    }
+                    if (!showBackButton) {
+                        HeaderProfileButton(
+                            isSignedIn = true,
+                            onOpenLogin = {},
+                            onOpenMyProfile = onOpenMyProfile,
+                            onSignOut = onSignOut,
+                            testTag = "dashboard_profile_button",
                         )
                     }
                 },

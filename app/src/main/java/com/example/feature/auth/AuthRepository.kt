@@ -9,6 +9,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
@@ -26,6 +27,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -34,6 +37,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -47,10 +53,31 @@ class LoginOriginNotAllowedException : IllegalStateException("Origin not allowed
 
 class GenericLoginException : IllegalStateException("Invalid credentials or unable to sign in.")
 
+enum class SessionEndReason {
+    UNAUTHORIZED_REFRESH_REJECTED,
+    PROFILE_MISSING,
+    ACCOUNT_INACTIVE,
+    ROLE_INVALID,
+    SIGNED_OUT_ELSEWHERE,
+}
+
 sealed interface ProfileVerificationResult {
     data class Valid(val profile: UserProfile) : ProfileVerificationResult
-    data class Invalid(val reason: String) : ProfileVerificationResult
+    data class Invalid(
+        val reason: String,
+        val endReason: SessionEndReason = SessionEndReason.PROFILE_MISSING,
+    ) : ProfileVerificationResult
     data class TransientError(val error: Throwable) : ProfileVerificationResult
+}
+
+sealed interface SessionRestoreResult {
+    data class Authenticated(val profile: UserProfile) : SessionRestoreResult
+    data object NoSession : SessionRestoreResult
+    data class Invalid(
+        val reason: String,
+        val endReason: SessionEndReason,
+    ) : SessionRestoreResult
+    data class TransientError(val error: Throwable) : SessionRestoreResult
 }
 
 internal fun isOriginNotAllowedError(statusCode: Int, text: String?): Boolean =
@@ -58,13 +85,22 @@ internal fun isOriginNotAllowedError(statusCode: Int, text: String?): Boolean =
 
 internal fun evaluateProfileRow(row: ProfileRow?): ProfileVerificationResult {
     if (row == null) {
-        return ProfileVerificationResult.Invalid("Missing profile.")
+        return ProfileVerificationResult.Invalid(
+            reason = "Missing profile.",
+            endReason = SessionEndReason.PROFILE_MISSING,
+        )
     }
     if (row.isActive == false) {
-        return ProfileVerificationResult.Invalid("Account is inactive.")
+        return ProfileVerificationResult.Invalid(
+            reason = "Account is inactive.",
+            endReason = SessionEndReason.ACCOUNT_INACTIVE,
+        )
     }
     val verifiedRole = UserRole.fromDatabaseValue(row.role)
-        ?: return ProfileVerificationResult.Invalid("Missing or invalid role.")
+        ?: return ProfileVerificationResult.Invalid(
+            reason = "Missing or invalid role.",
+            endReason = SessionEndReason.ROLE_INVALID,
+        )
     return ProfileVerificationResult.Valid(
         UserProfile(
             id = row.id,
@@ -99,6 +135,222 @@ internal fun isTransientNetworkError(error: Throwable): Boolean {
     return false
 }
 
+internal fun isUnauthorizedError(error: Throwable): Boolean {
+    var cursor: Throwable? = error
+    var depth = 0
+    while (cursor != null && depth < 6) {
+        if (cursor is RestException && cursor.statusCode == 401) return true
+        cursor = cursor.cause
+        depth++
+    }
+    return false
+}
+
+/**
+ * Returns true only for a definite auth rejection from the refresh endpoint
+ * (HTTP 400/401/403 or invalid/revoked refresh token messages).
+ * Network errors, timeouts, 408, 429, and 5xx always return false.
+ */
+internal fun isDefiniteAuthRejection(error: Throwable): Boolean {
+    if (isTransientNetworkError(error)) return false
+    var cursor: Throwable? = error
+    var depth = 0
+    while (cursor != null && depth < 6) {
+        if (cursor is RestException) {
+            val code = cursor.statusCode
+            if (code == 400 || code == 401 || code == 403) return true
+        }
+        val msg = cursor.message.orEmpty()
+        if (msg.contains("invalid_grant", ignoreCase = true) ||
+            msg.contains("invalid refresh token", ignoreCase = true) ||
+            msg.contains("refresh_token_not_found", ignoreCase = true) ||
+            msg.contains("refresh token not found", ignoreCase = true) ||
+            msg.contains("token has been revoked", ignoreCase = true) ||
+            msg.contains("revoked", ignoreCase = true) ||
+            msg.contains("session_not_found", ignoreCase = true) ||
+            msg.contains("bad_jwt", ignoreCase = true)
+        ) {
+            return true
+        }
+        cursor = cursor.cause
+        depth++
+    }
+    return false
+}
+
+/**
+ * Pure Kotlin URL-safe Base64 decoder (works on Android API 24+ and JVM unit tests).
+ */
+private fun decodeBase64UrlToString(encoded: String): String? {
+    val clean = encoded.replace('-', '+').replace('_', '/')
+    val padded = clean + "=".repeat((4 - clean.length % 4) % 4)
+    val table = IntArray(128) { -1 }
+    val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    for (i in alphabet.indices) table[alphabet[i].code] = i
+    val out = ByteArray((padded.length * 3) / 4)
+    var outIndex = 0
+    var i = 0
+    while (i + 3 < padded.length) {
+        val c0 = padded[i].code
+        val c1 = padded[i + 1].code
+        val c2 = padded[i + 2].code
+        val c3 = padded[i + 3].code
+        val b0 = if (c0 < 128) table[c0] else -1
+        val b1 = if (c1 < 128) table[c1] else -1
+        val b2 = if (c2 < 128 && padded[i + 2] != '=') table[c2] else -2
+        val b3 = if (c3 < 128 && padded[i + 3] != '=') table[c3] else -2
+        if (b0 < 0 || b1 < 0 || b2 == -1 || b3 == -1) return null
+        val n = (b0 shl 18) or (b1 shl 12) or ((if (b2 >= 0) b2 else 0) shl 6) or (if (b3 >= 0) b3 else 0)
+        out[outIndex++] = ((n shr 16) and 0xFF).toByte()
+        if (b2 >= 0) out[outIndex++] = ((n shr 8) and 0xFF).toByte()
+        if (b3 >= 0) out[outIndex++] = (n and 0xFF).toByte()
+        i += 4
+    }
+    return String(out, 0, outIndex, Charsets.UTF_8)
+}
+
+internal fun decodeJwtExpiryEpochMs(accessToken: String?): Long? {
+    val parts = accessToken?.trim()?.split('.') ?: return null
+    if (parts.size < 2) return null
+    val payloadJson = decodeBase64UrlToString(parts[1]) ?: return null
+    return runCatching {
+        val expSec = SupabaseClientProvider.appJson.parseToJsonElement(payloadJson)
+            .jsonObject["exp"]?.jsonPrimitive?.longOrNull
+        expSec?.times(1_000L)
+    }.getOrNull()
+}
+
+internal fun isAccessTokenExpiringSoon(
+    expiresAtEpochMs: Long?,
+    nowEpochMs: Long,
+    thresholdMs: Long = TOKEN_EXPIRY_REFRESH_THRESHOLD_MS,
+): Boolean = expiresAtEpochMs != null && (expiresAtEpochMs - nowEpochMs) <= thresholdMs
+
+internal const val TOKEN_EXPIRY_REFRESH_THRESHOLD_MS = 60_000L
+internal const val MISSING_PROFILE_RETRY_DELAY_MS = 2_000L
+
+/**
+ * Pure, unit-testable profile verification flow implementing:
+ * - Single refresh-and-retry on HTTP 401
+ * - Fallback to `profiles` table when `get_my_profile` returns null/empty/undecodable or non-transiently fails
+ * - One 2-second delayed full retry when both RPC and `profiles` return no row
+ * - Immediate `Invalid` for inactive accounts or invalid roles
+ */
+internal suspend fun executeVerifyProfileWithRetry(
+    callRpc: suspend () -> ProfileRow?,
+    readProfilesTable: suspend () -> ProfileRow?,
+    refreshSession: suspend () -> Result<Unit>,
+    delayMs: suspend (Long) -> Unit = { delay(it) },
+): ProfileVerificationResult {
+    var refreshAttempted = false
+
+    suspend fun tryRefreshForUnauthorized(): ProfileVerificationResult? {
+        if (refreshAttempted) {
+            return ProfileVerificationResult.Invalid(
+                reason = "Session unauthorized.",
+                endReason = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED,
+            )
+        }
+        refreshAttempted = true
+        val refreshResult = try {
+            refreshSession()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+        val err = refreshResult.exceptionOrNull() ?: return null
+        return if (isDefiniteAuthRejection(err)) {
+            ProfileVerificationResult.Invalid(
+                reason = "Session unauthorized.",
+                endReason = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED,
+            )
+        } else {
+            ProfileVerificationResult.TransientError(err)
+        }
+    }
+
+    for (attempt in 0..1) {
+        // 1. Primary path: RPC `get_my_profile` (retry once after 401 refresh)
+        var rpcRow: ProfileRow? = null
+        var rpcAttemptedFallback = false
+        var rpcRetryCount = 0
+        while (true) {
+            try {
+                rpcRow = callRpc()
+                break
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Throwable) {
+                if (isUnauthorizedError(error) && rpcRetryCount == 0) {
+                    rpcRetryCount++
+                    val refreshFailure = tryRefreshForUnauthorized()
+                    if (refreshFailure != null) return refreshFailure
+                    continue
+                }
+                if (isTransientNetworkError(error)) {
+                    return ProfileVerificationResult.TransientError(error)
+                }
+                if (isUnauthorizedError(error)) {
+                    return ProfileVerificationResult.Invalid(
+                        reason = "Session unauthorized.",
+                        endReason = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED,
+                    )
+                }
+                rpcAttemptedFallback = true
+                break
+            }
+        }
+
+        if (!rpcAttemptedFallback && rpcRow != null) {
+            return evaluateProfileRow(rpcRow)
+        }
+
+        // 2. Fallback path: direct `profiles` table read (when RPC returned null/empty/undecodable or non-transient error)
+        var tableRow: ProfileRow? = null
+        var tableRetryCount = 0
+        while (true) {
+            try {
+                tableRow = readProfilesTable()
+                break
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Throwable) {
+                if (isUnauthorizedError(error) && tableRetryCount == 0) {
+                    tableRetryCount++
+                    val refreshFailure = tryRefreshForUnauthorized()
+                    if (refreshFailure != null) return refreshFailure
+                    continue
+                }
+                if (isTransientNetworkError(error)) {
+                    return ProfileVerificationResult.TransientError(error)
+                }
+                if (isUnauthorizedError(error)) {
+                    return ProfileVerificationResult.Invalid(
+                        reason = "Session unauthorized.",
+                        endReason = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED,
+                    )
+                }
+                return ProfileVerificationResult.TransientError(error)
+            }
+        }
+
+        if (tableRow != null) {
+            return evaluateProfileRow(tableRow)
+        }
+
+        // Both RPC and `profiles` returned no row: wait 2 seconds once and repeat the whole check.
+        if (attempt == 0) {
+            delayMs(MISSING_PROFILE_RETRY_DELAY_MS)
+        }
+    }
+
+    return ProfileVerificationResult.Invalid(
+        reason = "Missing profile.",
+        endReason = SessionEndReason.PROFILE_MISSING,
+    )
+}
+
 internal fun shouldFallbackToProfilesTable(error: Throwable): Boolean {
     if (isTransientNetworkError(error)) return false
     if (error is RestException && error.statusCode == 401) return false
@@ -113,7 +365,7 @@ private data class LoginWithIdentifierResponse(
     val message: String? = null,
 )
 
-class AuthRepository(
+open class AuthRepository(
     private val clientProvider: () -> SupabaseClient = { SupabaseClientProvider.client },
 ) {
 
@@ -230,28 +482,91 @@ class AuthRepository(
     }
 
     /**
-     * Restores an existing Supabase session if present, verifying via `get_my_profile`
-     * (falling back to `profiles`). Signs out locally only when the profile is definitively invalid.
+     * Restores an existing Supabase session if present, preserving transient errors
+     * so the UI can enter Reconnecting state instead of showing Login.
      */
-    suspend fun restoreSession(): UserProfile? {
-        if (!SupabaseConfig.isConfigured) return null
+    open suspend fun restoreSessionResult(): SessionRestoreResult {
+        if (!SupabaseConfig.isConfigured) return SessionRestoreResult.NoSession
 
         return try {
             val supabase = clientProvider()
             supabase.auth.awaitInitialization()
-            val userId = supabase.auth.currentUserOrNull()?.id ?: return null
+            val userId = supabase.auth.currentUserOrNull()?.id ?: return SessionRestoreResult.NoSession
+
+            val refreshOutcome = refreshSessionIfExpiringSoonInternal(supabase)
+            if (refreshOutcome != null) {
+                return if (isDefiniteAuthRejection(refreshOutcome)) {
+                    signOutLocally(supabase)
+                    SessionRestoreResult.Invalid(
+                        reason = "Session unauthorized.",
+                        endReason = SessionEndReason.UNAUTHORIZED_REFRESH_REJECTED,
+                    )
+                } else {
+                    SessionRestoreResult.TransientError(refreshOutcome)
+                }
+            }
+
             when (val result = verifyProfile(supabase = supabase, userId = userId)) {
-                is ProfileVerificationResult.Valid -> result.profile
+                is ProfileVerificationResult.Valid -> SessionRestoreResult.Authenticated(result.profile)
                 is ProfileVerificationResult.Invalid -> {
                     signOutLocally(supabase)
-                    null
+                    SessionRestoreResult.Invalid(result.reason, result.endReason)
                 }
-                is ProfileVerificationResult.TransientError -> null
+                is ProfileVerificationResult.TransientError -> SessionRestoreResult.TransientError(result.error)
             }
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            SessionRestoreResult.TransientError(error)
+        }
+    }
+
+    /**
+     * Legacy helper returning the restored profile or null.
+     */
+    open suspend fun restoreSession(): UserProfile? =
+        (restoreSessionResult() as? SessionRestoreResult.Authenticated)?.profile
+
+    /**
+     * Refreshes the current session if the access token is expired or within [thresholdMs] of expiry.
+     * Returns null on success / no refresh needed, or the failure Throwable if refresh failed.
+     */
+    open suspend fun refreshSessionIfExpiringSoon(
+        thresholdMs: Long = TOKEN_EXPIRY_REFRESH_THRESHOLD_MS,
+    ): Result<Unit> {
+        if (!SupabaseConfig.isConfigured) return Result.success(Unit)
+        return try {
+            val supabase = clientProvider()
+            val error = refreshSessionIfExpiringSoonInternal(supabase, thresholdMs)
+            if (error == null) Result.success(Unit) else Result.failure(error)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+    }
+
+    open fun observeSessionStatus(): Flow<SessionStatus>? {
+        if (!SupabaseConfig.isConfigured) return null
+        return runCatching { clientProvider().auth.sessionStatus }.getOrNull()
+    }
+
+    private suspend fun refreshSessionIfExpiringSoonInternal(
+        supabase: SupabaseClient,
+        thresholdMs: Long = TOKEN_EXPIRY_REFRESH_THRESHOLD_MS,
+    ): Throwable? {
+        val session = supabase.auth.currentSessionOrNull() ?: return null
+        val jwtExpMs = decodeJwtExpiryEpochMs(session.accessToken)
+        if (!isAccessTokenExpiringSoon(jwtExpMs, System.currentTimeMillis(), thresholdMs)) {
+            return null
+        }
+        return try {
+            supabase.auth.refreshCurrentSession()
             null
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (error: Throwable) {
+            error
         }
     }
 
@@ -259,23 +574,22 @@ class AuthRepository(
      * Re-verifies the currently active session against `get_my_profile` (with `profiles` fallback).
      * Network/transient errors return [ProfileVerificationResult.TransientError] and MUST NOT sign out.
      */
-    suspend fun verifyActiveSession(): ProfileVerificationResult {
+    open suspend fun verifyActiveSession(): ProfileVerificationResult {
         if (!SupabaseConfig.isConfigured) {
             return ProfileVerificationResult.TransientError(SupabaseNotConfiguredException())
         }
         return try {
             val supabase = clientProvider()
             val userId = supabase.auth.currentUserOrNull()?.id
-                ?: return ProfileVerificationResult.Invalid("Session missing.")
+                ?: return ProfileVerificationResult.Invalid(
+                    reason = "Session missing.",
+                    endReason = SessionEndReason.SIGNED_OUT_ELSEWHERE,
+                )
             verifyProfile(supabase = supabase, userId = userId)
         } catch (ce: CancellationException) {
             throw ce
         } catch (error: Throwable) {
-            if (isTransientNetworkError(error)) {
-                ProfileVerificationResult.TransientError(error)
-            } else {
-                ProfileVerificationResult.TransientError(error)
-            }
+            ProfileVerificationResult.TransientError(error)
         }
     }
 
@@ -369,14 +683,14 @@ class AuthRepository(
         }
     }
 
-    suspend fun signOutLocally() {
+    open suspend fun signOutLocally() {
         if (!SupabaseConfig.isConfigured) return
         runCatching {
             signOutLocally(clientProvider())
         }
     }
 
-    suspend fun signOut() {
+    open suspend fun signOut() {
         if (!SupabaseConfig.isConfigured) return
         runCatching {
             clientProvider().auth.signOut(SignOutScope.LOCAL)
@@ -390,40 +704,21 @@ class AuthRepository(
     }
 
     /**
-     * Verifies the user's own profile via RPC `get_my_profile` first, falling back to reading
-     * the user's own row from `profiles` if the RPC is unavailable or fails non-transitionally.
+     * Verifies the user's own profile via RPC `get_my_profile` first, refreshing once on 401,
+     * falling back to `profiles` when RPC returns null/empty/undecodable or fails non-transitionally,
+     * and retrying the whole check once after 2 seconds if both return no row.
      */
     private suspend fun verifyProfile(
         supabase: SupabaseClient,
         userId: String,
-    ): ProfileVerificationResult {
-        // 1. Primary path: RPC `get_my_profile`
-        val rpcAttempt = try {
+    ): ProfileVerificationResult = executeVerifyProfileWithRetry(
+        callRpc = {
             val element = supabase.postgrest
                 .rpc(RPC_GET_MY_PROFILE)
                 .decodeAs<JsonElement>()
-            decodeProfileRowFromJson(element) to null
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (error: Throwable) {
-            if (isTransientNetworkError(error)) {
-                return ProfileVerificationResult.TransientError(error)
-            }
-            if (error is RestException && error.statusCode == 401) {
-                return ProfileVerificationResult.Invalid("Session unauthorized.")
-            }
-            if (!shouldFallbackToProfilesTable(error)) {
-                return ProfileVerificationResult.Invalid("Profile check failed.")
-            }
-            null to error
-        }
-
-        if (rpcAttempt.second == null) {
-            return evaluateProfileRow(rpcAttempt.first)
-        }
-
-        // 2. Fallback path: direct `profiles` table read (`id = auth.uid()`)
-        val row = try {
+            decodeProfileRowFromJson(element)
+        },
+        readProfilesTable = {
             supabase.from(TABLE_PROFILES)
                 .select {
                     filter {
@@ -431,20 +726,18 @@ class AuthRepository(
                     }
                 }
                 .decodeSingleOrNull<ProfileRow>()
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (error: Throwable) {
-            if (isTransientNetworkError(error)) {
-                return ProfileVerificationResult.TransientError(error)
+        },
+        refreshSession = {
+            try {
+                supabase.auth.refreshCurrentSession()
+                Result.success(Unit)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Throwable) {
+                Result.failure(error)
             }
-            if (error is RestException && error.statusCode == 401) {
-                return ProfileVerificationResult.Invalid("Session unauthorized.")
-            }
-            return ProfileVerificationResult.TransientError(error)
-        }
-
-        return evaluateProfileRow(row)
-    }
+        },
+    )
 
     private fun decodeProfileRowFromJson(element: JsonElement): ProfileRow? {
         val json = SupabaseClientProvider.appJson

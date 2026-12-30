@@ -294,15 +294,6 @@ fun ChatScreen(
     ) {
         // Header kept visible (no global footer/version line on Chat)
         TopAppBar(
-            navigationIcon = {
-                HeaderProfileButton(
-                    isSignedIn = true,
-                    onOpenLogin = {},
-                    onOpenMyProfile = onOpenMyProfile,
-                    onSignOut = onSignOut,
-                    testTag = "chat_profile_button",
-                )
-            },
             title = {
                 Text(
                     text = strings.chatScreenTitle,
@@ -331,6 +322,13 @@ fun ChatScreen(
                 CompactLanguageToggleButton(
                     currentLanguage = currentLanguage,
                     onSelectLanguage = onSelectLanguage,
+                )
+                HeaderProfileButton(
+                    isSignedIn = true,
+                    onOpenLogin = {},
+                    onOpenMyProfile = onOpenMyProfile,
+                    onSignOut = onSignOut,
+                    testTag = "chat_profile_button",
                 )
             },
             colors = TopAppBarDefaults.topAppBarColors(

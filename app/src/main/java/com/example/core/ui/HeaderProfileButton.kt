@@ -61,65 +61,67 @@ fun HeaderProfileButton(
     var menuExpanded by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
-    IconButton(
-        onClick = {
-            when (headerProfileTapAction(isSignedIn)) {
-                HeaderProfileAction.OPEN_LOGIN -> onOpenLogin()
-                HeaderProfileAction.OPEN_MENU -> menuExpanded = true
-            }
-        },
-        modifier = modifier
-            .size(48.dp)
-            .testTag(testTag)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.AccountCircle,
-            contentDescription = if (isSignedIn) strings.headerProfileCd else strings.headerProfileLoginCd,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.dp)
-        )
-    }
-
-    if (isSignedIn) {
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.testTag("header_profile_menu")
+    androidx.compose.foundation.layout.Box(modifier = modifier) {
+        IconButton(
+            onClick = {
+                when (headerProfileTapAction(isSignedIn)) {
+                    HeaderProfileAction.OPEN_LOGIN -> onOpenLogin()
+                    HeaderProfileAction.OPEN_MENU -> menuExpanded = true
+                }
+            },
+            modifier = Modifier
+                .size(48.dp)
+                .testTag(testTag)
         ) {
-            DropdownMenuItem(
-                text = { Text(strings.headerProfileMyProfile) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = null
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onOpenMyProfile()
-                },
-                modifier = Modifier.testTag("header_profile_menu_my_profile")
+            Icon(
+                imageVector = Icons.Outlined.AccountCircle,
+                contentDescription = if (isSignedIn) strings.headerProfileCd else strings.headerProfileLoginCd,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(26.dp)
             )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = strings.moreMenuLogout,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.Logout,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    showLogoutConfirm = true
-                },
-                modifier = Modifier.testTag("header_profile_menu_logout")
-            )
+        }
+
+        if (isSignedIn) {
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.testTag("header_profile_menu")
+            ) {
+                DropdownMenuItem(
+                    text = { Text(strings.headerProfileMyProfile) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onOpenMyProfile()
+                    },
+                    modifier = Modifier.testTag("header_profile_menu_my_profile")
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = strings.moreMenuLogout,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        showLogoutConfirm = true
+                    },
+                    modifier = Modifier.testTag("header_profile_menu_logout")
+                )
+            }
         }
     }
 

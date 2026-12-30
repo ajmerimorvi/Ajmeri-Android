@@ -462,21 +462,8 @@ fun MoreScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                HeaderProfileButton(
-                    isSignedIn = true,
-                    onOpenLogin = onOpenLogin,
-                    onOpenMyProfile = {
-                        if (onOpenMyProfile != null) {
-                            onOpenMyProfile()
-                        } else {
-                            activeDestination = MoreDestination.ACCOUNT
-                        }
-                    },
-                    onSignOut = onSignOut,
-                    testTag = "more_profile_button",
-                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -500,6 +487,19 @@ fun MoreScreen(
                 CompactLanguageToggleButton(
                     currentLanguage = currentLanguage,
                     onSelectLanguage = onSelectLanguage,
+                )
+                HeaderProfileButton(
+                    isSignedIn = true,
+                    onOpenLogin = onOpenLogin,
+                    onOpenMyProfile = {
+                        if (onOpenMyProfile != null) {
+                            onOpenMyProfile()
+                        } else {
+                            activeDestination = MoreDestination.ACCOUNT
+                        }
+                    },
+                    onSignOut = onSignOut,
+                    testTag = "more_profile_button",
                 )
             }
 
@@ -869,15 +869,8 @@ private fun GuestMoreScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                HeaderProfileButton(
-                    isSignedIn = false,
-                    onOpenLogin = onOpenLogin,
-                    onOpenMyProfile = {},
-                    onSignOut = {},
-                    testTag = "more_profile_button",
-                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -901,6 +894,13 @@ private fun GuestMoreScreen(
                 CompactLanguageToggleButton(
                     currentLanguage = currentLanguage,
                     onSelectLanguage = onSelectLanguage,
+                )
+                HeaderProfileButton(
+                    isSignedIn = false,
+                    onOpenLogin = onOpenLogin,
+                    onOpenMyProfile = {},
+                    onSignOut = {},
+                    testTag = "more_profile_button",
                 )
             }
 

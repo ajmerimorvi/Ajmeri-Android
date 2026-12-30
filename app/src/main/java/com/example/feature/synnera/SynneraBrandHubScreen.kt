@@ -251,14 +251,6 @@ fun SynneraBrandHubScreen(
                                 contentDescription = strings.profileBackCd,
                             )
                         }
-                    } else {
-                        HeaderProfileButton(
-                            isSignedIn = isSignedIn,
-                            onOpenLogin = onOpenLogin,
-                            onOpenMyProfile = onOpenMyProfile,
-                            onSignOut = onSignOut,
-                            testTag = "synnera_profile_button",
-                        )
                     }
                 },
                 actions = {
@@ -266,6 +258,15 @@ fun SynneraBrandHubScreen(
                         CompactLanguageToggleButton(
                             currentLanguage = currentLanguage,
                             onSelectLanguage = onSelectLanguage,
+                        )
+                    }
+                    if (!showBackButton) {
+                        HeaderProfileButton(
+                            isSignedIn = isSignedIn,
+                            onOpenLogin = onOpenLogin,
+                            onOpenMyProfile = onOpenMyProfile,
+                            onSignOut = onSignOut,
+                            testTag = "synnera_profile_button",
                         )
                     }
                 },

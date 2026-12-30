@@ -439,15 +439,6 @@ fun DirectoryScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
-                navigationIcon = {
-                    HeaderProfileButton(
-                        isSignedIn = !isGuest,
-                        onOpenLogin = onOpenLogin,
-                        onOpenMyProfile = onOpenMyProfile,
-                        onSignOut = onSignOut,
-                        testTag = "directory_profile_button",
-                    )
-                },
                 title = {
                     Text(
                         text = strings.appName,
@@ -476,6 +467,13 @@ fun DirectoryScreen(
                     CompactLanguageToggleButton(
                         currentLanguage = currentLanguage,
                         onSelectLanguage = onSelectLanguage,
+                    )
+                    HeaderProfileButton(
+                        isSignedIn = !isGuest,
+                        onOpenLogin = onOpenLogin,
+                        onOpenMyProfile = onOpenMyProfile,
+                        onSignOut = onSignOut,
+                        testTag = "directory_profile_button",
                     )
                 },
             )

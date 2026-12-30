@@ -228,15 +228,6 @@ fun BusinessScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
-                navigationIcon = {
-                    HeaderProfileButton(
-                        isSignedIn = !isGuest,
-                        onOpenLogin = onOpenLogin,
-                        onOpenMyProfile = onOpenMyProfile,
-                        onSignOut = onSignOut,
-                        testTag = "business_profile_button",
-                    )
-                },
                 title = {
                     Text(
                         text = strings.businessTitle,
@@ -266,6 +257,13 @@ fun BusinessScreen(
                             )
                         }
                     }
+                    HeaderProfileButton(
+                        isSignedIn = !isGuest,
+                        onOpenLogin = onOpenLogin,
+                        onOpenMyProfile = onOpenMyProfile,
+                        onSignOut = onSignOut,
+                        testTag = "business_profile_button",
+                    )
                 },
             )
 

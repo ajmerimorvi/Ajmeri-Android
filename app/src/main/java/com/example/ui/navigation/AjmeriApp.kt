@@ -1,6 +1,10 @@
 package com.example.ui.navigation
 
 import android.Manifest
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,9 +24,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -34,16 +44,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -130,6 +144,7 @@ fun AjmeriApp(
     val currentLanguage by languageViewModel.language.collectAsStateWithLifecycle()
     val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
     val sessionEndedBanner by authViewModel.sessionEndedBanner.collectAsStateWithLifecycle()
+    val sessionEndReason by authViewModel.sessionEndReason.collectAsStateWithLifecycle()
     val recoveryState by authViewModel.recoveryState.collectAsStateWithLifecycle()
     val appStrings = stringsFor(currentLanguage)
     val context = LocalContext.current
@@ -175,6 +190,21 @@ fun AjmeriApp(
         }
     }
 
+    // Keep AuthViewModel aware of connectivity and retry Reconnecting automatically when online
+    DisposableEffect(context, authViewModel) {
+        authViewModel.setNetworkAvailabilityProvider { isDeviceOnline(context) }
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                authViewModel.onNetworkAvailable()
+            }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            runCatching { cm?.unregisterNetworkCallback(callback) }
+        }
+    }
+
     // Re-verify active session every 5 minutes while signed in
     LaunchedEffect(authenticatedProfileId) {
         if (authenticatedProfileId == null) return@LaunchedEffect
@@ -184,9 +214,11 @@ fun AjmeriApp(
         }
     }
 
-    // Re-verify active session every time the app returns to foreground (ON_RESUME)
-    DisposableEffect(lifecycleOwner, authenticatedProfileId) {
-        if (authenticatedProfileId == null) {
+    // Re-verify active session / retry reconnecting every time the app returns to foreground (ON_RESUME)
+    val shouldObserveResume = sessionState is AuthSessionState.Authenticated ||
+        sessionState is AuthSessionState.Reconnecting
+    DisposableEffect(lifecycleOwner, shouldObserveResume) {
+        if (!shouldObserveResume) {
             onDispose {}
         } else {
             var isFirstResume = true
@@ -195,7 +227,7 @@ fun AjmeriApp(
                     if (isFirstResume) {
                         isFirstResume = false
                     } else {
-                        authViewModel.reverifyCurrentSession()
+                        authViewModel.onAppResumed()
                     }
                 }
             }
@@ -234,6 +266,14 @@ fun AjmeriApp(
         when (val session = sessionState) {
             AuthSessionState.Checking -> {
                 SessionCheckingScreen(modifier = modifier)
+            }
+
+            AuthSessionState.Reconnecting -> {
+                SessionReconnectingScreen(
+                    onRetryClick = authViewModel::retryRestoreSession,
+                    onSignInAgainClick = authViewModel::onSignInAgainFromReconnecting,
+                    modifier = modifier,
+                )
             }
 
             AuthSessionState.Unauthenticated,
@@ -308,11 +348,21 @@ fun AjmeriApp(
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
                                 )
-                                Text(
-                                    text = appStrings.sessionEndedBannerMessage,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = appStrings.sessionEndedBannerMessage,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    val reasonCode = sessionEndReason?.name
+                                    if (!reasonCode.isNullOrBlank()) {
+                                        Text(
+                                            text = reasonCode,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = bannerColors.onErrorContainer.copy(alpha = 0.68f),
+                                            modifier = Modifier.testTag("session_ended_reason_code"),
+                                        )
+                                    }
+                                }
                                 TextButton(
                                     onClick = {
                                         authViewModel.dismissSessionEndedBanner()
@@ -433,6 +483,79 @@ private fun SessionCheckingScreen(
             )
         }
     }
+}
+
+@Composable
+private fun SessionReconnectingScreen(
+    onRetryClick: () -> Unit,
+    onSignInAgainClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colorScheme.background)
+            .testTag("screen_session_reconnecting"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ajmeri_community_icon),
+                contentDescription = strings.appName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(RoundedCornerShape(24.dp)),
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            CircularProgressIndicator(
+                color = colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+                strokeWidth = 3.dp,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = strings.sessionReconnectingLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = onRetryClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("reconnecting_retry_button"),
+            ) {
+                Text(strings.sessionReconnectingRetryButton)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onSignInAgainClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("reconnecting_sign_in_again_button"),
+            ) {
+                Text(strings.sessionReconnectingSignInAgainButton)
+            }
+        }
+    }
+}
+
+private fun isDeviceOnline(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 
 @Composable
@@ -812,48 +935,84 @@ private fun AjmeriBottomBar(
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+    val navLabelStyle = MaterialTheme.typography.labelMedium.copy(
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.1.sp,
+    )
 
-    NavigationBar(
+    Surface(
         modifier = Modifier.testTag("bottom_navigation_bar"),
-        containerColor = colorScheme.surfaceContainerLow,
+        color = colorScheme.surfaceContainerLow,
         contentColor = colorScheme.onSurface,
         tonalElevation = 0.dp,
     ) {
-        tabs.forEach { tab ->
-            val selected = currentRoute == tab.route
-            val label = tab.label(strings)
-            val badgeCount = when (tab) {
-                AjmeriTab.MORE -> moreUnreadCount
-                AjmeriTab.CHAT -> chatUnreadCount
-                else -> 0
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                val label = tab.label(strings)
+                val badgeCount = when (tab) {
+                    AjmeriTab.MORE -> moreUnreadCount
+                    AjmeriTab.CHAT -> chatUnreadCount
+                    else -> 0
+                }
+                val iconTint = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                val textTint = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant
 
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                modifier = Modifier.testTag(tab.testTag),
-                icon = {
-                    TabIconWithOptionalBadge(
-                        tab = tab,
-                        selected = selected,
-                        label = label,
-                        badgeCount = badgeCount,
-                    )
-                },
-                label = {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .semantics { this.selected = selected }
+                        .clickable(role = Role.Tab) { onSelectTab(tab) }
+                        .padding(horizontal = 2.dp, vertical = 4.dp)
+                        .testTag(tab.testTag),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (selected) colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.material3.LocalContentColor provides iconTint,
+                        ) {
+                            TabIconWithOptionalBadge(
+                                tab = tab,
+                                selected = selected,
+                                label = label,
+                                badgeCount = badgeCount,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = navLabelStyle,
+                        color = textTint,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
                     )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colorScheme.onPrimaryContainer,
-                    selectedTextColor = colorScheme.primary,
-                    indicatorColor = colorScheme.primaryContainer,
-                    unselectedIconColor = colorScheme.onSurfaceVariant,
-                    unselectedTextColor = colorScheme.onSurfaceVariant,
-                ),
-            )
+                }
+            }
         }
     }
 }
@@ -868,6 +1027,11 @@ private fun AjmeriNavigationRail(
 ) {
     val strings = LocalAppStrings.current
     val colorScheme = MaterialTheme.colorScheme
+    val navLabelStyle = MaterialTheme.typography.labelMedium.copy(
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.1.sp,
+    )
 
     NavigationRail(
         modifier = Modifier.testTag("navigation_rail"),
@@ -898,7 +1062,10 @@ private fun AjmeriNavigationRail(
                 label = {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = navLabelStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
@@ -937,12 +1104,14 @@ private fun TabIconWithOptionalBadge(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
+                modifier = Modifier.size(22.dp),
             )
         }
     } else {
         Icon(
             imageVector = icon,
             contentDescription = label,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

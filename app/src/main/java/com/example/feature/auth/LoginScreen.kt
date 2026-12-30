@@ -5,14 +5,17 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -27,7 +30,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Email
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -46,12 +47,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -119,14 +118,24 @@ fun LoginScreen(
             .imePadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .widthIn(max = 520.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize(),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
             // Top bar with Back arrow (returns to guest browsing), theme toggle, and Gujarati / English switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,39 +237,12 @@ fun LoginScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // Member / Admin Mode Selector
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("login_mode_selector"),
-                    ) {
-                        SegmentedButton(
-                            selected = formState.mode == LoginMode.MEMBER,
-                            onClick = { viewModel.onModeSelected(LoginMode.MEMBER) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                            modifier = Modifier.testTag("login_mode_member"),
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Person,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            label = { Text(strings.loginModeMember) },
-                        )
-                        SegmentedButton(
-                            selected = formState.mode == LoginMode.ADMIN,
-                            onClick = { viewModel.onModeSelected(LoginMode.ADMIN) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                            modifier = Modifier.testTag("login_mode_admin"),
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.AdminPanelSettings,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            label = { Text(strings.loginModeAdmin) },
+                    if (formState.mode == LoginMode.ADMIN) {
+                        Text(
+                            text = strings.loginModeAdmin,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.testTag("login_admin_card_title"),
                         )
                     }
 
@@ -446,6 +428,28 @@ fun LoginScreen(
                             )
                         }
                     }
+
+                    if (formState.mode == LoginMode.ADMIN) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(
+                                    enabled = !formState.isSubmitting,
+                                    role = Role.Button,
+                                ) { viewModel.onModeSelected(LoginMode.MEMBER) }
+                                .testTag("login_back_to_member_link"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = strings.loginBackToMemberLink,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -486,7 +490,33 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                if (formState.mode == LoginMode.MEMBER) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 16.dp)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(
+                                enabled = !formState.isSubmitting,
+                                role = Role.Button,
+                            ) { viewModel.onModeSelected(LoginMode.ADMIN) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("login_switch_to_admin_link"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = strings.loginAdminSwitchLink,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
         }
     }
 

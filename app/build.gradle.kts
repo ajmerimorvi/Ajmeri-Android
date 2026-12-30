@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.ajmericommunity.kvrxmp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1120
-    versionName = "1.12.0"
+    versionCode = 1121
+    versionName = "1.12.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -2177,6 +2177,11 @@ interface AppStrings {
     val headerProfileCd: String
     val headerProfileMyProfile: String
     val headerProfileLoginCd: String
+    val sessionReconnectingLabel: String
+    val sessionReconnectingRetryButton: String
+    val sessionReconnectingSignInAgainButton: String
+    val loginAdminSwitchLink: String
+    val loginBackToMemberLink: String
 
     fun roleLabel(role: UserRole): String = when (role) {
         UserRole.SUPER_ADMIN -> roleSuperAdmin
@@ -4341,6 +4346,11 @@ object GujaratiStrings : AppStrings {
     override val headerProfileCd = "પ્રોફાઇલ"
     override val headerProfileMyProfile = "મારી પ્રોફાઇલ"
     override val headerProfileLoginCd = "લૉગિન કરો"
+    override val sessionReconnectingLabel = "કનેક્ટ થઈ રહ્યું છે..."
+    override val sessionReconnectingRetryButton = "ફરી પ્રયાસ કરો"
+    override val sessionReconnectingSignInAgainButton = "ફરીથી લૉગિન કરો"
+    override val loginAdminSwitchLink = "એડમિન લૉગિન માટે અહીં ટૅપ કરો"
+    override val loginBackToMemberLink = "← સભ્ય લૉગિન પર પાછા જાઓ"
 }
 
 object EnglishStrings : AppStrings {
@@ -6499,6 +6509,11 @@ object EnglishStrings : AppStrings {
     override val headerProfileCd = "Profile"
     override val headerProfileMyProfile = "My Profile"
     override val headerProfileLoginCd = "Sign in"
+    override val sessionReconnectingLabel = "Connecting..."
+    override val sessionReconnectingRetryButton = "Retry"
+    override val sessionReconnectingSignInAgainButton = "Sign in again"
+    override val loginAdminSwitchLink = "For admin login, tap here"
+    override val loginBackToMemberLink = "← Back to member login"
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
