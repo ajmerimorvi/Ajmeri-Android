@@ -84,11 +84,11 @@ class SuperAdminRepository(
                 body = body,
             )
             val status = response.status.value
+            val raw = response.bodyAsText().trim()
             if (status !in 200..299) {
-                val mapped = mapProvisionAccountHttpError(status)
+                val mapped = mapProvisionAccountHttpError(status, raw)
                 throw MappedEdgeFunctionException(mapped ?: "Request failed (HTTP $status).")
             }
-            val raw = response.bodyAsText().trim()
             if (raw.isEmpty()) {
                 ProvisionAccountResponse(role = role)
             } else {
@@ -99,7 +99,8 @@ class SuperAdminRepository(
         } catch (mapped: MappedEdgeFunctionException) {
             throw mapped
         } catch (rest: RestException) {
-            val mapped = mapProvisionAccountHttpError(rest.statusCode)
+            val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
+            val mapped = mapProvisionAccountHttpError(rest.statusCode, detail)
             if (mapped != null) throw MappedEdgeFunctionException(mapped)
             throw rest
         }
@@ -117,8 +118,9 @@ class SuperAdminRepository(
                 body = body,
             )
             val status = response.status.value
+            val raw = response.bodyAsText().trim()
             if (status !in 200..299) {
-                val mapped = mapResetPasswordHttpError(status)
+                val mapped = mapResetPasswordHttpError(status, raw)
                 throw MappedEdgeFunctionException(mapped ?: "Request failed (HTTP $status).")
             }
         } catch (ce: CancellationException) {
@@ -126,7 +128,8 @@ class SuperAdminRepository(
         } catch (mapped: MappedEdgeFunctionException) {
             throw mapped
         } catch (rest: RestException) {
-            val mapped = mapResetPasswordHttpError(rest.statusCode)
+            val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
+            val mapped = mapResetPasswordHttpError(rest.statusCode, detail)
             if (mapped != null) throw MappedEdgeFunctionException(mapped)
             throw rest
         }
@@ -188,8 +191,9 @@ class SuperAdminRepository(
         } catch (detail: EdgeFunctionDetailException) {
             throw detail
         } catch (rest: RestException) {
+            val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
             throw EdgeFunctionDetailException(
-                parseEdgeFunctionError(rest.statusCode, rest.description ?: rest.message),
+                parseEdgeFunctionError(rest.statusCode, detail),
             )
         }
     }
@@ -235,8 +239,9 @@ class SuperAdminRepository(
         } catch (detail: EdgeFunctionDetailException) {
             throw detail
         } catch (rest: RestException) {
+            val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
             throw EdgeFunctionDetailException(
-                parseEdgeFunctionError(rest.statusCode, rest.description ?: rest.message),
+                parseEdgeFunctionError(rest.statusCode, detail),
             )
         }
     }

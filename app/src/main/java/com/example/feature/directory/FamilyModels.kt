@@ -169,18 +169,39 @@ data class FamilyDetails(
     val cleanMobileNumbers: List<FamilyMobileNumber>
         get() = mobileNumbers.orEmpty().filter { !it.mobileNumber.isNullOrBlank() }
 
-    fun shareText(language: AppLanguage, familyId: String? = id): String {
+    fun shareText(
+        language: AppLanguage,
+        strings: com.example.core.i18n.AppStrings =
+            if (language == AppLanguage.GUJARATI) {
+                com.example.core.i18n.GujaratiStrings
+            } else {
+                com.example.core.i18n.EnglishStrings
+            },
+        isGuest: Boolean = false,
+    ): String = buildString {
         val name = displayHeadName(language)
         val code = familyCode?.trim()?.takeIf { it.isNotEmpty() }
         val header = if (code != null) "$name ($code)" else name
-        val validId = familyId?.trim()?.takeIf {
-            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
+        append(header)
+        val hideNonPublicDetails = isGuest &&
+            recordVisibility != null &&
+            !recordVisibility.equals("public", ignoreCase = true)
+        if (!hideNonPublicDetails) {
+            displaySubCaste(language)?.let {
+                append("\n")
+                append(it)
+            }
+            displayVillageCity(language)?.let {
+                append("\n")
+                append(it)
+            }
+            displayArea(language)?.let {
+                append("\n")
+                append(it)
+            }
         }
-        return if (validId != null) {
-            "$header\n${com.example.core.config.SupabaseConfig.familyShareUrl(validId)}"
-        } else {
-            header
-        }
+        append("\n")
+        append(strings.shareFromAppFooter)
     }
 }
 

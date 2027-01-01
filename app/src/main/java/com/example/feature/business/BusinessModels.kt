@@ -386,24 +386,45 @@ data class BusinessListingDetail(
     fun shareText(
         language: AppLanguage,
         strings: AppStrings,
-        businessId: String? = id,
     ): String = buildString {
         append(displayName(language))
         BusinessCategoryOption.localizedCategoryLabel(category, strings)?.let {
             append("\n")
             append(it)
         }
-        formattedPhoneDisplay?.let {
+        displayCity(language)?.let {
             append("\n")
             append(it)
         }
-        val validId = businessId?.trim()?.takeIf {
-            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
-        }
-        if (validId != null) {
+        displayArea(language)?.let {
             append("\n")
-            append(com.example.core.config.SupabaseConfig.businessShareUrl(validId))
+            append(it)
         }
+        if (isHomeBased != true) {
+            val phoneDisplay = formattedPhoneDisplay
+            val phoneDigits = sanitizedCallDigits
+            if (phoneDisplay != null) {
+                append("\n")
+                append(phoneDisplay)
+            }
+            val rawWa = whatsapp?.trim()?.takeIf { it.isNotEmpty() }
+            if (rawWa != null) {
+                val waDigits = sanitizeIndianMobile(rawWa)
+                val waDisplay = if (waDigits != null) {
+                    "+91 ${waDigits.substring(0, 5)} ${waDigits.substring(5)}"
+                } else {
+                    rawWa
+                }
+                val isDuplicate = (waDigits != null && waDigits == phoneDigits) ||
+                    waDisplay == phoneDisplay
+                if (!isDuplicate) {
+                    append("\n")
+                    append("${strings.profileWhatsApp}: $waDisplay")
+                }
+            }
+        }
+        append("\n")
+        append(strings.shareFromAppFooter)
     }
 }
 

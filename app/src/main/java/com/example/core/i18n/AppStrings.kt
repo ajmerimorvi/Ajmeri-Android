@@ -1797,6 +1797,7 @@ interface AppStrings {
     val moreMenuSettings: String
     val moreMenuSettingsSubtitle: String
     val sharedLinkUnavailable: String
+    val shareFromAppFooter: String
     val imageViewerCloseCd: String
     val imageViewerTitle: String
     // Step 3 Synnera native hub UI labels
@@ -3917,7 +3918,7 @@ object GujaratiStrings : AppStrings {
     override val pushTypeEventCoOrganizer = "સહ-આયોજક વિનંતીઓ"
     override val pushCancelledAlwaysOnNote = "કાર્યક્રમ રદ થવાની સૂચનાઓ હંમેશા ચાલુ રહે છે."
     override val errorLoginOriginNotAllowed =
-        "આ એપ વર્ઝનમાંથી લૉગિન ઉપલબ્ધ નથી. કૃપા કરીને એપ અપડેટ કરો અથવા એડમિનનો સંપર્ક કરો."
+        "સર્વર રૂપરેખાંકન સમસ્યા છે. કૃપા કરીને સિસ્ટમ એડમિનનો સંપર્ક કરો."
     // Step 1 V1.9.1 auth & password management
     override val sessionEndedBannerMessage = "તમારું સત્ર સમાપ્ત થઈ ગયું છે."
     override val sessionEndedSignInAction = "લૉગિન કરો"
@@ -3969,6 +3970,7 @@ object GujaratiStrings : AppStrings {
     override val moreMenuSettings = "સેટિંગ્સ"
     override val moreMenuSettingsSubtitle = "એપ અને સમાજના વૈશ્વિક સેટિંગ્સ"
     override val sharedLinkUnavailable = "આ શેર કરેલી લિંક ઉપલબ્ધ નથી."
+    override val shareFromAppFooter = "અજમેરી સમાજ એપમાંથી શેર કર્યું"
     override val imageViewerCloseCd = "છબી બંધ કરો"
     override val imageViewerTitle = "છબી"
     // Step 3 Synnera native hub UI labels
@@ -6084,7 +6086,7 @@ object EnglishStrings : AppStrings {
     override val pushTypeEventCoOrganizer = "Co-organizer requests"
     override val pushCancelledAlwaysOnNote = "Event cancellation alerts are always delivered and cannot be muted."
     override val errorLoginOriginNotAllowed =
-        "Login is not available from this app version. Please update the app or contact the admin."
+        "Server configuration problem. Please contact the system admin."
     // Step 1 V1.9.1 auth & password management
     override val sessionEndedBannerMessage = "Your session has ended."
     override val sessionEndedSignInAction = "Sign in"
@@ -6136,6 +6138,7 @@ object EnglishStrings : AppStrings {
     override val moreMenuSettings = "Settings"
     override val moreMenuSettingsSubtitle = "Global app and community settings"
     override val sharedLinkUnavailable = "This shared link is unavailable"
+    override val shareFromAppFooter = "Shared from Ajmeri Community app"
     override val imageViewerCloseCd = "Close image"
     override val imageViewerTitle = "Photo"
     // Step 3 Synnera native hub UI labels

@@ -146,7 +146,7 @@ fun EventDetailScreen(
                             onClick = {
                                 shareEventText(
                                     context = context,
-                                    text = loadedDetail.shareText(currentLanguage),
+                                    text = loadedDetail.shareText(currentLanguage, strings),
                                     chooserTitle = strings.eventActionShare,
                                 )
                             },
@@ -539,7 +539,7 @@ private fun EventDetailLoadedContent(
                         onClick = {
                             shareEventText(
                                 context = context,
-                                text = detail.shareText(currentLanguage),
+                                text = detail.shareText(currentLanguage, strings),
                                 chooserTitle = strings.eventActionShare,
                             )
                         },

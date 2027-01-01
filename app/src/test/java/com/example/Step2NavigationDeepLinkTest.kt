@@ -108,31 +108,133 @@ class Step2NavigationDeepLinkTest {
     }
 
     @Test
-    fun shareText_appendsConfiguredPwaUrls() {
-        val family = FamilyDetails(id = validUuid, headNameEn = "Test Family", familyCode = "FAM-1")
-        val familyShare = family.shareText(AppLanguage.ENGLISH)
-        assertTrue(familyShare.contains("${SupabaseConfig.PWA_ORIGIN}/?family=$validUuid"))
+    fun shareText_isTextOnlyWithNoUrlsOrPrivateFields() {
+        val phonePattern = Regex("""\d{10}|\+91\s?\d{5}\s?\d{5}""")
 
-        val person = PersonProfileDetails(id = "person-id", firstNameEn = "Amina", personCode = "P-1")
-        val personShareWithFamily = person.shareText(AppLanguage.ENGLISH, familyId = validUuid)
-        assertTrue(personShareWithFamily.contains("${SupabaseConfig.PWA_ORIGIN}/?family=$validUuid"))
+        // Family (member view)
+        val family = FamilyDetails(
+            id = validUuid,
+            headNameEn = "Test Family",
+            headNameGu = "ટેસ્ટ કુટુંબ",
+            familyCode = "FAM-1",
+            subCasteEn = "Ajmeri",
+            subCasteGu = "અજમેરી",
+            villageCityEn = "Ahmedabad",
+            villageCityGu = "અમદાવાદ",
+            areaEn = "Navrangpura",
+            areaGu = "નવરંગપુરા",
+            addressEn = "123 Secret Street",
+            photoUrl = "https://cdn.example.com/photo.jpg",
+            recordVisibility = "members",
+            mobileNumbers = listOf(
+                com.example.feature.directory.FamilyMobileNumber(mobileNumber = "9876543210"),
+            ),
+        )
+        val familyShareEn = family.shareText(AppLanguage.ENGLISH, EnglishStrings, isGuest = false)
+        assertEquals(
+            "Test Family (FAM-1)\nAjmeri\nAhmedabad\nNavrangpura\nShared from Ajmeri Community app",
+            familyShareEn,
+        )
+        assertFalse(familyShareEn.contains("http", ignoreCase = true))
+        assertFalse(phonePattern.containsMatchIn(familyShareEn))
+        assertFalse(familyShareEn.contains("Secret Street"))
+        assertFalse(familyShareEn.contains("photo.jpg"))
 
-        val personShareNoFamily = person.shareText(AppLanguage.ENGLISH, familyId = null)
-        assertFalse(personShareNoFamily.contains("https://"))
+        // Family (visitor view on members-only record must not leak non-public details)
+        val familyShareGuest = family.shareText(AppLanguage.ENGLISH, EnglishStrings, isGuest = true)
+        assertEquals("Test Family (FAM-1)\nShared from Ajmeri Community app", familyShareGuest)
+        assertFalse(familyShareGuest.contains("Ajmeri\n"))
+        assertFalse(familyShareGuest.contains("Navrangpura"))
+        assertFalse(familyShareGuest.contains("http", ignoreCase = true))
 
-        val business = BusinessListingDetail(id = validUuid, nameEn = "Ajmeri Store")
-        val businessShare = business.shareText(AppLanguage.ENGLISH, EnglishStrings)
-        assertTrue(businessShare.contains("${SupabaseConfig.PWA_ORIGIN}/?business=$validUuid"))
+        // Family (Gujarati)
+        val familyShareGu = family.shareText(AppLanguage.GUJARATI, GujaratiStrings, isGuest = false)
+        assertTrue(familyShareGu.startsWith("ટેસ્ટ કુટુંબ (FAM-1)"))
+        assertTrue(familyShareGu.endsWith("\n${GujaratiStrings.shareFromAppFooter}"))
+        assertFalse(familyShareGu.contains("http", ignoreCase = true))
 
-        val event = EventDetail(id = validUuid, titleEn = "Community Gathering", venueEn = "Main Hall")
-        val eventShare = event.shareText(AppLanguage.ENGLISH)
-        assertTrue(eventShare.endsWith("\n${SupabaseConfig.PWA_ORIGIN}/?v3event=$validUuid"))
+        // Person
+        val person = PersonProfileDetails(
+            id = "person-id",
+            firstNameEn = "Amina",
+            personCode = "AJM-P-1",
+            villageCityEn = "Surat",
+            areaEn = "Adajan",
+            addressEn = "456 Private Lane",
+            dateOfBirth = "1995-04-10",
+            photoUrl = "https://cdn.example.com/person.jpg",
+            mobileNumbers = listOf(
+                com.example.feature.directory.FamilyMobileNumber(mobileNumber = "9988776655"),
+            ),
+        )
+        val personShare = person.shareText(AppLanguage.ENGLISH, EnglishStrings)
+        assertEquals(
+            "Amina (AJM-P-1)\nSurat\nAdajan\nShared from Ajmeri Community app",
+            personShare,
+        )
+        assertFalse(personShare.contains("http", ignoreCase = true))
+        assertFalse(phonePattern.containsMatchIn(personShare))
+        assertFalse(personShare.contains("Private Lane"))
+        assertFalse(personShare.contains("1995"))
+        assertFalse(personShare.contains("person.jpg"))
 
-        val eventInvalidId = EventDetail(id = "not-a-uuid", titleEn = "Community Gathering")
-        assertFalse(eventInvalidId.shareText(AppLanguage.ENGLISH).contains("?v3event="))
+        // Business (non-home-based shows phone and distinct WhatsApp, no address/URL)
+        val publicBusiness = BusinessListingDetail(
+            id = validUuid,
+            nameEn = "Ajmeri Store",
+            category = "retail",
+            cityEn = "Ahmedabad",
+            areaEn = "SG Highway",
+            addressEn = "Shop 12 Full Address",
+            phone = "9876543210",
+            whatsapp = "9123456789",
+            website = "https://store.example.com",
+            logoUrl = "https://cdn.example.com/logo.png",
+            isHomeBased = false,
+        )
+        val businessShare = publicBusiness.shareText(AppLanguage.ENGLISH, EnglishStrings)
+        assertFalse(businessShare.contains("http", ignoreCase = true))
+        assertFalse(businessShare.contains("Shop 12"))
+        assertFalse(businessShare.contains("logo.png"))
+        assertTrue(businessShare.contains("Ajmeri Store"))
+        assertTrue(businessShare.contains("Ahmedabad"))
+        assertTrue(businessShare.contains("SG Highway"))
+        assertTrue(businessShare.contains("+91 98765 43210"))
+        assertTrue(businessShare.contains("WhatsApp: +91 91234 56789"))
+        assertTrue(businessShare.endsWith("\nShared from Ajmeri Community app"))
 
-        val eventNullId = EventDetail(id = null, titleEn = "Community Gathering")
-        assertFalse(eventNullId.shareText(AppLanguage.ENGLISH).contains("https://"))
+        // Business (home-based hides phone, WhatsApp, and address)
+        val homeBusiness = publicBusiness.copy(isHomeBased = true)
+        val homeShare = homeBusiness.shareText(AppLanguage.ENGLISH, EnglishStrings)
+        assertFalse(homeShare.contains("http", ignoreCase = true))
+        assertFalse(phonePattern.containsMatchIn(homeShare))
+        assertFalse(homeShare.contains("Shop 12"))
+        assertTrue(homeShare.endsWith("\nShared from Ajmeri Community app"))
+
+        // Business (duplicate WhatsApp equal to phone is omitted)
+        val dupWaBusiness = publicBusiness.copy(whatsapp = "+91 9876543210")
+        assertFalse(dupWaBusiness.shareText(AppLanguage.ENGLISH, EnglishStrings).contains("WhatsApp:"))
+
+        // Event (title, category, date/time, venue, footer — no audience, no address, no URL)
+        val event = EventDetail(
+            id = validUuid,
+            titleEn = "Community Gathering",
+            category = "besanu",
+            startAt = "2026-05-10T10:00:00Z",
+            venueEn = "Main Hall",
+            addressEn = "789 Hall Road",
+            audienceScope = "families",
+            imageUrl = "https://cdn.example.com/event.jpg",
+        )
+        val eventShare = event.shareText(AppLanguage.ENGLISH, EnglishStrings)
+        assertFalse(eventShare.contains("http", ignoreCase = true))
+        assertFalse(eventShare.contains("families", ignoreCase = true))
+        assertFalse(eventShare.contains("Hall Road"))
+        assertFalse(eventShare.contains("event.jpg"))
+        assertTrue(eventShare.startsWith("Community Gathering\n"))
+        assertTrue(eventShare.contains("Main Hall"))
+        assertTrue(eventShare.contains(EnglishStrings.eventsCategoryBesanu))
+        assertTrue(eventShare.endsWith("\nShared from Ajmeri Community app"))
     }
 
     @Test
@@ -141,6 +243,8 @@ class Step2NavigationDeepLinkTest {
         assertEquals("વ્યવસાય", GujaratiStrings.tabBusiness)
         assertEquals("This shared link is unavailable", EnglishStrings.sharedLinkUnavailable)
         assertTrue(GujaratiStrings.sharedLinkUnavailable.isNotBlank())
+        assertEquals("Shared from Ajmeri Community app", EnglishStrings.shareFromAppFooter)
+        assertTrue(GujaratiStrings.shareFromAppFooter.isNotBlank())
 
         listOf(GujaratiStrings, EnglishStrings).forEach { s ->
             assertTrue(s.tabSynnera.isNotBlank())

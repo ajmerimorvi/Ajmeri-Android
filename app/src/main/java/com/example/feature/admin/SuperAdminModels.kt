@@ -109,18 +109,23 @@ fun buildProvisionAccountBody(
     memberCode.trim().takeIf { it.isNotEmpty() }?.let { put("member_code", it) }
 }
 
-fun mapProvisionAccountHttpError(statusCode: Int): String? = when (statusCode) {
-    409 -> "An account with this login ID or email already exists."
-    403 -> "Super Admin access required."
-    401 -> "Session expired. Sign in again."
-    400 -> "Invalid details. Check the email / login ID and password."
+const val SERVER_ORIGIN_CONFIG_ERROR =
+    "Server configuration problem. Please contact the system admin."
+
+fun mapProvisionAccountHttpError(statusCode: Int, rawBody: String? = null): String? = when {
+    com.example.feature.auth.isOriginNotAllowedError(statusCode, rawBody) -> SERVER_ORIGIN_CONFIG_ERROR
+    statusCode == 409 -> "An account with this login ID or email already exists."
+    statusCode == 403 -> "Super Admin access required."
+    statusCode == 401 -> "Session expired. Sign in again."
+    statusCode == 400 -> "Invalid details. Check the email / login ID and password."
     else -> null
 }
 
-fun mapResetPasswordHttpError(statusCode: Int): String? = when (statusCode) {
-    403 -> "Super Admin access required."
-    404 -> "Account not found."
-    400 -> "Invalid password or target account."
+fun mapResetPasswordHttpError(statusCode: Int, rawBody: String? = null): String? = when {
+    com.example.feature.auth.isOriginNotAllowedError(statusCode, rawBody) -> SERVER_ORIGIN_CONFIG_ERROR
+    statusCode == 403 -> "Super Admin access required."
+    statusCode == 404 -> "Account not found."
+    statusCode == 400 -> "Invalid password or target account."
     else -> null
 }
 

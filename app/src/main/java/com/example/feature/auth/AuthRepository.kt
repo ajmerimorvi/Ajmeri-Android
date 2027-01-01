@@ -22,8 +22,6 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -83,7 +81,10 @@ sealed interface SessionRestoreResult {
 }
 
 internal fun isOriginNotAllowedError(statusCode: Int, text: String?): Boolean =
-    statusCode == 403 && text?.contains("Origin not allowed", ignoreCase = true) == true
+    statusCode == 403 && text != null && (
+        text.contains("origin_not_allowed", ignoreCase = true) ||
+            text.contains("Origin not allowed", ignoreCase = true)
+        )
 
 internal fun evaluateProfileRow(row: ProfileRow?): ProfileVerificationResult {
     if (row == null) {
@@ -439,9 +440,6 @@ open class AuthRepository(
                     put("identifier", identifier.trim())
                     put("password", password)
                 },
-                headers = Headers.build {
-                    append(HttpHeaders.Origin, SupabaseConfig.LOGIN_ALLOWED_ORIGIN)
-                },
             )
         } catch (rest: RestException) {
             val detail = listOfNotNull(rest.description, rest.error, rest.message).joinToString(" ")
@@ -671,7 +669,7 @@ open class AuthRepository(
             val supabase = clientProvider()
             supabase.auth.resetPasswordForEmail(
                 email = email.trim(),
-                redirectUrl = SupabaseConfig.LOGIN_ALLOWED_ORIGIN,
+                redirectUrl = SupabaseConfig.PWA_ORIGIN,
             )
             Result.success(Unit)
         } catch (ce: CancellationException) {
@@ -834,9 +832,6 @@ open class AuthRepository(
                     body = buildJsonObject {
                         put("identifier", memberId)
                         put("password", currentPassword)
-                    },
-                    headers = Headers.build {
-                        append(HttpHeaders.Origin, SupabaseConfig.LOGIN_ALLOWED_ORIGIN)
                     },
                 )
             } catch (ce: CancellationException) {

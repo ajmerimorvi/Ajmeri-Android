@@ -159,7 +159,7 @@ internal fun MemberAccountsArchiveTab(
         if (state.actionError != null) {
             Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 CleanErrorBox(
-                    message = state.actionError,
+                    message = localizeAdminEdgeError(state.actionError, strings),
                     onRetry = null,
                     modifier = Modifier.testTag("archive_accounts_action_error"),
                 )
@@ -176,7 +176,7 @@ internal fun MemberAccountsArchiveTab(
             state.errorMessage != null && state.items.isEmpty() -> {
                 Box(modifier = Modifier.padding(20.dp)) {
                     CleanErrorBox(
-                        message = state.errorMessage,
+                        message = localizeAdminEdgeError(state.errorMessage, strings),
                         onRetry = onRetry,
                         modifier = Modifier.testTag("archive_accounts_load_error"),
                     )

@@ -388,7 +388,7 @@ fun SuperAdminAccountsScreen(
                     memberCode = memberCode,
                     successBanner = strings.saAccountCreatedBanner,
                     onFinished = { err ->
-                        onResult(err)
+                        onResult(err?.let { localizeAdminEdgeError(it, strings) })
                         if (err == null) showCreateDialog = false
                     },
                 )
@@ -412,7 +412,7 @@ fun SuperAdminAccountsScreen(
                         password = password,
                         successBanner = strings.saResetPasswordSuccess,
                         onFinished = { err ->
-                            onResult(err)
+                            onResult(err?.let { localizeAdminEdgeError(it, strings) })
                             if (err == null) pendingResetRow = null
                         },
                     )

@@ -234,7 +234,7 @@ fun SubAdminPasswordResetScreen(
                     generateByServer = generateByServer,
                     successBanner = strings.subAdminPwdResetSuccessBanner,
                     onResult = { oneTimePwd, err ->
-                        onFinished(err)
+                        onFinished(err?.let { localizeAdminEdgeError(it, strings) })
                         if (err == null) {
                             targetMember = null
                             if (!oneTimePwd.isNullOrEmpty()) {

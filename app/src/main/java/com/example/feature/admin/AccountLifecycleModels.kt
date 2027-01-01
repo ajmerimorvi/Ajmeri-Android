@@ -39,6 +39,13 @@ fun parseEdgeFunctionError(
     statusCode: Int,
     rawBody: String?,
 ): EdgeFunctionErrorInfo {
+    if (com.example.feature.auth.isOriginNotAllowedError(statusCode, rawBody)) {
+        return EdgeFunctionErrorInfo(
+            message = SERVER_ORIGIN_CONFIG_ERROR,
+            code = "origin_not_allowed",
+            statusCode = statusCode,
+        )
+    }
     val trimmed = rawBody?.trim().orEmpty()
     if (trimmed.isNotEmpty() && trimmed.startsWith("{")) {
         runCatching {
@@ -79,6 +86,17 @@ fun parseEdgeFunctionError(
 fun formatAccountLifecycleError(error: Throwable): String = when (error) {
     is EdgeFunctionDetailException -> error.info.toDisplayString()
     else -> formatSuperAdminError(error)
+}
+
+fun localizeAdminEdgeError(
+    message: String,
+    strings: com.example.core.i18n.AppStrings,
+): String = if (message.contains(SERVER_ORIGIN_CONFIG_ERROR) ||
+    message.contains("origin_not_allowed", ignoreCase = true)
+) {
+    strings.errorLoginOriginNotAllowed
+} else {
+    message
 }
 
 // --- admin-account-lifecycle Models ---

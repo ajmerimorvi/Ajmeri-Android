@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.ajmericommunity.kvrxmp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1122
-    versionName = "1.12.2"
+    versionCode = 1123
+    versionName = "1.12.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -77,6 +77,7 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("LOGIN_ALLOWED_ORIGIN")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

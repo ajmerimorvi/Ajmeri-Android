@@ -195,8 +195,20 @@ data class EventDetail(
         }
     }
 
-    fun shareText(language: AppLanguage, eventId: String? = id): String = buildString {
+    fun shareText(
+        language: AppLanguage,
+        strings: AppStrings =
+            if (language == AppLanguage.GUJARATI) {
+                com.example.core.i18n.GujaratiStrings
+            } else {
+                com.example.core.i18n.EnglishStrings
+            },
+    ): String = buildString {
         append(displayTitle(language))
+        categoryLabel(strings)?.let {
+            append("\n")
+            append(it)
+        }
         formatEventDateTimeRange(startAt, endAt, language)?.let {
             append("\n")
             append(it)
@@ -205,13 +217,8 @@ data class EventDetail(
             append("\n")
             append(it)
         }
-        val validId = eventId?.trim()?.takeIf {
-            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
-        }
-        if (validId != null) {
-            append("\n")
-            append(com.example.core.config.SupabaseConfig.eventShareUrl(validId))
-        }
+        append("\n")
+        append(strings.shareFromAppFooter)
     }
 
     val safeImageUrl: String?

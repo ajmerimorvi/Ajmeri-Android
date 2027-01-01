@@ -260,7 +260,11 @@ fun FamilyProfileScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedDetails.shareText(currentLanguage, loadedFamilyId),
+                                    text = loadedDetails.shareText(
+                                        language = currentLanguage,
+                                        strings = strings,
+                                        isGuest = isGuest,
+                                    ),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -683,7 +687,11 @@ private fun FamilyProfileContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = details.shareText(currentLanguage, familyId),
+                                text = details.shareText(
+                                    language = currentLanguage,
+                                    strings = strings,
+                                    isGuest = isGuest,
+                                ),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },

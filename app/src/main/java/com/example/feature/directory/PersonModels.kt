@@ -168,18 +168,29 @@ data class PersonProfileDetails(
     val cleanMobileNumbers: List<FamilyMobileNumber>
         get() = mobileNumbers.orEmpty().filter { !it.mobileNumber.isNullOrBlank() }
 
-    fun shareText(language: AppLanguage, familyId: String? = null): String {
+    fun shareText(
+        language: AppLanguage,
+        strings: com.example.core.i18n.AppStrings =
+            if (language == AppLanguage.GUJARATI) {
+                com.example.core.i18n.GujaratiStrings
+            } else {
+                com.example.core.i18n.EnglishStrings
+            },
+    ): String = buildString {
         val name = displayFullName(language)
         val code = personCode?.trim()?.takeIf { it.isNotEmpty() }
         val header = if (code != null) "$name ($code)" else name
-        val validFamilyId = familyId?.trim()?.takeIf {
-            com.example.core.navigation.DeepLinkRouter.isValidUuid(it)
+        append(header)
+        displayVillageCity(language)?.let {
+            append("\n")
+            append(it)
         }
-        return if (validFamilyId != null) {
-            "$header\n${com.example.core.config.SupabaseConfig.familyShareUrl(validFamilyId)}"
-        } else {
-            header
+        displayArea(language)?.let {
+            append("\n")
+            append(it)
         }
+        append("\n")
+        append(strings.shareFromAppFooter)
     }
 }
 

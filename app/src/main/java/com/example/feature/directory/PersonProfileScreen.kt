@@ -134,7 +134,10 @@ fun PersonProfileScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedDetails.shareText(currentLanguage, linkedFamilyId),
+                                    text = loadedDetails.shareText(
+                                        language = currentLanguage,
+                                        strings = strings,
+                                    ),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -491,7 +494,10 @@ private fun PersonProfileLoadedContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = details.shareText(currentLanguage, linkedFamilyId),
+                                text = details.shareText(
+                                    language = currentLanguage,
+                                    strings = strings,
+                                ),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },

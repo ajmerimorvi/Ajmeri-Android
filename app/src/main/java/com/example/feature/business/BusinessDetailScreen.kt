@@ -195,7 +195,7 @@ fun BusinessDetailScreen(
                             onClick = {
                                 shareFamilyText(
                                     context = context,
-                                    text = loadedState.detail.shareText(currentLanguage, strings, loadedState.businessId),
+                                    text = loadedState.detail.shareText(currentLanguage, strings),
                                     chooserTitle = strings.profileShareLabel,
                                 )
                             },
@@ -782,7 +782,7 @@ private fun BusinessDetailLoadedContent(
                         onClick = {
                             shareFamilyText(
                                 context = context,
-                                text = detail.shareText(currentLanguage, strings, state.businessId),
+                                text = detail.shareText(currentLanguage, strings),
                                 chooserTitle = strings.profileShareLabel,
                             )
                         },
